@@ -5,6 +5,11 @@ const lib = require('../../web/src/lib/seo-plan') as {
   writeArticleLink: (t: string, k: string) => string;
   reportToCsv: (report: unknown, words: unknown) => string;
   writtenArticle: (planned: unknown, pieces: unknown[]) => { id: string } | undefined;
+  linkableArticles: (
+    current: { id: string; language: string; title: string; keyword: string },
+    pieces: unknown[],
+    max?: number,
+  ) => { piece: { id: string }; shared: string[] }[];
   sameKeywordArticles: (
     keyword: string,
     current: { id: string; language: string },
@@ -126,5 +131,41 @@ describe('articles competing for one search', () => {
 
   it('says nothing without a keyword', () => {
     expect(lib.sameKeywordArticles('  ', me, [piece('a', { primaryKeyword: null })])).toEqual([]);
+  });
+});
+
+describe('articles worth linking to', () => {
+  const me = {
+    id: 'me',
+    language: 'fr',
+    title: 'Cours de français du soir',
+    keyword: 'cours du soir',
+  };
+  const piece = (id: string, title: string, over: Record<string, unknown> = {}) => ({
+    id,
+    title,
+    kind: 'ARTICLE',
+    language: 'fr',
+    primaryKeyword: null,
+    ...over,
+  });
+
+  it('lists close topics, best match first, without rivals, other languages or posts', () => {
+    const found = lib.linkableArticles(me, [
+      piece('me', 'Cours de français du soir'),
+      piece('weak', 'Apprendre le français vite'),
+      piece('best', 'Cours de français pour adultes', { primaryKeyword: 'cours de français' }),
+      piece('rival', 'Autre texte', { primaryKeyword: 'Cours du soir' }),
+      piece('english', 'French evening courses', { language: 'en' }),
+      piece('post', 'Cours de français', { kind: 'FACEBOOK' }),
+      piece('none', 'Recette de couscous'),
+    ]);
+    expect(found.map((m) => m.piece.id)).toEqual(['best', 'weak']);
+  });
+
+  it('keeps at most the asked number and says nothing without topic words', () => {
+    const many = ['a', 'b', 'c', 'd', 'e'].map((id) => piece(id, 'Cours de français'));
+    expect(lib.linkableArticles(me, many, 2)).toHaveLength(2);
+    expect(lib.linkableArticles({ ...me, title: 'Un', keyword: '' }, many)).toEqual([]);
   });
 });

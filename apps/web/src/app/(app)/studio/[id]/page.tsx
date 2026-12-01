@@ -38,7 +38,7 @@ import {
 } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
 import { contentToText, isDirty } from '@/lib/content-text';
-import { sameKeywordArticles } from '@/lib/seo-plan';
+import { linkableArticles, sameKeywordArticles } from '@/lib/seo-plan';
 import { leavesPage } from '@/lib/unsaved';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
@@ -435,6 +435,10 @@ export default function ContentDetailPage() {
               orgId={currentOrgId ?? ''}
               contentId={piece.id}
               rivals={sameKeywordArticles(keyword, piece, articles)}
+              linkable={linkableArticles(
+                { id: piece.id, language: piece.language, title: piece.title, keyword },
+                articles,
+              ).map((m) => m.piece)}
             />
             <div className="mt-4">
               <LinkChecker

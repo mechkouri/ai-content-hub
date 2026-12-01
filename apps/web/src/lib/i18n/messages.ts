@@ -1237,6 +1237,9 @@ export const en = {
   'wp.words': '{n} words',
   'rm.unsaved': 'Live score for your unsaved edits.',
   'rm.focus': 'Focus keyword',
+  'rm.linkTo': 'Articles to link to',
+  'rm.linkToHint':
+    'Link to these articles from the text: they cover a close topic, and links between your articles help search engines and readers.',
   'rm.sameKeyword':
     'Another article already aims at this keyword. Two pages competing for the same search weaken each other: change one keyword or merge them.',
   'rm.focusPh': 'e.g. open day Rabat',
@@ -2584,6 +2587,9 @@ export const fr: Messages = {
   'wp.words': '{n} mots',
   'rm.unsaved': 'Score en direct pour vos modifications non enregistrées.',
   'rm.focus': 'Mot-clé principal',
+  'rm.linkTo': 'Articles vers lesquels faire un lien',
+  'rm.linkToHint':
+    'Faites un lien vers ces articles dans le texte : le sujet est proche, et les liens entre vos articles aident les moteurs de recherche et les lecteurs.',
   'rm.sameKeyword':
     'Un autre article vise déjà ce mot-clé. Deux pages sur la même recherche s’affaiblissent : changez un mot-clé ou fusionnez-les.',
   'rm.focusPh': 'ex. portes ouvertes Rabat',
@@ -3878,6 +3884,9 @@ export const ar: Messages = {
   'wp.words': '{n} كلمة',
   'rm.unsaved': 'نتيجة مباشرة لتعديلاتك غير المحفوظة.',
   'rm.focus': 'الكلمة المفتاحية الرئيسية',
+  'rm.linkTo': 'مقالات يمكن الربط بها',
+  'rm.linkToHint':
+    'اربط بهذه المقالات من داخل النص: موضوعها قريب، والروابط بين مقالاتك تساعد محركات البحث والقراء.',
   'rm.sameKeyword':
     'هناك مقال آخر يستهدف هذه الكلمة المفتاحية. صفحتان على البحث نفسه تُضعف إحداهما الأخرى: غيّر إحدى الكلمتين أو ادمج المقالين.',
   'rm.focusPh': 'مثال: يوم مفتوح الرباط',
