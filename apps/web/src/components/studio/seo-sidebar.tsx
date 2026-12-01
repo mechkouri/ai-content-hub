@@ -104,6 +104,7 @@ export function SeoSidebar({
   orgId,
   contentId,
   rivals = [],
+  linkable = [],
 }: {
   article: ArticleContent;
   onChange: (a: ArticleContent) => void;
@@ -120,6 +121,8 @@ export function SeoSidebar({
   contentId: string;
   /** Other articles aiming at the same focus keyword. */
   rivals?: { id: string; title: string }[];
+  /** Other articles on a close topic, worth linking to from this one. */
+  linkable?: { id: string; title: string }[];
 }) {
   const { t } = useI18n();
   const [mobile, setMobile] = useState(false);
@@ -338,6 +341,26 @@ export function SeoSidebar({
           </div>
         </details>
       </section>
+
+      {linkable.length > 0 && (
+        <section className="card p-4">
+          <h3 className="text-sm font-semibold">{t('rm.linkTo')}</h3>
+          <p className="mt-1 text-xs text-muted">{t('rm.linkToHint')}</p>
+          <ul className="mt-2 space-y-1.5 text-xs">
+            {linkable.map((a) => (
+              <li key={a.id}>
+                <Link
+                  href={`/studio/${a.id}`}
+                  className="font-semibold text-brand underline"
+                  dir="auto"
+                >
+                  {a.title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {!keyword.trim() && (
         <p className="rounded-xl bg-slate-100 p-3 text-xs text-slate-600">{t('rm.noKeyword')}</p>

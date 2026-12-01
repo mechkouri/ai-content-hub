@@ -86,6 +86,56 @@ export function sameKeywordArticles<
   );
 }
 
+const FILLER = new Set(
+  'pour dans avec vous nous votre notre cette elle sont plus tout tous that with your from this what have will about comment quel quelle quels'.split(
+    ' ',
+  ),
+);
+const topicWords = (s: string) =>
+  new Set(
+    plain(s)
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((w) => w.length >= 4 && !FILLER.has(w)),
+  );
+
+/**
+ * Other articles in the same language on a close topic, best match first: the ones worth linking to from this
+ * article. It compares the words of titles and focus keywords. Articles on the very same keyword are left out
+ * because those compete with this one (see {@link sameKeywordArticles}) rather than support it.
+ */
+export function linkableArticles<
+  P extends {
+    id: string;
+    kind: string;
+    language: string;
+    title: string;
+    primaryKeyword?: string | null;
+  },
+>(
+  current: { id: string; language: string; title: string; keyword: string },
+  pieces: P[],
+  max = 4,
+): { piece: P; shared: string[] }[] {
+  const mine = topicWords(`${current.title} ${current.keyword}`);
+  if (mine.size === 0) return [];
+  const rivals = new Set(sameKeywordArticles(current.keyword, current, pieces).map((p) => p.id));
+  return pieces
+    .filter(
+      (p) =>
+        p.id !== current.id &&
+        p.kind === 'ARTICLE' &&
+        p.language === current.language &&
+        !rivals.has(p.id),
+    )
+    .map((piece) => {
+      const theirs = topicWords(`${piece.title} ${piece.primaryKeyword ?? ''}`);
+      return { piece, shared: [...mine].filter((w) => theirs.has(w)) };
+    })
+    .filter((m) => m.shared.length > 0)
+    .sort((a, b) => b.shared.length - a.shared.length)
+    .slice(0, max);
+}
+
 export interface SiteReport {
   url: string;
   score: number;
