@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import { VoiceTyping } from '@/components/voice-typing';
 import { AppProvider } from '@/lib/app-context';
 import { LocaleProvider } from '@/lib/i18n';
 import { LOCALE_BOOT_SCRIPT } from '@/lib/i18n/boot-script';
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body suppressHydrationWarning>
         <LocaleProvider>
           <AppProvider>{children}</AppProvider>
+          <VoiceTyping />
         </LocaleProvider>
       </body>
     </html>

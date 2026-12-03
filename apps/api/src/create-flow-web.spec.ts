@@ -1,0 +1,117 @@
+export {};
+
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const lib = require('../../web/src/lib/create-flow') as {
+  whatIsMissing: (state: {
+    mode: 'write' | 'file' | 'saved';
+    text: string;
+    hasFile: boolean;
+    sourceId: string;
+    confirmed: number | null;
+    kinds: number;
+  }) => string | null;
+  isLink: (text: string) => boolean;
+  pickSource: (current: string, fromAddress: string, ids: string[]) => string;
+  draftOptions: (
+    kind: string,
+    s: {
+      language: string;
+      style: string;
+      tone: string;
+      length: string;
+      audience: string;
+      keyword: string;
+      instructions: string;
+    },
+  ) => Record<string, string>;
+  pieceBadge: (p: { status: string; approvalStatus: string }) => 'approval' | 'status';
+};
+
+const base = {
+  mode: 'write' as const,
+  text: 'We open a new shop in Casablanca.',
+  hasFile: false,
+  sourceId: '',
+  confirmed: null,
+  kinds: 1,
+};
+
+describe('why the create button is not ready', () => {
+  it('is ready with enough text and one place to publish', () => {
+    expect(lib.whatIsMissing(base)).toBeNull();
+  });
+
+  it('names the first thing missing', () => {
+    expect(lib.whatIsMissing({ ...base, text: 'short' })).toBe('text');
+    expect(lib.whatIsMissing({ ...base, text: 'Opening on [date] at our new shop' })).toBe(
+      'blanks',
+    );
+    expect(lib.whatIsMissing({ ...base, kinds: 0 })).toBe('kind');
+    expect(lib.whatIsMissing({ ...base, mode: 'file' })).toBe('file');
+    expect(lib.whatIsMissing({ ...base, mode: 'saved' })).toBe('source');
+    expect(lib.whatIsMissing({ ...base, mode: 'saved', sourceId: 's1', confirmed: 0 })).toBe(
+      'facts',
+    );
+  });
+
+  it('accepts a web address, a chosen file or a saved document', () => {
+    expect(lib.whatIsMissing({ ...base, text: 'https://a.ma' })).toBeNull();
+    expect(lib.whatIsMissing({ ...base, mode: 'file', hasFile: true })).toBeNull();
+    expect(lib.whatIsMissing({ ...base, mode: 'saved', sourceId: 's1', confirmed: 3 })).toBeNull();
+  });
+
+  it('only treats a lone address as a link', () => {
+    expect(lib.isLink(' https://shop.example/offer ')).toBe(true);
+    expect(lib.isLink('See https://shop.example today')).toBe(false);
+  });
+});
+
+describe('options sent to the AI', () => {
+  const settings = {
+    language: '',
+    style: 'informative',
+    tone: 'friendly',
+    length: 'short',
+    audience: '  parents ',
+    keyword: 'french courses',
+    instructions: '   ',
+  };
+
+  it('leaves out empty choices and keeps the keyword for articles only', () => {
+    expect(lib.draftOptions('ARTICLE', settings)).toEqual({
+      style: 'informative',
+      tone: 'friendly',
+      length: 'short',
+      audience: 'parents',
+      primaryKeyword: 'french courses',
+    });
+    expect(lib.draftOptions('INSTAGRAM', { ...settings, language: 'fr' })).toEqual({
+      style: 'informative',
+      tone: 'friendly',
+      length: 'short',
+      language: 'fr',
+      audience: 'parents',
+    });
+  });
+});
+
+describe('one label per piece in the list', () => {
+  it('shows the approval step once there is one, else the draft state', () => {
+    expect(lib.pieceBadge({ status: 'DRAFT', approvalStatus: 'DRAFT' })).toBe('status');
+    expect(lib.pieceBadge({ status: 'NEEDS_REVIEW', approvalStatus: 'DRAFT' })).toBe('status');
+    expect(lib.pieceBadge({ status: 'DRAFT', approvalStatus: 'APPROVED' })).toBe('approval');
+  });
+});
+
+describe('which saved document is selected', () => {
+  it('keeps a just-saved document even before the list has it, so a retry uses the right one', () => {
+    expect(lib.pickSource('new', '', ['old'])).toBe('new');
+  });
+
+  it('starts with the first one, also when the address names a document that is gone', () => {
+    expect(lib.pickSource('', '', ['a', 'b'])).toBe('a');
+    expect(lib.pickSource('gone', 'gone', ['a'])).toBe('a');
+    expect(lib.pickSource('b', 'b', ['a', 'b'])).toBe('b');
+    expect(lib.pickSource('', '', [])).toBe('');
+  });
+});
