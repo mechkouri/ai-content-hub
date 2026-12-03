@@ -1,0 +1,152 @@
+import { Doc, El, FORMATS, isRtl, makeImage, makeLogo, makeShape, makeText, TextEl } from './doc';
+
+/** The pictures of an Instagram carousel: one editable design per slide. */
+export interface Slide {
+  headline: string;
+  body: string;
+}
+
+export const MAX_SLIDES = 10;
+
+export function slidesOf(c: { carousel: Slide[]; caption: string; cta: string }): Slide[] {
+  if (c.carousel?.length) return c.carousel.slice(0, MAX_SLIDES);
+  const first = (c.caption ?? '').split('\n')[0].trim();
+  return [{ headline: first.slice(0, 90), body: (c.cta ?? '').trim() }];
+}
+
+/**
+ * The prompt for the picture behind the words. An AI cannot draw a real person's face, and a made-up face
+ * under their name would mislead, so names and portraits are removed and only the setting is asked for.
+ */
+export function scenePrompt(brief: string): string {
+  const theme = (brief ?? '')
+    .split(/\s+/)
+    // Capitalised words after the first one are mostly names of people and places.
+    .filter((w, i) => i === 0 || !/^\p{Lu}/u.test(w))
+    .join(' ')
+    .replace(
+      /\b(portraits?|headshots?|selfies?|visage|face)\b( professionnel(le)?| professional)?( (de|d'|of))?/giu,
+      '',
+    )
+    .replace(/\s+/g, ' ')
+    .trim();
+  const rules =
+    'Background photograph of a setting and objects only, no people, no faces, no text.';
+  return `${rules} Theme: ${theme || 'a bright modern workspace'}`.slice(0, 500);
+}
+
+const SIZE = FORMATS.square.w;
+const PAD = 80;
+
+/** Shrinks the text until it is no taller than `room`. */
+function fitted(el: TextEl, from: number, to: number, room: number, fit: (e: TextEl) => number) {
+  for (let size = from; ; size -= 4) {
+    el.size = Math.max(size, to);
+    el.h = fit(el);
+    if (el.h <= room || el.size === to) break;
+  }
+  el.h = Math.min(el.h, room);
+  return el;
+}
+
+export function buildSlide(
+  slide: Slide,
+  at: { index: number; total: number; photoId: string | null },
+  /** The height a text needs; measured by the browser. */
+  fit: (el: TextEl) => number,
+): Doc {
+  const rtl = isRtl(`${slide.headline} ${slide.body}`);
+  const align: TextEl['align'] = rtl ? 'right' : 'left';
+  const width = SIZE - PAD * 2;
+  const logo = 120;
+  const elements: El[] = [];
+
+  if (at.photoId) {
+    elements.push(makeImage(at.photoId, { x: 0, y: 0, w: SIZE, h: SIZE, fit: 'cover' }));
+  }
+  // Darkens the picture so white words stay readable on any photo.
+  elements.push(
+    makeShape({ fill: 'dark', x: 0, y: 0, w: SIZE, h: SIZE, opacity: at.photoId ? 0.45 : 0.15 }),
+    makeShape({ shape: 'gradient', fill: 'dark', x: 0, y: 270, w: SIZE, h: 810, opacity: 0.8 }),
+    makeLogo({ x: rtl ? SIZE - PAD - logo : PAD, y: PAD, w: logo, h: logo }),
+  );
+
+  if (at.total > 1) {
+    const w = 130;
+    elements.push(
+      makeText({
+        text: `${at.index + 1}/${at.total}`,
+        font: 'body',
+        size: 30,
+        color: 'dark',
+        align: 'center',
+        box: 'accent',
+        boxRadius: 33,
+        padding: 15,
+        lineHeight: 1.2,
+        x: rtl ? PAD : SIZE - PAD - w,
+        y: PAD,
+        w,
+        h: 66,
+      }),
+    );
+  }
+
+  const cover = at.index === 0;
+  const words: TextEl[] = [];
+  words.push(
+    fitted(
+      makeText({ text: slide.headline.trim() || ' ', color: 'white', align, x: PAD, w: width }),
+      cover ? 96 : 76,
+      40,
+      420,
+      fit,
+    ),
+  );
+  if (slide.body.trim()) {
+    words.push(
+      fitted(
+        makeText({
+          text: slide.body.trim(),
+          font: 'body',
+          bold: false,
+          color: 'white',
+          opacity: 0.94,
+          lineHeight: 1.35,
+          align,
+          x: PAD,
+          w: width,
+        }),
+        42,
+        28,
+        300,
+        fit,
+      ),
+    );
+  }
+
+  // The words sit at the bottom of the picture.
+  const gap = 28;
+  let y = SIZE - PAD - words.reduce((n, w) => n + w.h, 0) - gap * (words.length - 1);
+  for (const w of words) {
+    w.y = Math.round(y);
+    y += w.h + gap;
+    elements.push(w);
+  }
+
+  return { format: 'square', background: 'secondary', elements };
+}
+
+export const slideFileName = (contentId: string, index: number) =>
+  `slide-${contentId.slice(0, 8)}-${index + 1}.jpg`;
+
+/** The slide number in a picture's name, or null for a picture that is not one of ours. */
+export function slideNumber(filename: string): number | null {
+  const m = /^slide-[\w]{1,8}-(\d{1,2})\.jpg$/.exec(filename);
+  return m ? Number(m[1]) : null;
+}
+
+/** Pictures are added at the end, so replacing one means taking off it and those after, then adding back. */
+export function swapPlan(assetIds: string[], at: number, next: string) {
+  return { detach: assetIds.slice(at), attach: [next, ...assetIds.slice(at + 1)] };
+}

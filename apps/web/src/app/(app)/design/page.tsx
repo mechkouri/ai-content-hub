@@ -12,6 +12,7 @@ import {
   Upload,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AuthImage } from '@/components/auth-image';
 import { Stage, withTextHeight } from '@/components/design/stage';
@@ -19,12 +20,13 @@ import { Toolbar } from '@/components/design/toolbar';
 import { useHistory } from '@/components/design/use-history';
 import {
   AnyContent,
-  apiBlob,
   apiFetch,
   ApiError,
   BrandKit,
   canUploadMedia,
   ContentDetail,
+  ContentImage,
+  InstagramContent,
   ContentSummary,
   MediaAsset,
 } from '@/lib/api';
@@ -32,7 +34,6 @@ import { useApp } from '@/lib/app-context';
 import {
   Brand,
   cloneDoc,
-  DEFAULT_BRAND,
   DesignFormat,
   Doc,
   El,
@@ -62,6 +63,7 @@ import {
   TemplateCategory,
 } from '@/lib/design/templates';
 import { PostWords, templateTexts, wordsFor } from '@/lib/design/start';
+import { brandOf, designOfPicture, loadImage, replacePicture } from '@/lib/design/slide-actions';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
@@ -93,21 +95,6 @@ function fromContent(kind: string, c: AnyContent) {
     cta: firstLine(x.cta, 40),
     format: (kind === 'INSTAGRAM' ? 'square' : 'landscape') as DesignFormat,
   };
-}
-
-async function loadImage(orgId: string, assetId: string): Promise<HTMLImageElement> {
-  const blob = await apiBlob(`/organizations/${orgId}/media/${assetId}/content`);
-  const url = URL.createObjectURL(blob);
-  try {
-    return await new Promise<HTMLImageElement>((resolve, reject) => {
-      const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error('image'));
-      img.src = url;
-    });
-  } finally {
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
-  }
 }
 
 /** A small picture of a design. */
@@ -152,6 +139,7 @@ export default function DesignStudioPage() {
   const { currentOrgId, currentRole, memberships } = useApp();
   const { t } = useI18n();
   const canSave = canUploadMedia(currentRole);
+  const router = useRouter();
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const history = useHistory<Doc>(emptyDoc('square'));
@@ -169,6 +157,19 @@ export default function DesignStudioPage() {
   // First choose a style (gallery), then adjust it (editor).
   const [view, setView] = useState<'gallery' | 'editor'>('gallery');
   const [post, setPost] = useState<(PostWords & { format: DesignFormat }) | null>(null);
+  // Set when a post's picture is being edited (?post=…&picture=…): saving puts it back on the post.
+  const [slide, setSlide] = useState<{ postId: string; assetId: string } | null>(null);
+  const [opening, setOpening] = useState(false);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const postId = params.get('post');
+    const assetId = params.get('picture');
+    if (!postId || !assetId) return;
+    setSlide({ postId, assetId });
+    setOpening(true);
+    setView('editor');
+    setTab('elements');
+  }, []);
   const [logo, setLogo] = useState<HTMLImageElement | null>(null);
   const [images, setImages] = useState<Map<string, HTMLImageElement>>(new Map());
   const [fontTick, setFontTick] = useState(0);
@@ -183,16 +184,7 @@ export default function DesignStudioPage() {
   const orgName =
     memberships.find((m) => m.organizationId === currentOrgId)?.organization.name ?? '';
 
-  const brand: Brand = useMemo(
-    () => ({
-      primary: kit?.primaryColor ?? DEFAULT_BRAND.primary,
-      secondary: kit?.secondaryColor ?? DEFAULT_BRAND.secondary,
-      accent: kit?.accentColor ?? DEFAULT_BRAND.accent,
-      headingFont: kit?.headingFont ?? DEFAULT_BRAND.headingFont,
-      bodyFont: kit?.bodyFont ?? DEFAULT_BRAND.bodyFont,
-    }),
-    [kit],
-  );
+  const brand: Brand = useMemo(() => brandOf(kit), [kit]);
 
   // ----- data
   useEffect(() => {
@@ -214,6 +206,59 @@ export default function DesignStudioPage() {
       .then(setSaved)
       .catch(() => setSaved([]));
   }, [currentOrgId]);
+
+  useEffect(() => {
+    if (!slide || !currentOrgId) return;
+    let live = true;
+    const base = `/organizations/${currentOrgId}`;
+    (async () => {
+      const [detail, pictures, activeKit] = await Promise.all([
+        apiFetch<ContentDetail>(`${base}/content/${slide.postId}`),
+        apiFetch<ContentImage[]>(`${base}/content/${slide.postId}/images`),
+        apiFetch<BrandKit>(`${base}/brand-kits/active`).catch(() => null),
+      ]);
+      const picture = pictures.find((i) => i.assetId === slide.assetId);
+      if (!picture) throw new Error(t('sl.gone'));
+      const design = await designOfPicture(
+        currentOrgId,
+        slide.postId,
+        picture,
+        detail.piece.content as InstagramContent,
+        brandOf(activeKit),
+      );
+      if (!live) return;
+      history.commit(design);
+      setOpening(false);
+    })().catch((e) => {
+      if (!live) return;
+      setError(describeError(e));
+      setOpening(false);
+    });
+    return () => {
+      live = false;
+    };
+    // opened once for this picture
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slide, currentOrgId]);
+
+  async function saveSlide() {
+    if (!currentOrgId || !slide) return;
+    setBusy(true);
+    setError('');
+    try {
+      await replacePicture(
+        currentOrgId,
+        slide.postId,
+        slide.assetId,
+        await exportBlob(),
+        cloneDoc(history.ref.current),
+      );
+      router.push(`/studio/${slide.postId}`);
+    } catch (e) {
+      setError(describeError(e));
+      setBusy(false);
+    }
+  }
 
   const logoId = kit?.mainLogoId || kit?.altLogoId || '';
   useEffect(() => {
@@ -876,6 +921,7 @@ export default function DesignStudioPage() {
   );
 
   const empty = doc.elements.length === 0;
+  const loadingPictures = neededIds.some((id) => !images.has(id));
 
   const layerName = (e: El) =>
     e.type === 'text'
@@ -922,11 +968,19 @@ export default function DesignStudioPage() {
     <div className="space-y-3">
       <section className="card flex flex-wrap items-center justify-between gap-3 p-3">
         <div className="flex items-center gap-3">
-          <button type="button" className="btn-ghost" onClick={() => setView('gallery')}>
-            <ArrowLeft size={16} aria-hidden className="rtl:rotate-180" />
-            {t('dz.styles')}
-          </button>
+          {slide ? (
+            <Link href={`/studio/${slide.postId}`} className="btn-ghost">
+              <ArrowLeft size={16} aria-hidden className="rtl:rotate-180" />
+              {t('sl.backToPost')}
+            </Link>
+          ) : (
+            <button type="button" className="btn-ghost" onClick={() => setView('gallery')}>
+              <ArrowLeft size={16} aria-hidden className="rtl:rotate-180" />
+              {t('dz.styles')}
+            </button>
+          )}
           <h1 className="font-display text-lg font-semibold">{t('nav.designStudio')}</h1>
+          {opening && <p className="text-sm text-muted">{t('common.loading')}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select
@@ -941,13 +995,22 @@ export default function DesignStudioPage() {
               </option>
             ))}
           </select>
-          {canSave && (
+          {slide && canSave && (
+            <button
+              className="btn-primary"
+              onClick={saveSlide}
+              disabled={busy || opening || empty || loadingPictures}
+            >
+              {busy ? t('det.saving') : t('sl.save')}
+            </button>
+          )}
+          {canSave && !slide && (
             <button className="btn-ghost" onClick={() => saveImage(false)} disabled={busy || empty}>
               {busy ? t('det.saving') : t('dz.saveLibrary')}
             </button>
           )}
           <button
-            className={canSave && contentId ? 'btn-ghost' : 'btn-primary'}
+            className={slide || (canSave && contentId) ? 'btn-ghost' : 'btn-primary'}
             onClick={download}
             disabled={busy || empty}
           >

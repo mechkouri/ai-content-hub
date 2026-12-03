@@ -69,7 +69,16 @@ const Hash = ({ tags, className = 'text-[#00376b]' }: { tags: string[]; classNam
     </p>
   ) : null;
 
-export function InstagramPreview({ p, org }: { p: InstagramContent; org: string }) {
+export function InstagramPreview({
+  p,
+  org,
+  pictures,
+}: {
+  p: InstagramContent;
+  org: string;
+  /** The real carousel; without it a placeholder shows the picture idea. */
+  pictures?: ReactNode;
+}) {
   const t = useT();
   const first = p.caption.split('\n')[0];
   return (
@@ -79,19 +88,8 @@ export function InstagramPreview({ p, org }: { p: InstagramContent; org: string 
           <Avatar name={org} />
           <p className="text-sm font-semibold">{org.toLowerCase().replace(/\s+/g, '')}</p>
         </div>
-        <ImagePlaceholder brief={p.imageBrief} className="mt-3 aspect-square w-full rounded-lg" />
-        {p.carousel.length > 0 && (
-          <div
-            className="mt-2 flex items-center justify-center gap-1"
-            aria-label={t('prev.slides', { n: p.carousel.length })}
-          >
-            {p.carousel.map((_, i) => (
-              <span
-                key={i}
-                className={`h-1.5 w-1.5 rounded-full ${i === 0 ? 'bg-brand' : 'bg-slate-300'}`}
-              />
-            ))}
-          </div>
+        {pictures ?? (
+          <ImagePlaceholder brief={p.imageBrief} className="mt-3 aspect-square w-full rounded-lg" />
         )}
         <p className="mt-2 whitespace-pre-wrap text-sm" dir="auto">
           <span className="font-semibold">{org.toLowerCase().replace(/\s+/g, '')}</span>{' '}

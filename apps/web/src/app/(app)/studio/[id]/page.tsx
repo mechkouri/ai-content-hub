@@ -8,6 +8,7 @@ import { FacebookPreview, InstagramPreview, LinkedinPreview } from '@/components
 import { ApprovalBadge, ReviewHistory } from '@/components/studio/approval';
 import { PublishPanel } from '@/components/channels/publish-panel';
 import { ImagesPanel } from '@/components/studio/images-panel';
+import { SlideCarousel } from '@/components/studio/slide-carousel';
 import { SocialFromArticle } from '@/components/studio/social-from-article';
 import { WebsiteCopy } from '@/components/studio/website-copy';
 import { ScheduleBox } from '@/components/studio/schedule-box';
@@ -89,11 +90,23 @@ export default function ContentDetailPage() {
   // The id of the piece that has unsaved edits right now, so reloading it does not throw them away.
   const unsavedFor = useRef<string | null>(null);
 
+  // ?slides=1 is added right after a post is written, so its pictures are made at once, and only then.
+  const [autoSlides, setAutoSlides] = useState(false);
+  // Counts reloads, so the picture list and the carousel stay in step.
+  const [reloads, setReloads] = useState(0);
+  const [slidesMade, setSlidesMade] = useState(0);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('slides') !== '1') return;
+    setAutoSlides(true);
+    window.history.replaceState(null, '', window.location.pathname);
+  }, []);
+
   const load = useCallback(async () => {
     if (!currentOrgId) return;
     try {
       const d = await apiFetch<ContentDetail>(base);
       setDetail(d);
+      setReloads((n) => n + 1);
       // Adding a picture, scheduling or creating posts reloads the piece: what is being typed must stay.
       const keep = unsavedFor.current === d.piece.id;
       const kw = String(d.piece.options?.primaryKeyword ?? '');
@@ -475,6 +488,27 @@ export default function ContentDetailPage() {
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
+          {piece.kind === 'INSTAGRAM' && currentOrgId && (
+            <InstagramPreview
+              p={draft as InstagramContent}
+              org={orgName}
+              pictures={
+                <SlideCarousel
+                  key={piece.id}
+                  orgId={currentOrgId}
+                  contentId={piece.id}
+                  content={draft as InstagramContent}
+                  canMake={canWrite}
+                  autoMake={autoSlides}
+                  version={reloads}
+                  onChanged={async () => {
+                    setSlidesMade((n) => n + 1);
+                    await load();
+                  }}
+                />
+              }
+            />
+          )}
           <section className={`card p-4 ${warnings.length ? 'ring-2 ring-amber-300' : ''}`}>
             <h2 className="text-sm font-display text-base font-semibold">
               {warnings.length ? `⚠ ${checkLabel(warnings.length)}` : `✓ ${t('det.factsMatch')}`}
@@ -500,6 +534,8 @@ export default function ContentDetailPage() {
               <h2 className="text-sm font-display text-base font-semibold">{t('det.pictures')}</h2>
               <div className="mt-2">
                 <ImagesPanel
+                  // The carousel above adds pictures too; Instagram's list is read again when it does.
+                  key={`${piece.id}-${slidesMade}`}
                   orgId={currentOrgId}
                   contentId={piece.id}
                   kind={piece.kind}
@@ -619,9 +655,6 @@ export default function ContentDetailPage() {
             </section>
           )}
 
-          {piece.kind === 'INSTAGRAM' && (
-            <InstagramPreview p={draft as InstagramContent} org={orgName} />
-          )}
           {piece.kind === 'FACEBOOK' && (
             <FacebookPreview p={draft as FacebookContent} org={orgName} />
           )}
