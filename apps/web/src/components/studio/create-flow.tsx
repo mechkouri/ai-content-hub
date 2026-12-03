@@ -33,6 +33,10 @@ import { useI18n } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
 import { createDrafts } from '@/lib/quick-create';
 
+/** A new Instagram post makes its slides as soon as it opens. */
+const pageOf = (m: { kind: ContentKind; id: string }) =>
+  `/studio/${m.id}${m.kind === 'INSTAGRAM' ? '?slides=1' : ''}`;
+
 const FILE_TYPES =
   '.pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
@@ -209,7 +213,7 @@ export function CreateFlow({
         setDone,
       );
       if (result.made.length === 1 && result.failed.length === 0) {
-        router.push(`/studio/${result.made[0].id}`);
+        router.push(pageOf(result.made[0]));
         return;
       }
       setMade(result.made);
@@ -617,7 +621,7 @@ export function CreateFlow({
             <ul className="mt-2 flex flex-wrap gap-2">
               {made.map((m) => (
                 <li key={m.id}>
-                  <Link href={`/studio/${m.id}`} className="btn-primary">
+                  <Link href={pageOf(m)} className="btn-primary">
                     {t(`kind.${m.kind}`)}
                   </Link>
                 </li>
