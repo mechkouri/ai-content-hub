@@ -66,6 +66,10 @@ Files uploaded earlier are only on your computer (see the README).
    slash at the end (`https://<your-site>.netlify.app`).
 2. Supabase → **Authentication → URL configuration** → set **Site URL** to the same address, so that
    confirmation emails lead to the online app.
+3. On the same screen add to **Redirect URLs** the address followed by `/reset-password`, so that the
+   "Forgot your password?" email works. Add `http://localhost:3000/reset-password` for your computer.
+4. Supabase's built-in email is for testing only (a few messages an hour). Before real users sign up,
+   set up your own sender under **Authentication → Emails → SMTP settings**.
 
 ## 5. Keep the API awake
 
