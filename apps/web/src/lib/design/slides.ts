@@ -37,6 +37,9 @@ export function scenePrompt(brief: string): string {
 
 const SIZE = FORMATS.square.w;
 const PAD = 80;
+/** The soft edge above the words, and how dark the shade behind them is (enough on a white photo). */
+const FADE = 200;
+const SHADE = 0.58;
 
 /** Shrinks the text until it is no taller than `room`. */
 function fitted(el: TextEl, from: number, to: number, room: number, fit: (e: TextEl) => number) {
@@ -64,10 +67,9 @@ export function buildSlide(
   if (at.photoId) {
     elements.push(makeImage(at.photoId, { x: 0, y: 0, w: SIZE, h: SIZE, fit: 'cover' }));
   }
-  // Darkens the picture so white words stay readable on any photo.
+  // Only a light wash over the whole picture; the real shading goes behind the words, added below.
   elements.push(
-    makeShape({ fill: 'dark', x: 0, y: 0, w: SIZE, h: SIZE, opacity: at.photoId ? 0.45 : 0.15 }),
-    makeShape({ shape: 'gradient', fill: 'dark', x: 0, y: 270, w: SIZE, h: 810, opacity: 0.8 }),
+    makeShape({ fill: 'dark', x: 0, y: 0, w: SIZE, h: SIZE, opacity: 0.1 }),
     makeLogo({ x: rtl ? SIZE - PAD - logo : PAD, y: PAD, w: logo, h: logo }),
   );
 
@@ -128,6 +130,15 @@ export function buildSlide(
   // The words sit at the bottom of the picture.
   const gap = 28;
   let y = SIZE - PAD - words.reduce((n, w) => n + w.h, 0) - gap * (words.length - 1);
+  // Soft edge, then an even shade behind all the words: readable on any photo, bright above.
+  const top = Math.max(FADE, Math.round(y) - 30);
+  const shade = { fill: 'dark' as const, x: 0, w: SIZE, opacity: SHADE, radius: 0 };
+  elements.splice(
+    elements.findIndex((e) => e.type === 'logo'),
+    0,
+    makeShape({ ...shade, shape: 'gradient', y: top - FADE, h: FADE }),
+    makeShape({ ...shade, y: top, h: SIZE - top }),
+  );
   for (const w of words) {
     w.y = Math.round(y);
     y += w.h + gap;

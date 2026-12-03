@@ -5,6 +5,8 @@ interface El {
   text?: string;
   assetId?: string;
   align?: string;
+  shape?: string;
+  opacity?: number;
   x: number;
   y: number;
   w: number;
@@ -78,6 +80,26 @@ describe('one slide design', () => {
       expect(e.y).toBeGreaterThanOrEqual(0);
       expect(e.y + e.h).toBeLessThanOrEqual(1080);
     }
+  });
+
+  it('keeps the picture bright and shades it only behind the words', () => {
+    const d = lib.buildSlide(slide, { index: 0, total: 3, photoId: 'photo1' }, fit);
+    const shades = d.elements.filter((e) => e.type === 'shape');
+    const full = shades.filter((e) => e.h === 1080);
+    for (const s of full) expect(s.opacity).toBeLessThanOrEqual(0.15);
+    const firstWords = Math.min(
+      ...d.elements.filter((e) => e.type === 'text' && e.text !== '1/3').map((e) => e.y),
+    );
+    const fade = shades.find((e) => e.shape === 'gradient')!;
+    const panel = shades.find((e) => e.shape !== 'gradient' && e.h < 1080)!;
+    // All the words sit on an even shade that is dark enough even on a white photo.
+    expect(panel.y).toBeLessThanOrEqual(firstWords);
+    expect(panel.y + panel.h).toBe(1080);
+    expect(panel.opacity).toBeGreaterThanOrEqual(0.5);
+    // It fades in with a soft edge and leaves the top of the picture alone.
+    expect(fade.y + fade.h).toBe(panel.y);
+    expect(fade.opacity).toBe(panel.opacity);
+    expect(fade.y).toBeGreaterThanOrEqual(400);
   });
 
   it('works without a picture, without a number and in Arabic', () => {
