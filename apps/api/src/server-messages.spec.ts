@@ -23,6 +23,9 @@ const INTERNAL = new Set([
   'Invalid storage key',
   'Unreadable picture', // caught by the Instagram publisher and replaced by a translated message
   'Public picture storage is not configured', // guarded by InstagramPublisher.ready()
+  // Stop the server at startup; only whoever hosts it sees them.
+  'STORAGE_BUCKET needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY',
+  'STORAGE_BUCKET must not be the public media bucket: files would be public',
 ]);
 
 function sources(dir: string): string[] {

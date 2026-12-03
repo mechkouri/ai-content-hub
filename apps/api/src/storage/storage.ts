@@ -3,7 +3,7 @@ import { promises as fs } from 'fs';
 import { dirname, resolve, sep } from 'path';
 import { loadEnv } from '../config/env';
 
-/** Object storage abstraction. Local disk for development; an S3/R2 adapter replaces it in production. */
+/** Object storage abstraction. Local disk by default; see supabase-storage.ts for hosting. */
 export interface StorageProvider {
   put(key: string, data: Buffer): Promise<void>;
   get(key: string): Promise<Buffer>;

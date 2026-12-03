@@ -1,9 +1,10 @@
 import { Global, Module } from '@nestjs/common';
-import { LocalStorageProvider, STORAGE } from './storage';
+import { STORAGE } from './storage';
+import { createStorage } from './supabase-storage';
 
 @Global()
 @Module({
-  providers: [{ provide: STORAGE, useClass: LocalStorageProvider }],
+  providers: [{ provide: STORAGE, useFactory: () => createStorage() }],
   exports: [STORAGE],
 })
 export class StorageModule {}
