@@ -78,6 +78,22 @@ the whole workflow safely.
 | **LinkedIn**  | Access token                                         | Permissions: `openid`, `profile`, `w_member_social`. Tokens last 60 days: reconnect when it expires                                   |
 | **Instagram** | Instagram account ID and access token                | Business or Creator account linked to a Facebook Page. Permissions: `instagram_basic`, `instagram_content_publish`, `pages_show_list` |
 
+### Hosting: keep uploaded files in Supabase
+
+By default uploaded pictures and documents are saved on the server's disk. Many hosts, including free ones,
+erase that disk at every restart. To keep files in Supabase Storage instead:
+
+1. In your Supabase project, open Storage and create a **private** bucket, for example `private-files`.
+2. Set `STORAGE_BUCKET=private-files`, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` on the API server only.
+   The service key must never reach the web app or the repository.
+
+The API refuses to start if that bucket is missing or public. Files uploaded before the switch stay on the
+old disk and are not copied: switch before real use, or copy the contents of `.storage` into the bucket,
+keeping the same folder names.
+
+On a free host that sleeps when idle, scheduled posts wait until the API wakes. Calling `/api/health` from an
+uptime monitor every 10 minutes keeps it awake.
+
 ### Instagram needs public picture storage
 
 Instagram downloads pictures from a public web address, so the server briefly puts each picture online and removes

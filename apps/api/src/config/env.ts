@@ -5,6 +5,11 @@ const schema = z.object({
   API_PORT: z.coerce.number().int().positive().default(4000),
   WEB_ORIGIN: z.string().url().default('http://localhost:3000'),
   STORAGE_DIR: z.string().min(1).default('.storage'),
+  // A PRIVATE Supabase Storage bucket for uploaded files. Unset keeps them in STORAGE_DIR on the local disk.
+  STORAGE_BUCKET: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9_-]{1,62}$/)
+    .optional(),
   // AI providers (server-side only). Everything here is optional; features report "not configured".
   OPENROUTER_API_KEY: z.string().min(1).optional(),
   OPENROUTER_BASE_URL: z.string().url().default('https://openrouter.ai/api/v1'),
@@ -53,6 +58,8 @@ export type Env = z.infer<typeof schema>;
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   // `KEY=` lines in .env arrive as empty strings; treat them as unset.
   const cleaned = Object.fromEntries(Object.entries(source).filter(([, v]) => v !== ''));
+  // Hosting services say which port to use through PORT.
+  cleaned.API_PORT ??= cleaned.PORT;
   const parsed = schema.safeParse(cleaned);
   if (!parsed.success) {
     throw new Error(`Invalid environment: ${JSON.stringify(parsed.error.flatten().fieldErrors)}`);
