@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  ArrowLeft,
   Image as ImageIcon,
   Layers,
   LayoutTemplate,
@@ -60,6 +61,7 @@ import {
   SavedTemplate,
   TemplateCategory,
 } from '@/lib/design/templates';
+import { PostWords, templateTexts, wordsFor } from '@/lib/design/start';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
@@ -164,6 +166,9 @@ export default function DesignStudioPage() {
   const [contents, setContents] = useState<ContentSummary[]>([]);
   const [saved, setSaved] = useState<SavedTemplate[]>([]);
   const [contentId, setContentId] = useState('');
+  // First choose a style (gallery), then adjust it (editor).
+  const [view, setView] = useState<'gallery' | 'editor'>('gallery');
+  const [post, setPost] = useState<(PostWords & { format: DesignFormat }) | null>(null);
   const [logo, setLogo] = useState<HTMLImageElement | null>(null);
   const [images, setImages] = useState<Map<string, HTMLImageElement>>(new Map());
   const [fontTick, setFontTick] = useState(0);
@@ -517,12 +522,29 @@ export default function DesignStudioPage() {
       void fontTick;
       return BUILT_IN.map((b) => ({
         b,
-        doc: buildBuiltIn(b, builtInTexts(b, t), brand),
+        doc: buildBuiltIn(
+          post ? { ...b, format: post.format } : b,
+          templateTexts(builtInTexts(b, t), post),
+          brand,
+        ),
       }));
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, brand, fontTick],
+    [t, brand, fontTick, post],
   );
+
+  /** The design with the post's words in its title, second line and button. */
+  function withWords(d: Doc, words: PostWords): Doc {
+    const set = wordsFor(d.elements, words);
+    return {
+      ...d,
+      elements: d.elements.map((e) =>
+        e.type === 'text' && set.has(e.id)
+          ? withTextHeight({ ...e, text: set.get(e.id)! }, brand)
+          : e,
+      ),
+    };
+  }
 
   function applyDoc(next: Doc) {
     setSelected([]);
@@ -530,40 +552,28 @@ export default function DesignStudioPage() {
     setNotice('');
     setAttachedTo('');
     history.commit(next);
+    setView('editor');
+  }
+
+  function startBlank() {
+    applyDoc(emptyDoc(post?.format ?? 'square'));
+    setTab('elements');
   }
 
   async function pickContent(id: string) {
     setContentId(id);
     setNotice('');
     setAttachedTo('');
+    setPost(null);
     if (!id || !currentOrgId) return;
     try {
       const d = await apiFetch<ContentDetail>(`/organizations/${currentOrgId}/content/${id}`);
-      const s = fromContent(d.piece.kind, d.piece.content);
-      const cur = history.ref.current;
-      if (cur.format !== s.format) changeFormat(s.format);
-      // Fill the words of the current design: the biggest text is the title, a boxed capitals label is the
-      // tag, another boxed text is the button, and a smaller plain text is the second line.
-      const texts = history.ref.current.elements.filter((e): e is TextEl => e.type === 'text');
-      if (texts.length === 0) return;
-      const head = [...texts].sort((a, b) => b.size - a.size)[0];
-      const label = texts.find((e) => e.box && e.uppercase);
-      const button = texts.find((e) => e.box && !e.uppercase);
-      const second = texts.find((e) => !e.box && e.id !== head.id);
-      const set = new Map<string, string>();
-      if (s.headline) set.set(head.id, s.headline);
-      if (button && s.cta) set.set(button.id, s.cta);
-      if (second && s.subline) set.set(second.id, s.subline);
-      if (label) void label;
-      const d2 = history.ref.current;
-      history.commit({
-        ...d2,
-        elements: d2.elements.map((e) =>
-          e.type === 'text' && set.has(e.id)
-            ? withTextHeight({ ...e, text: set.get(e.id)! }, brand)
-            : e,
-        ),
-      });
+      const words = fromContent(d.piece.kind, d.piece.content);
+      setPost(words);
+      // In the editor the current design takes the post's shape and words.
+      if (view !== 'editor' || history.ref.current.elements.length === 0) return;
+      if (history.ref.current.format !== words.format) changeFormat(words.format);
+      history.commit(withWords(history.ref.current, words));
     } catch (e) {
       setError(describeError(e));
     }
@@ -674,6 +684,7 @@ export default function DesignStudioPage() {
   // ----- keyboard
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (view !== 'editor') return;
       const el = e.target as HTMLElement | null;
       if (el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable)) return;
       const mod = e.ctrlKey || e.metaKey;
@@ -709,7 +720,7 @@ export default function DesignStudioPage() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected, removeSelected]);
+  }, [selected, removeSelected, view]);
 
   // ----- screen
   const { w: W, h: H } = FORMATS[doc.format];
@@ -771,6 +782,101 @@ export default function DesignStudioPage() {
     </li>
   );
 
+  const postSelect = (label: string) => (
+    <label className="block text-sm">
+      <span className="font-semibold">{label}</span>
+      <select
+        className="input mt-1"
+        value={contentId}
+        onChange={(e) => pickContent(e.target.value)}
+      >
+        <option value="">{t('dz.noContent')}</option>
+        {contents.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.title.slice(0, 70)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+
+  const categoryChips = (
+    <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('dz.templates')}>
+      {cats.map((c) => (
+        <button
+          key={c}
+          type="button"
+          aria-pressed={filter === c}
+          onClick={() => setFilter(c)}
+          className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
+            filter === c
+              ? 'bg-brand text-white'
+              : 'bg-slate-200/70 text-slate-700 hover:bg-slate-300/70'
+          }`}
+        >
+          {c === 'all'
+            ? t('dz.all')
+            : c === 'mine'
+              ? `${t('dz.mine')}${saved.length ? ` (${saved.length})` : ''}`
+              : t(`dz.cat.${c}` as MessageKey)}
+        </button>
+      ))}
+    </div>
+  );
+
+  const templateGrid = (columns: string) => (
+    <>
+      {filter === 'mine' && savedShown.length === 0 && (
+        <p className="text-sm text-muted">{t('dz.noMine')}</p>
+      )}
+      <ul className={`grid gap-2.5 ${columns}`}>
+        {savedShown.map((s) =>
+          tplCard(s.id, s.name, s.category, post ? withWords(s.spec, post) : s.spec, () =>
+            deleteTemplate(s),
+          ),
+        )}
+        {showBuiltIn &&
+          builtInShown.map(({ b, doc: d }) => tplCard(b.id, builtInName(b, t), b.category, d))}
+      </ul>
+    </>
+  );
+
+  const messages = (
+    <>
+      {!kit && (
+        <p className="w-full rounded-lg bg-slate-100 p-3 text-sm text-slate-600">
+          {t('dz.noKit')}{' '}
+          <Link href="/brand" className="font-semibold text-brand underline">
+            {t('dz.setKit')}
+          </Link>
+        </p>
+      )}
+      {error && (
+        <p
+          role="alert"
+          className="w-full rounded-lg border border-red-200 bg-danger-soft p-3 text-sm text-danger-ink"
+        >
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p
+          role="status"
+          className="w-full rounded-lg border border-green-200 bg-ok-soft p-3 text-sm text-ok-ink"
+        >
+          {notice}{' '}
+          {attachedTo && (
+            <Link href={`/studio/${attachedTo}`} className="font-semibold underline">
+              {t('dz.openPost')}
+            </Link>
+          )}
+        </p>
+      )}
+    </>
+  );
+
+  const empty = doc.elements.length === 0;
+
   const layerName = (e: El) =>
     e.type === 'text'
       ? firstLine(e.text, 28) || t('dx.layer.text')
@@ -780,14 +886,47 @@ export default function DesignStudioPage() {
           ? t('dx.layer.image')
           : t('dx.layer.logo');
 
-  return (
-    <div className="space-y-3">
-      <section className="card flex flex-wrap items-center justify-between gap-3 p-4">
-        <div className="min-w-0">
-          <h1 className="font-display text-2xl font-semibold leading-tight">
+  if (view === 'gallery') {
+    return (
+      <div className="space-y-3">
+        <section className="pb-1">
+          <h1 className="font-display text-[28px] font-semibold leading-tight">
             {t('nav.designStudio')}
           </h1>
           <p className="text-sm text-muted">{t('dz.subtitle')}</p>
+        </section>
+        {messages}
+        <section className="card space-y-4 p-4 sm:p-6">
+          <div className="max-w-md">{postSelect(t('dz.pickPost'))}</div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-base font-semibold">{t('dz.pickStyle')}</h2>
+            <div className="flex flex-wrap gap-2">
+              {!empty && (
+                <button type="button" className="btn-primary" onClick={() => setView('editor')}>
+                  {t('dz.backToDesign')}
+                </button>
+              )}
+              <button type="button" className="btn-ghost" onClick={startBlank}>
+                {t('dz.blankPage')}
+              </button>
+            </div>
+          </div>
+          {categoryChips}
+          {templateGrid('grid-cols-2 sm:grid-cols-3 xl:grid-cols-4')}
+        </section>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <section className="card flex flex-wrap items-center justify-between gap-3 p-3">
+        <div className="flex items-center gap-3">
+          <button type="button" className="btn-ghost" onClick={() => setView('gallery')}>
+            <ArrowLeft size={16} aria-hidden className="rtl:rotate-180" />
+            {t('dz.styles')}
+          </button>
+          <h1 className="font-display text-lg font-semibold">{t('nav.designStudio')}</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select
@@ -802,44 +941,34 @@ export default function DesignStudioPage() {
               </option>
             ))}
           </select>
-          <button className="btn-ghost" onClick={download} disabled={busy}>
-            {t('dz.download')}
-          </button>
           {canSave && (
-            <button className="btn-ghost" onClick={() => saveImage(false)} disabled={busy}>
+            <button className="btn-ghost" onClick={() => saveImage(false)} disabled={busy || empty}>
               {busy ? t('det.saving') : t('dz.saveLibrary')}
             </button>
           )}
+          <button
+            className={canSave && contentId ? 'btn-ghost' : 'btn-primary'}
+            onClick={download}
+            disabled={busy || empty}
+          >
+            {t('dz.download')}
+          </button>
           {canSave && contentId && (
-            <button className="btn-primary" onClick={() => saveImage(true)} disabled={busy}>
+            <button
+              className="btn-primary"
+              onClick={() => saveImage(true)}
+              disabled={busy || empty}
+            >
               {t('dz.saveAttach')}
             </button>
           )}
         </div>
-        {!kit && (
-          <p className="w-full rounded-lg bg-slate-100 p-3 text-sm text-slate-600">
-            {t('dz.noKit')}
-          </p>
-        )}
-        {error && (
-          <p className="w-full rounded-lg border border-red-200 bg-danger-soft p-3 text-sm text-danger-ink">
-            {error}
-          </p>
-        )}
-        {notice && (
-          <p className="w-full rounded-lg border border-green-200 bg-ok-soft p-3 text-sm text-ok-ink">
-            {notice}{' '}
-            {attachedTo && (
-              <Link href={`/studio/${attachedTo}`} className="font-semibold underline">
-                {t('dz.openPost')}
-              </Link>
-            )}
-          </p>
-        )}
+        {messages}
       </section>
 
       <div className="grid gap-3 lg:grid-cols-[340px_1fr]">
-        <aside className="card flex max-h-[80vh] min-h-[420px] flex-col overflow-hidden">
+        {/* On a phone the picture comes first, the tools under it. */}
+        <aside className="card order-2 flex max-h-[80vh] min-h-[420px] flex-col overflow-hidden lg:order-1">
           <div className="flex gap-1 border-b border-line p-2">
             {tabButton(
               'templates',
@@ -853,59 +982,9 @@ export default function DesignStudioPage() {
           <div className="flex-1 space-y-3 overflow-y-auto p-3">
             {tab === 'templates' && (
               <>
-                <label className="block text-sm">
-                  <span className="font-semibold">{t('dz.fromContent')}</span>
-                  <select
-                    className="input mt-1"
-                    value={contentId}
-                    onChange={(e) => pickContent(e.target.value)}
-                  >
-                    <option value="">{t('dz.noContent')}</option>
-                    {contents.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.title.slice(0, 70)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <div
-                  className="flex flex-wrap gap-1.5"
-                  role="tablist"
-                  aria-label={t('dz.templates')}
-                >
-                  {cats.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      role="tab"
-                      aria-selected={filter === c}
-                      onClick={() => setFilter(c)}
-                      className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                        filter === c
-                          ? 'bg-brand text-white'
-                          : 'bg-slate-200/70 text-slate-700 hover:bg-slate-300/70'
-                      }`}
-                    >
-                      {c === 'all'
-                        ? t('dz.all')
-                        : c === 'mine'
-                          ? `${t('dz.mine')}${saved.length ? ` (${saved.length})` : ''}`
-                          : t(`dz.cat.${c}` as MessageKey)}
-                    </button>
-                  ))}
-                </div>
-                {filter === 'mine' && savedShown.length === 0 && (
-                  <p className="text-sm text-muted">{t('dz.noMine')}</p>
-                )}
-                <ul className="grid grid-cols-2 gap-2.5">
-                  {savedShown.map((s) =>
-                    tplCard(s.id, s.name, s.category, s.spec, () => deleteTemplate(s)),
-                  )}
-                  {showBuiltIn &&
-                    builtInShown.map(({ b, doc: d }) =>
-                      tplCard(b.id, builtInName(b, t), b.category, d),
-                    )}
-                </ul>
+                {postSelect(t('dz.fromContent'))}
+                {categoryChips}
+                {templateGrid('grid-cols-2')}
               </>
             )}
 
@@ -1069,8 +1148,11 @@ export default function DesignStudioPage() {
           </div>
 
           {tab === 'templates' && canSave && (
-            <div className="space-y-2 border-t border-line bg-surface p-3">
-              <p className="text-sm font-semibold">{t('dz.saveTemplate')}</p>
+            // Closed by default, so the styles above keep the room.
+            <details className="space-y-2 border-t border-line bg-surface p-3">
+              <summary className="cursor-pointer text-sm font-semibold">
+                {t('dz.saveTemplate')}
+              </summary>
               <p className="text-xs text-muted">{t('dz.saveTemplateHint')}</p>
               <div className="flex gap-2">
                 <input
@@ -1102,11 +1184,11 @@ export default function DesignStudioPage() {
               >
                 {t('dz.saveTemplateBtn')}
               </button>
-            </div>
+            </details>
           )}
         </aside>
 
-        <section className="min-w-0 space-y-3">
+        <section className="order-1 min-w-0 space-y-3 lg:order-2">
           <Toolbar
             el={single}
             count={selected.length}
@@ -1158,7 +1240,7 @@ export default function DesignStudioPage() {
               canvasRef={canvasRef}
             />
             {doc.elements.length === 0 && (
-              <p className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 px-8 text-center text-sm font-semibold text-white/90 drop-shadow">
+              <p className="pointer-events-none absolute inset-x-0 top-1/2 mx-auto w-fit max-w-[80%] -translate-y-1/2 rounded-xl bg-white/95 px-4 py-3 text-center text-sm font-semibold text-slate-700 shadow">
                 {t('dx.blank')}
               </p>
             )}
