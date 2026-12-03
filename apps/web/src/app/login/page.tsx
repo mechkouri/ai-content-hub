@@ -50,6 +50,11 @@ function LoginForm() {
         value={password}
         onChange={(e) => setPassword(e.target.value)}
       />
+      <p className="text-end text-sm">
+        <Link href="/forgot-password" className="font-semibold text-brand">
+          {t('auth.forgotLink')}
+        </Link>
+      </p>
       {error && <p className="text-sm text-red-600">{error}</p>}
       <button className="btn-primary w-full" disabled={busy || !isSupabaseConfigured}>
         {busy ? t('auth.signingIn') : t('auth.logIn')}
