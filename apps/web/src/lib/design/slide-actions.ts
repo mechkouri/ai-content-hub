@@ -12,12 +12,15 @@ import { Brand, DEFAULT_BRAND, Doc } from './doc';
 import { ensureDocFonts, renderDoc, textHeight } from './render';
 import {
   buildSlide,
+  MAX_SLIDES,
   scenePrompt,
   Slide,
   slideFileName,
   slideNumber,
   slidesOf,
+  slideTheme,
   swapPlan,
+  Theme,
 } from './slides';
 
 export const brandOf = (kit: BrandKit | null): Brand => ({
@@ -56,7 +59,7 @@ async function loadBrand(orgId: string) {
 /** The design of one slide, laid out once its fonts are there. */
 async function slideDoc(
   slide: Slide,
-  at: { index: number; total: number; photoId: string | null },
+  at: Parameters<typeof buildSlide>[1],
   brand: Brand,
 ): Promise<Doc> {
   const build = () => buildSlide(slide, at, (el) => textHeight(el, brand));
@@ -132,17 +135,32 @@ async function jpeg(
   );
 }
 
+/** The photo drawn for this post earlier, if there is one: using it again costs no AI picture. */
+async function earlierPhoto(orgId: string, contentId: string): Promise<string | null> {
+  const media = await apiFetch<MediaAsset[]>(`/organizations/${orgId}/media`);
+  const name = `generated-${contentId.slice(0, 8)}`;
+  return media.find((m) => m.filename.startsWith(name))?.id ?? null;
+}
+
 /**
- * Makes the carousel of a post that has no pictures yet: one drawn photo, placed in the template of every
- * slide. If the photo cannot be drawn the slides are still made, in the brand colours.
+ * Makes the carousel of a post: one photo (drawn once per post), placed in the template of every slide. If
+ * the photo cannot be drawn the slides are still made, in the brand colours. Slides made before are taken
+ * off only after the new ones are ready; other pictures on the post stay.
  */
 export async function makeSlides(
   orgId: string,
   contentId: string,
   content: InstagramContent,
+  theme: Theme,
   onStep: (step: 'photo' | number, total: number) => void,
 ): Promise<{ photoError: unknown }> {
   const slides = slidesOf(content);
+  const base = imagesPath(orgId, contentId);
+  const attached = await apiFetch<ContentImage[]>(base);
+  const old = attached.filter((i) => slideNumber(i.asset.filename));
+  if (attached.length - old.length + slides.length > MAX_SLIDES) {
+    throw new Error('Remove some pictures first: a post can have at most 10.');
+  }
   const { brand, logo } = await loadBrand(orgId);
 
   onStep('photo', slides.length);
@@ -150,23 +168,32 @@ export async function makeSlides(
   let photoId: string | null = null;
   let photoError: unknown = null;
   try {
-    photoId = await drawPhoto(orgId, contentId, content.imageBrief);
+    photoId =
+      (await earlierPhoto(orgId, contentId)) ??
+      (await drawPhoto(orgId, contentId, content.imageBrief));
     images.set(photoId, await loadImage(orgId, photoId));
   } catch (e) {
     photoId = null;
     photoError = e;
   }
 
+  const made: { id: string; alt: string; doc: Doc }[] = [];
   for (const [index, slide] of slides.entries()) {
     onStep(index, slides.length);
-    const doc = await slideDoc(slide, { index, total: slides.length, photoId }, brand);
+    const at = { index, total: slides.length, photoId, theme, cta: content.cta };
+    const doc = await slideDoc(slide, at, brand);
     const asset = await upload(
       orgId,
       await jpeg(doc, brand, images, logo),
-      slideFileName(contentId, index),
+      slideFileName(contentId, index, theme),
     );
-    await attachWithAlt(orgId, contentId, asset.id, `${slide.headline} ${slide.body}`);
-    rememberDesign(asset.id, doc);
+    made.push({ id: asset.id, alt: `${slide.headline} ${slide.body}`, doc });
+  }
+
+  for (const i of old) await apiFetch(`${base}/${i.assetId}`, { method: 'DELETE' });
+  for (const m of made) {
+    await attachWithAlt(orgId, contentId, m.id, m.alt);
+    rememberDesign(m.id, m.doc);
   }
   return { photoError };
 }
@@ -184,14 +211,18 @@ export async function designOfPicture(
 ): Promise<Doc> {
   const known = recallDesign(image.assetId);
   if (known) return known;
-  const media = await apiFetch<MediaAsset[]>(`/organizations/${orgId}/media`);
   const n = slideNumber(image.asset.filename);
   const slides = slidesOf(content);
   if (n && slides[n - 1]) {
-    const drawn = media.find((m) => m.filename.startsWith(`generated-${contentId.slice(0, 8)}`));
     return slideDoc(
       slides[n - 1],
-      { index: n - 1, total: slides.length, photoId: drawn?.id ?? null },
+      {
+        index: n - 1,
+        total: slides.length,
+        photoId: await earlierPhoto(orgId, contentId),
+        theme: slideTheme(image.asset.filename),
+        cta: content.cta,
+      },
       brand,
     );
   }

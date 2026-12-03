@@ -118,7 +118,8 @@ function drawImage(
   radius: number,
 ) {
   ctx.save();
-  if (radius > 0) {
+  // A picture that covers its box is bigger than it on one side, so it is cut off at the edges.
+  if (radius > 0 || fit === 'cover') {
     roundRect(ctx, 0, 0, w, h, radius);
     ctx.clip();
   }

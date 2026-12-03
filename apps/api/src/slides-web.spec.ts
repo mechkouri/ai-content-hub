@@ -25,10 +25,17 @@ const lib = require('../../web/src/lib/design/slides') as {
   scenePrompt: (brief: string) => string;
   buildSlide: (
     slide: Slide,
-    at: { index: number; total: number; photoId: string | null },
+    at: {
+      index: number;
+      total: number;
+      photoId: string | null;
+      theme?: 'pro' | 'photo';
+      cta?: string;
+    },
     fit: (el: { size: number; text: string }) => number,
   ) => Doc;
-  slideFileName: (contentId: string, index: number) => string;
+  slideFileName: (contentId: string, index: number, theme?: 'pro' | 'photo') => string;
+  slideTheme: (filename: string) => 'pro' | 'photo';
   slideNumber: (filename: string) => number | null;
   swapPlan: (
     assetIds: string[],
@@ -128,5 +135,119 @@ describe('keeping the slides in order', () => {
       attach: ['B', 'c'],
     });
     expect(lib.swapPlan(['a'], 0, 'A')).toEqual({ detach: ['a'], attach: ['A'] });
+  });
+});
+
+describe('the Pro theme', () => {
+  const slide = { headline: 'Full-Stack developer', body: 'Based in Marrakech.' };
+  const make = (index: number, total = 4, photoId: string | null = 'photo1', s = slide) =>
+    lib.buildSlide(s, { index, total, photoId, theme: 'pro', cta: 'Visit my portfolio' }, fit);
+  const words = (d: Doc) => d.elements.filter((e) => e.type === 'text');
+  const inside = (d: Doc) => {
+    for (const e of d.elements) {
+      expect(e.x).toBeGreaterThanOrEqual(0);
+      expect(e.x + e.w).toBeLessThanOrEqual(1080);
+      expect(e.y).toBeGreaterThanOrEqual(0);
+      expect(e.y + e.h).toBeLessThanOrEqual(1350);
+    }
+  };
+
+  it('uses the tall 4:5 shape on every slide and keeps everything on the page', () => {
+    for (let i = 0; i < 4; i++) {
+      const d = make(i);
+      expect(d.format).toBe('portrait');
+      inside(d);
+      expect(d.elements.length).toBeLessThanOrEqual(80);
+    }
+  });
+
+  it('opens with a full photo cover that invites a swipe', () => {
+    const d = make(0);
+    expect(d.elements[0]).toMatchObject({ type: 'image', w: 1080, h: 1350 });
+    expect(texts(d)).toContain('→');
+    expect(texts(d)).toContain(slide.headline);
+  });
+
+  it('numbers the middle slides and puts their words on a light page, under the photo', () => {
+    const d = make(1);
+    expect(d.background).toBe('white');
+    const photo = d.elements.find((e) => e.type === 'image')!;
+    expect(photo.h).toBeLessThan(700);
+    expect(texts(d)).toContain('02');
+    const headline = words(d).find((e) => e.text === slide.headline)!;
+    expect(headline.y).toBeGreaterThanOrEqual(photo.y + photo.h);
+    // The headline stays in the same place from one slide to the next.
+    expect(words(make(2)).find((e) => e.text === slide.headline)!.y).toBe(headline.y);
+  });
+
+  it('ends with the call to action', () => {
+    expect(texts(make(3))).toContain('Visit my portfolio');
+    expect(texts(make(1))).not.toContain('Visit my portfolio');
+  });
+
+  it('shows how far along the reader is', () => {
+    const steps = (d: Doc) => d.elements.filter((e) => e.type === 'shape' && e.h === 8);
+    expect(steps(make(1))).toHaveLength(4);
+    expect(steps(make(0, 1))).toHaveLength(0);
+  });
+
+  it('works without a photo, with one slide, and mirrored in Arabic', () => {
+    inside(make(1, 4, null));
+    expect(texts(make(0, 1))).not.toContain('→');
+    const d = make(0, 3, null, { headline: 'مطور ويب', body: 'مراكش' });
+    inside(d);
+    expect(texts(d)).toContain('←');
+    expect(d.elements.find((e) => e.type === 'text')?.align).toBe('right');
+  });
+
+  it('remembers the theme in the picture name', () => {
+    const name = lib.slideFileName('abcd1234-ffff', 0, 'pro');
+    expect(name).toBe('slide-abcd1234-1-pro.jpg');
+    expect(lib.slideNumber(name)).toBe(1);
+    expect(lib.slideTheme(name)).toBe('pro');
+    expect(lib.slideTheme('slide-abcd1234-1.jpg')).toBe('photo');
+  });
+});
+
+describe('a picture in a box', () => {
+  it('is cropped to the box, so it cannot run behind the words below', () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { renderDoc } = require('../../web/src/lib/design/render') as {
+      renderDoc: (canvas: unknown, doc: unknown, brand: unknown, o: unknown) => void;
+    };
+    const calls: string[] = [];
+    const ctx = new Proxy(
+      {},
+      {
+        get: (_, name: string) => () => void calls.push(name),
+        set: () => true,
+      },
+    );
+    renderDoc(
+      { width: 0, height: 0, getContext: () => ctx },
+      {
+        format: 'portrait',
+        background: 'white',
+        elements: [
+          {
+            id: 'a',
+            type: 'image',
+            assetId: 'p',
+            fit: 'cover',
+            radius: 0,
+            rotation: 0,
+            opacity: 1,
+            x: 0,
+            y: 0,
+            w: 1080,
+            h: 540,
+          },
+        ],
+      },
+      {},
+      { images: new Map([['p', { naturalWidth: 1024, naturalHeight: 1024 }]]), logo: null },
+    );
+    expect(calls.indexOf('clip')).toBeGreaterThanOrEqual(0);
+    expect(calls.indexOf('clip')).toBeLessThan(calls.indexOf('drawImage'));
   });
 });
