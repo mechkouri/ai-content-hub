@@ -80,6 +80,8 @@ the whole workflow safely.
 
 ### Hosting: keep uploaded files in Supabase
 
+The full free setup (Supabase, Render, Netlify) is in [docs/HOSTING.md](docs/HOSTING.md).
+
 By default uploaded pictures and documents are saved on the server's disk. Many hosts, including free ones,
 erase that disk at every restart. To keep files in Supabase Storage instead:
 

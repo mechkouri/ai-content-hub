@@ -1,0 +1,8 @@
+# The web app on Netlify. In the Netlify dashboard set "Package directory" to apps/web and leave
+# "Base directory" empty. Steps are in docs/HOSTING.md.
+[build]
+  command = "pnpm --filter @aich/web build"
+  publish = "apps/web/.next"
+
+[build.environment]
+  NODE_VERSION = "22"
