@@ -6,9 +6,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AuthImage } from '@/components/auth-image';
 import { apiFetch, ContentImage, InstagramContent } from '@/lib/api';
 import { makeSlides } from '@/lib/design/slide-actions';
-import { slidesOf } from '@/lib/design/slides';
+import { slideNumber, slidesOf, slideTheme, Theme, THEMES } from '@/lib/design/slides';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
+import type { MessageKey } from '@/lib/i18n/messages';
 
 /** The pictures of an Instagram post, as people will swipe them, with a way to make and to edit them. */
 export function SlideCarousel({
@@ -36,6 +37,8 @@ export function SlideCarousel({
   const [progress, setProgress] = useState('');
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
+  const [theme, setTheme] = useState<Theme>('pro');
+  const [asking, setAsking] = useState(false);
   const started = useRef(false);
 
   const load = useCallback(async () => {
@@ -58,9 +61,10 @@ export function SlideCarousel({
     started.current = true;
     setError('');
     setNote('');
+    setAsking(false);
     setProgress(t('sl.photo'));
     try {
-      const { photoError } = await makeSlides(orgId, contentId, content, (step, total) =>
+      const { photoError } = await makeSlides(orgId, contentId, content, theme, (step, total) =>
         setProgress(step === 'photo' ? t('sl.photo') : t('sl.slide', { n: step + 1, total })),
       );
       if (photoError) setNote(`${t('sl.noPhoto')} ${describeError(photoError)}`);
@@ -71,7 +75,7 @@ export function SlideCarousel({
     setAt(0);
     await load();
     await onChanged();
-  }, [orgId, contentId, content, load, onChanged, t]);
+  }, [orgId, contentId, content, theme, load, onChanged, t]);
 
   useEffect(() => {
     if (autoMake && canMake && images?.length === 0 && !started.current) make();
@@ -80,13 +84,28 @@ export function SlideCarousel({
   const total = images?.length ?? 0;
   const current = images?.[Math.min(at, total - 1)];
   const go = (step: number) => setAt((v) => (Math.min(v, total - 1) + step + total) % total);
+  const ours = images?.find((i) => slideNumber(i.asset.filename));
+  const shown = ours ? slideTheme(ours.asset.filename) : null;
+
+  const picker = (
+    <label className="flex w-full items-center gap-2 text-sm">
+      <span className="shrink-0 font-medium">{t('sl.style')}</span>
+      <select className="input" value={theme} onChange={(e) => setTheme(e.target.value as Theme)}>
+        {THEMES.map((id) => (
+          <option key={id} value={id}>
+            {t(`sl.style.${id}` as MessageKey)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 
   return (
     <div className="mt-3 space-y-2">
       {progress ? (
         <div
           role="status"
-          className="flex aspect-square w-full flex-col items-center justify-center gap-3 rounded-lg bg-slate-100 p-4 text-center text-sm text-slate-600"
+          className="flex aspect-[4/5] w-full flex-col items-center justify-center gap-3 rounded-lg bg-slate-100 p-4 text-center text-sm text-slate-600"
         >
           <Loader2 size={28} aria-hidden className="animate-spin text-brand" />
           <p className="font-semibold">{progress}</p>
@@ -100,7 +119,7 @@ export function SlideCarousel({
               orgId={orgId}
               assetId={current.assetId}
               alt={current.altText ?? t('sl.slideN', { n: at + 1 })}
-              className="aspect-square w-full rounded-lg bg-slate-100 object-contain"
+              className="h-auto min-h-40 w-full rounded-lg bg-slate-100 object-contain"
             />
             {total > 1 && (
               <>
@@ -149,9 +168,32 @@ export function SlideCarousel({
               <Pencil size={15} aria-hidden /> {t('sl.edit')}
             </Link>
           )}
+          {canMake && ours && (
+            <div className="space-y-2 border-t border-slate-200 pt-2">
+              {picker}
+              {asking ? (
+                <>
+                  <p className="text-xs text-amber-700">{t('sl.remakeWarn')}</p>
+                  <div className="flex gap-2">
+                    <button type="button" className="btn-primary flex-1" onClick={make}>
+                      {t('sl.remakeYes')}
+                    </button>
+                    <button type="button" className="btn-ghost" onClick={() => setAsking(false)}>
+                      {t('common.cancel')}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <button type="button" className="btn-ghost w-full" onClick={() => setAsking(true)}>
+                  <Sparkles size={15} aria-hidden /> {t('sl.remake')}
+                  {shown !== theme && ` · ${t(`sl.style.${theme}` as MessageKey)}`}
+                </button>
+              )}
+            </div>
+          )}
         </>
       ) : (
-        <div className="flex aspect-square w-full flex-col items-center justify-center gap-3 rounded-lg bg-slate-100 p-4 text-center">
+        <div className="flex aspect-[4/5] w-full flex-col items-center justify-center gap-3 rounded-lg bg-slate-100 p-4 text-center">
           {images === null ? (
             <p className="text-sm text-muted">{t('common.loading')}</p>
           ) : (
@@ -159,6 +201,7 @@ export function SlideCarousel({
               <p className="text-sm text-slate-600">
                 {t('sl.none', { n: slidesOf(content).length })}
               </p>
+              {canMake && picker}
               {canMake && (
                 <button type="button" className="btn-primary" onClick={make}>
                   <Sparkles size={15} aria-hidden /> {t('sl.make')}
