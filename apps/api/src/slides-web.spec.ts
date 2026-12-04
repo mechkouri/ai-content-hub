@@ -29,13 +29,13 @@ const lib = require('../../web/src/lib/design/slides') as {
       index: number;
       total: number;
       photoId: string | null;
-      theme?: 'pro' | 'photo';
+      theme?: 'pro' | 'warm' | 'photo';
       cta?: string;
     },
     fit: (el: { size: number; text: string }) => number,
   ) => Doc;
-  slideFileName: (contentId: string, index: number, theme?: 'pro' | 'photo') => string;
-  slideTheme: (filename: string) => 'pro' | 'photo';
+  slideFileName: (contentId: string, index: number, theme?: 'pro' | 'warm' | 'photo') => string;
+  slideTheme: (filename: string) => 'pro' | 'warm' | 'photo';
   slideNumber: (filename: string) => number | null;
   swapPlan: (
     assetIds: string[],
@@ -249,5 +249,56 @@ describe('a picture in a box', () => {
     );
     expect(calls.indexOf('clip')).toBeGreaterThanOrEqual(0);
     expect(calls.indexOf('clip')).toBeLessThan(calls.indexOf('drawImage'));
+  });
+});
+
+describe('the Warm theme', () => {
+  const short = { headline: 'Creative studio', body: 'Based in Marrakech.' };
+  const long = {
+    headline: 'A very long headline '.repeat(6),
+    body: 'And a long body. '.repeat(12),
+  };
+  const make = (index: number, total = 4, photoId: string | null = 'photo1', s = short) =>
+    lib.buildSlide(s, { index, total, photoId, theme: 'warm', cta: 'Visit my portfolio' }, fit);
+
+  it('is tall, and its words stay on the page and clear of the photo, however long', () => {
+    for (const s of [short, long]) {
+      for (let i = 0; i < 4; i++) {
+        const d = make(i, 4, 'photo1', s);
+        expect(d.format).toBe('portrait');
+        expect(d.elements.length).toBeLessThanOrEqual(80);
+        const photo = d.elements.find((e) => e.type === 'image')!;
+        expect(photo.h).toBeGreaterThanOrEqual(250);
+        for (const e of d.elements.filter((x) => x.type === 'text' || x.type === 'image')) {
+          expect(e.x).toBeGreaterThanOrEqual(0);
+          expect(e.x + e.w).toBeLessThanOrEqual(1080);
+          expect(e.y).toBeGreaterThanOrEqual(0);
+          expect(e.y + e.h).toBeLessThanOrEqual(1350);
+        }
+        for (const t of d.elements.filter((x) => x.type === 'text')) {
+          // Labels such as the number and the arrow may sit on the photo; sentences may not.
+          if ((t.text ?? '').length < 4) continue;
+          expect(t.y >= photo.y + photo.h || t.y + t.h <= photo.y).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('numbers the middle slides, ends with the call to action and shows progress', () => {
+    expect(texts(make(0))).toContain('→');
+    expect(texts(make(1))).toContain('02');
+    expect(texts(make(3))).toContain('Visit my portfolio');
+    expect(texts(make(1))).not.toContain('Visit my portfolio');
+    expect(make(2).elements.filter((e) => e.type === 'shape' && e.h === 8)).toHaveLength(4);
+  });
+
+  it('works without a photo and mirrored in Arabic, and its name is remembered', () => {
+    expect(make(0, 3, null).elements.some((e) => e.type === 'image')).toBe(false);
+    const d = make(0, 3, null, { headline: 'مطور ويب', body: 'مراكش' });
+    expect(texts(d)).toContain('←');
+    const name = lib.slideFileName('abcd1234-ffff', 1, 'warm');
+    expect(name).toBe('slide-abcd1234-2-warm.jpg');
+    expect(lib.slideTheme(name)).toBe('warm');
+    expect(lib.slideNumber(name)).toBe(2);
   });
 });
