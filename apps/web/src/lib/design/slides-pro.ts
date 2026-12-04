@@ -4,7 +4,7 @@
  * Words only ever sit on white or near-black, so any brand colours stay readable.
  */
 import { Doc, El, FORMATS, isRtl, makeImage, makeLogo, makeShape, makeText, TextEl } from './doc';
-import { fitted } from './fit';
+import { fitted, progressBars, SlideAt } from './slide-parts';
 
 const { w: W, h: H } = FORMATS.portrait;
 const M = 90;
@@ -13,16 +13,9 @@ const WIDTH = W - M * 2;
 const BAND = 540;
 const HEADLINE_Y = 660;
 
-export interface ProAt {
-  index: number;
-  total: number;
-  photoId: string | null;
-  cta?: string;
-}
-
 type Fit = (el: TextEl) => number;
 
-export function buildPro(slide: { headline: string; body: string }, at: ProAt, fit: Fit): Doc {
+export function buildPro(slide: { headline: string; body: string }, at: SlideAt, fit: Fit): Doc {
   const rtl = isRtl(`${slide.headline} ${slide.body}`);
   const align: TextEl['align'] = rtl ? 'right' : 'left';
   /** Mirrors a left position for right-to-left text. */
@@ -43,24 +36,13 @@ export function buildPro(slide: { headline: string; body: string }, at: ProAt, f
   ): TextEl => fitted(makeText({ text, align, x: M, w: WIDTH, ...over }), from, to, room, fit);
   const bodyStyle: Partial<TextEl> = { font: 'body', bold: false, lineHeight: 1.4 };
 
-  /** One bar per slide at the bottom, filled up to this one. */
-  const progress = (light: boolean): El[] => {
-    if (at.total < 2) return [];
-    const gap = 10;
-    const w = (WIDTH - gap * (at.total - 1)) / at.total;
-    return Array.from({ length: at.total }, (_, i) => {
-      const done = i <= at.index;
-      return makeShape({
-        fill: done ? 'accent' : light ? 'dark' : 'white',
-        opacity: done ? 1 : light ? 0.14 : 0.3,
-        x: side(M + i * (w + gap), w),
-        y: H - 70,
-        w,
-        h: 8,
-        radius: 4,
-      });
-    });
-  };
+  const progress = (light: boolean) =>
+    progressBars(
+      at,
+      rtl,
+      { fill: 'accent' },
+      { fill: light ? 'dark' : 'white', opacity: light ? 0.14 : 0.3 },
+    );
 
   const cover = at.index === 0;
   const last = at.total > 1 && at.index === at.total - 1;

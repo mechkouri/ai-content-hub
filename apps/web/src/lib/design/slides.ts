@@ -1,6 +1,7 @@
 import { Doc, El, FORMATS, isRtl, makeImage, makeLogo, makeShape, makeText, TextEl } from './doc';
-import { fitted } from './fit';
+import { fitted } from './slide-parts';
 import { buildPro } from './slides-pro';
+import { buildWarm } from './slides-warm';
 
 /** The pictures of an Instagram carousel: one editable design per slide. */
 export interface Slide {
@@ -10,9 +11,12 @@ export interface Slide {
 
 export const MAX_SLIDES = 10;
 
-/** 'pro' is the tall editorial layout; 'photo' keeps one square picture with the words over it. */
-export type Theme = 'pro' | 'photo';
-export const THEMES: Theme[] = ['pro', 'photo'];
+/**
+ * 'pro' is the tall editorial layout, 'warm' the tall terracotta one; 'photo' keeps one square picture with
+ * the words over it.
+ */
+export type Theme = 'pro' | 'warm' | 'photo';
+export const THEMES: Theme[] = ['pro', 'warm', 'photo'];
 
 export function slidesOf(c: { carousel: Slide[]; caption: string; cta: string }): Slide[] {
   if (c.carousel?.length) return c.carousel.slice(0, MAX_SLIDES);
@@ -54,6 +58,7 @@ export function buildSlide(
   fit: (el: TextEl) => number,
 ): Doc {
   if (at.theme === 'pro') return buildPro(slide, at, fit);
+  if (at.theme === 'warm') return buildWarm(slide, at, fit);
   const rtl = isRtl(`${slide.headline} ${slide.body}`);
   const align: TextEl['align'] = rtl ? 'right' : 'left';
   const width = SIZE - PAD * 2;
@@ -145,9 +150,9 @@ export function buildSlide(
 }
 
 export const slideFileName = (contentId: string, index: number, theme: Theme = 'photo') =>
-  `slide-${contentId.slice(0, 8)}-${index + 1}${theme === 'pro' ? '-pro' : ''}.jpg`;
+  `slide-${contentId.slice(0, 8)}-${index + 1}${theme === 'photo' ? '' : `-${theme}`}.jpg`;
 
-const SLIDE_NAME = /^slide-\w{1,8}-(\d{1,2})(-pro)?\.jpg$/;
+const SLIDE_NAME = /^slide-\w{1,8}-(\d{1,2})(?:-(pro|warm))?\.jpg$/;
 
 /** The slide number in a picture's name, or null for a picture that is not one of ours. */
 export function slideNumber(filename: string): number | null {
@@ -157,7 +162,7 @@ export function slideNumber(filename: string): number | null {
 
 /** The theme a slide picture was made with. */
 export const slideTheme = (filename: string): Theme =>
-  SLIDE_NAME.exec(filename)?.[2] ? 'pro' : 'photo';
+  (SLIDE_NAME.exec(filename)?.[2] as Theme | undefined) ?? 'photo';
 
 /** Pictures are added at the end, so replacing one means taking off it and those after, then adding back. */
 export function swapPlan(assetIds: string[], at: number, next: string) {
