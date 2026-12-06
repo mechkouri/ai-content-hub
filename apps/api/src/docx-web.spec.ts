@@ -140,6 +140,28 @@ describe('article as a Word file', () => {
     ).toEqual(['Before.', 'After.']);
   });
 
+  it('writes lists as indented lines with a bullet or a number', () => {
+    const { $ } = doc(
+      article({
+        introduction: 'Check:\n- the **fridge**\n- the freezer\n\n1. Wash\n2. Dry',
+        sections: [],
+      }),
+    );
+    const lines = $('w\\:p')
+      .map((_, p) => $(p).text())
+      .get();
+    expect(lines.slice(1, 7)).toEqual([
+      'Check:',
+      '• the fridge',
+      '• the freezer',
+      '1. Wash',
+      '2. Dry',
+      'Enjoy.',
+    ]);
+    expect($('w\\:p').eq(2).find('w\\:ind').length).toBe(1);
+    expect($('w\\:p').eq(1).find('w\\:ind').length).toBe(0);
+  });
+
   it('reads right to left for Arabic', () => {
     const ar = doc(
       article({ h1: 'تعلم الخبز', introduction: 'الخبز سهل.', sections: [], faq: [] }),

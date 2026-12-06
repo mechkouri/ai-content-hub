@@ -51,7 +51,16 @@ export const DEFAULT_SETTINGS: DraftSettings = {
   instructions: '',
 };
 
-export function draftOptions(kind: string, s: DraftSettings): Record<string, string> {
+export function draftOptions(
+  kind: string,
+  s: DraftSettings,
+  brief?: {
+    title: string;
+    metaDescription: string;
+    relatedKeywords: string[];
+    outline: { level: 2 | 3; heading: string }[];
+  } | null,
+): Record<string, unknown> {
   const audience = s.audience.trim();
   const keyword = s.keyword.trim();
   const instructions = s.instructions.trim();
@@ -63,6 +72,14 @@ export function draftOptions(kind: string, s: DraftSettings): Record<string, str
     ...(audience ? { audience } : {}),
     ...(kind === 'ARTICLE' && keyword ? { primaryKeyword: keyword } : {}),
     ...(instructions ? { instructions } : {}),
+    ...(kind === 'ARTICLE' && brief
+      ? {
+          seoTitle: brief.title.slice(0, 90),
+          metaDescription: brief.metaDescription.slice(0, 200),
+          relatedKeywords: brief.relatedKeywords.slice(0, 8),
+          outline: brief.outline.slice(0, 24),
+        }
+      : {}),
   };
 }
 

@@ -475,6 +475,8 @@ export const en = {
   'studio.search': 'Search by title',
   'studio.noMatch': 'Nothing matches your search or filters.',
   'nav.seo': 'SEO plan',
+  'qc.briefUsed': 'Using your prepared brief: title, description, keywords and {n} sections.',
+  'qc.briefDrop': 'Do not use it',
   'qc.topicTemplate':
     'Article topic: {topic}\nAbout our business: [what you do and where]\nWhat readers should know: [your own facts: services, prices, hours, advice]\nHow to contact us: [phone or website]',
   'strat.checkSite': 'Check my website (free)',
@@ -1919,6 +1921,8 @@ export const fr: Messages = {
   'studio.search': 'Rechercher par titre',
   'studio.noMatch': 'Aucun résultat pour votre recherche ou vos filtres.',
   'nav.seo': 'Plan SEO',
+  'qc.briefUsed': 'Votre plan préparé est utilisé : titre, description, mots-clés et {n} sections.',
+  'qc.briefDrop': 'Ne pas l’utiliser',
   'qc.topicTemplate':
     'Sujet de l’article : {topic}\nNotre activité : [ce que vous faites et où]\nÀ faire savoir aux lecteurs : [vos informations : services, prix, horaires, conseils]\nPour nous contacter : [téléphone ou site web]',
   'strat.checkSite': 'Vérifier mon site (gratuit)',
@@ -3367,6 +3371,8 @@ export const ar: Messages = {
   'studio.search': 'ابحث بالعنوان',
   'studio.noMatch': 'لا توجد نتائج مطابقة لبحثك أو للتصفية.',
   'nav.seo': 'خطة SEO',
+  'qc.briefUsed': 'يُستخدم مخططك المحضّر: العنوان والوصف والكلمات المفتاحية و{n} أقسام.',
+  'qc.briefDrop': 'عدم استخدامه',
   'qc.topicTemplate':
     'موضوع المقال: {topic}\nنشاطنا: [ماذا تقدمون وأين]\nما يجب أن يعرفه القراء: [معلوماتكم: الخدمات والأسعار والمواعيد والنصائح]\nللتواصل: [الهاتف أو الموقع]',
   'strat.checkSite': 'افحص موقعي (مجانًا)',

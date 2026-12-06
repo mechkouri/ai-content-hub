@@ -148,6 +148,10 @@ export class StudioService {
       options.instructions ?? '',
       options.audience ?? '',
       options.primaryKeyword ?? '',
+      options.seoTitle ?? '',
+      options.metaDescription ?? '',
+      ...(options.relatedKeywords ?? []),
+      ...(options.outline ?? []).map((h) => h.heading),
       ...extra,
     ];
   }

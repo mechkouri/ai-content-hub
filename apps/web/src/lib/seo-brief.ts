@@ -49,3 +49,46 @@ export function briefToText(
 /** Where "Prepare an article" leads, with the keyword already typed in. */
 export const briefLink = (keyword: string) =>
   `/seo/brief?${new URLSearchParams({ keyword: keyword.slice(0, 80) }).toString()}`;
+
+/** Where "Write this article" leads from the brief: the writer, told to use the prepared brief. */
+export const writeBriefLink = (title: string, keyword: string) =>
+  `/studio?${new URLSearchParams({ topic: title, keyword, brief: '1' }).toString()}`;
+
+interface Store {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+const HANDOFF = 'aich.briefHandoff';
+const same = (a: string, b: string) =>
+  a.trim().replace(/\s+/g, ' ').toLowerCase() === b.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/** Keeps the brief for the writer (a browser tab's own storage: it is not sent anywhere). */
+export function saveBriefHandoff(store: Store | null, keyword: string, brief: SeoBrief['brief']) {
+  try {
+    store?.setItem(HANDOFF, JSON.stringify({ keyword, brief }));
+  } catch {
+    /* without storage the writer simply starts without the brief */
+  }
+}
+
+/** The brief saved for this keyword, or null. It is removed once read, so it is used for one article only. */
+export function readBriefHandoff(store: Store | null, keyword: string): SeoBrief['brief'] | null {
+  try {
+    const raw = store?.getItem(HANDOFF);
+    if (!raw) return null;
+    store?.removeItem(HANDOFF);
+    const saved = JSON.parse(raw);
+    const b = saved?.brief;
+    const valid =
+      typeof saved?.keyword === 'string' &&
+      same(saved.keyword, keyword) &&
+      typeof b?.title === 'string' &&
+      typeof b?.metaDescription === 'string' &&
+      Array.isArray(b?.relatedKeywords) &&
+      Array.isArray(b?.outline);
+    return valid ? b : null;
+  } catch {
+    return null;
+  }
+}
