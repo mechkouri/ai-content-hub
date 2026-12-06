@@ -22,11 +22,13 @@ import {
   CompetitorBrief,
   briefChecks,
   briefProblems,
+  META_MAX,
   briefSchema,
   buildBriefPrompt,
   cleanBrief,
   competitorBrief,
 } from './brief';
+import { fitMeta } from '../studio/fit-meta';
 import { buildPlanPrompt, cleanPlan, planSchema } from './plan';
 import { buildSnippetPrompt, cleanSnippet, pageBrief, snippetSchema, snippetTags } from './snippet';
 import { auditPage, auditScore } from './site-audit';
@@ -283,6 +285,11 @@ export class StrategyService {
       if (problems.length === 0) break;
     }
     const final = best!;
+    // Models often miss the length by a few words: cut at a word boundary rather than show a broken rule.
+    if (final.brief.metaDescription.length > META_MAX) {
+      final.brief.metaDescription = fitMeta(final.brief.metaDescription, META_MAX);
+      final.problems = briefProblems(final.brief, ctx);
+    }
     const checks: BriefCheck[] = briefChecks(final.brief, ctx);
     return {
       keyword: input.keyword,
