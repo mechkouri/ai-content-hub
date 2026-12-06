@@ -79,6 +79,21 @@ describe('StrategyService.brief', () => {
     expect(out.checks.some((c) => !c.ok && !c.soft)).toBe(true);
   });
 
+  it('shortens a description that stays too long after the retry', async () => {
+    const long = {
+      ...GOOD,
+      metaDescription:
+        'Comment appliquer les normes HACCP sans stress ? Découvrez des relevés automatisés, une traçabilité centralisée et un accompagnement humain adapté aux métiers de bouche. Apprenez vite.',
+    };
+    const { service, ai } = make([long]);
+    const out = await service.brief('org1', 'u1', input);
+    expect(ai.generateJson).toHaveBeenCalledTimes(2);
+    expect(out.brief.metaDescription.length).toBeLessThanOrEqual(155);
+    expect(out.brief.metaDescription).toMatch(/normes HACCP/);
+    expect(out.checks.find((c) => c.id === 'metaLength')?.ok).toBe(true);
+    expect(out.problems).toEqual([]);
+  });
+
   it('reads a competitor page and passes its title, summary and outline on', async () => {
     const { service, ai } = make([GOOD], async () => ({
       finalUrl: 'https://rival.example/haccp',
