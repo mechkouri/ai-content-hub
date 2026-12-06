@@ -10,6 +10,12 @@ import { useApp } from '@/lib/app-context';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
 
+const ARTICLE_LABELS: Record<string, { toc: string; faq: string }> = {
+  en: { toc: 'Table of contents', faq: 'Frequently asked questions' },
+  fr: { toc: 'Sommaire', faq: 'Questions fréquentes' },
+  ar: { toc: 'المحتويات', faq: 'الأسئلة الشائعة' },
+};
+
 /** Bold, italic and links inside a line of text. */
 function Inline({ text }: { text: string }) {
   return (
@@ -146,6 +152,8 @@ export default function FinalArticlePage() {
   const a = detail.piece.content as ArticleContent;
   const rtl = detail.piece.language === 'ar';
   const toc = tableOfContents(a);
+  // Labels follow the article's language, not the language of the app around it.
+  const labels = ARTICLE_LABELS[detail.piece.language] ?? ARTICLE_LABELS.en;
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -175,13 +183,13 @@ export default function FinalArticlePage() {
           <Body text={a.introduction} orgId={currentOrgId} />
         </div>
         {toc.length >= 3 && (
-          <nav aria-label={t('view.toc')} className="my-6 rounded-xl bg-slate-50 p-5">
-            <h2 className="font-display text-lg font-semibold">{t('view.toc')}</h2>
+          <nav aria-label={labels.toc} className="my-6 rounded-xl bg-slate-50 p-5">
+            <h2 className="font-display text-lg font-semibold">{labels.toc}</h2>
             <ol className="mt-2 list-decimal space-y-1 ps-6 text-sm">
               {toc.map((e) => (
                 <li key={e.id}>
                   <a href={`#${e.id}`} className="text-brand hover:underline">
-                    {e.id === 'faq' ? t('view.faq') : e.title}
+                    {e.id === 'faq' ? labels.faq : e.title}
                   </a>
                 </li>
               ))}
@@ -213,7 +221,7 @@ export default function FinalArticlePage() {
         {a.faq.length > 0 && (
           <section>
             <h2 id="faq" className="mt-10 scroll-mt-20 font-display text-2xl font-semibold">
-              {t('view.faq')}
+              {labels.faq}
             </h2>
             {a.faq.map((f, i) => (
               <div key={i}>
