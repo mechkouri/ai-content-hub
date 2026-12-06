@@ -20,6 +20,7 @@ import { parseBody } from '../common/parse';
 import { OrgAccessGuard, RequirePermission } from '../organizations/org-access.guard';
 import { BrandKitService, brandKitSchema } from './brand-kit.service';
 import { MAX_UPLOAD_BYTES, MediaService } from './media.service';
+import { SiteBrandService, siteUrlSchema } from './site-brand.service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const uuidParam = (id: string) => {
@@ -33,6 +34,7 @@ export class BrandController {
   constructor(
     private readonly kits: BrandKitService,
     private readonly media: MediaService,
+    private readonly site: SiteBrandService,
   ) {}
 
   @Get('brand-kits')
@@ -55,6 +57,22 @@ export class BrandController {
     @Body() body: unknown,
   ) {
     return this.kits.createVersion(orgId, req.user.id, parseBody(brandKitSchema, body));
+  }
+
+  @Post('brand-kits/from-website')
+  @RequirePermission('brand:write')
+  fromWebsite(@Body() body: unknown) {
+    return this.site.suggest(parseBody(siteUrlSchema, body).url);
+  }
+
+  @Post('brand-kits/import-logo')
+  @RequirePermission('brand:write')
+  importLogo(
+    @Param('orgId') orgId: string,
+    @Req() req: AuthenticatedRequest,
+    @Body() body: unknown,
+  ) {
+    return this.site.importLogo(orgId, req.user.id, parseBody(siteUrlSchema, body).url);
   }
 
   @Post('brand-kits/:id/activate')

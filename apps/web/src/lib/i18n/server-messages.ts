@@ -527,6 +527,16 @@ const ENTRIES: readonly Entry[] = [
     'هذا الرابط غير مسموح. استخدم صفحة ويب عامة بـ http(s).',
   ],
   [
+    'This website does not allow automated reading. Fill the brand in by hand instead.',
+    'Ce site n’autorise pas la lecture automatique. Remplissez la marque à la main.',
+    'لا يسمح هذا الموقع بالقراءة الآلية. املأ العلامة التجارية يدويًا.',
+  ],
+  [
+    'That address is not a PNG, JPEG, WebP or GIF picture.',
+    'Cette adresse n’est pas une image PNG, JPEG, WebP ou GIF.',
+    'هذا العنوان ليس صورة PNG أو JPEG أو WebP أو GIF.',
+  ],
+  [
     'This website asks not to be imported automatically. Paste the text instead.',
     'Ce site demande à ne pas être importé automatiquement. Collez plutôt le texte.',
     'يطلب هذا الموقع عدم استيراده تلقائيًا. الصق النص بدلًا من ذلك.',
