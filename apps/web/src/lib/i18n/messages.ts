@@ -785,6 +785,24 @@ export const en = {
   'det.flagHint':
     'These are not in your confirmed details, so they may be invented. They are highlighted in the text. Fix or remove them, or add them to the document if they are correct, then press “Check again”.',
   'det.pictures': 'Pictures',
+  'ap.title': 'Pictures for this article',
+  'ap.hint':
+    'Draws 2 or 3 pictures with AI and puts them in the text. You can change or remove each one in the editor.',
+  'ap.make': 'Add pictures with AI',
+  'ap.making': 'Drawing picture {n} of {total}…',
+  'ap.stay': 'This takes about a minute. Stay on this page.',
+  'ap.done': 'Pictures added to the article.',
+  'ap.partial': 'Only {n} of {total} pictures could be made. {reason}',
+  'ap.none': 'No picture could be made. {reason}',
+  'ap.has':
+    'This article has pictures in its text. Click a picture in the editor to change or remove it.',
+  'ap.saveFirst': 'Save your changes first.',
+  'ap.view': 'View final article',
+  'ap.viewHint': 'See the article as readers will see it.',
+  'view.back': 'Back to the editor',
+  'view.print': 'Print or save as PDF',
+  'view.faq': 'Frequently asked questions',
+  'view.empty': 'This article could not be shown.',
   'det.approval': 'Approval',
   'det.approvedHint':
     'Approved. Any edit will send it back to draft so the approved text is always the saved text.',
@@ -2241,6 +2259,24 @@ export const fr: Messages = {
   'det.flagHint':
     'Ces éléments ne figurent pas dans vos informations confirmées, ils peuvent donc être inventés. Ils sont surlignés dans le texte. Corrigez-les ou supprimez-les, ou ajoutez-les au document s’ils sont corrects, puis appuyez sur « Revérifier ».',
   'det.pictures': 'Images',
+  'ap.title': 'Images de cet article',
+  'ap.hint':
+    'Crée 2 ou 3 images avec l’IA et les place dans le texte. Vous pouvez changer ou supprimer chacune dans l’éditeur.',
+  'ap.make': 'Ajouter des images avec l’IA',
+  'ap.making': 'Création de l’image {n} sur {total}…',
+  'ap.stay': 'Cela prend environ une minute. Restez sur cette page.',
+  'ap.done': 'Images ajoutées à l’article.',
+  'ap.partial': 'Seulement {n} image(s) sur {total} ont pu être créées. {reason}',
+  'ap.none': 'Aucune image n’a pu être créée. {reason}',
+  'ap.has':
+    'Cet article a des images dans son texte. Cliquez sur une image dans l’éditeur pour la changer ou la supprimer.',
+  'ap.saveFirst': 'Enregistrez d’abord vos modifications.',
+  'ap.view': 'Voir l’article final',
+  'ap.viewHint': 'Voyez l’article tel que les lecteurs le verront.',
+  'view.back': 'Retour à l’éditeur',
+  'view.print': 'Imprimer ou enregistrer en PDF',
+  'view.faq': 'Questions fréquentes',
+  'view.empty': 'Cet article n’a pas pu être affiché.',
   'det.approval': 'Approbation',
   'det.approvedHint':
     'Approuvé. Toute modification le remettra en brouillon, afin que le texte approuvé soit toujours le texte enregistré.',
@@ -3674,6 +3710,23 @@ export const ar: Messages = {
   'det.flagHint':
     'هذه التفاصيل غير موجودة في معلوماتك المؤكدة، لذا قد تكون مختلقة. وقد تم تمييزها في النص. صحّحها أو احذفها، أو أضفها إلى المستند إن كانت صحيحة، ثم اضغط «إعادة التحقق».',
   'det.pictures': 'الصور',
+  'ap.title': 'صور هذا المقال',
+  'ap.hint':
+    'ينشئ صورتين أو ثلاث صور بالذكاء الاصطناعي ويضعها في النص. يمكنك تغيير كل صورة أو حذفها في المحرر.',
+  'ap.make': 'أضف صورًا بالذكاء الاصطناعي',
+  'ap.making': 'جارٍ إنشاء الصورة {n} من {total}…',
+  'ap.stay': 'يستغرق ذلك نحو دقيقة. ابقَ في هذه الصفحة.',
+  'ap.done': 'تمت إضافة الصور إلى المقال.',
+  'ap.partial': 'تعذّر إنشاء سوى {n} من {total} صور. {reason}',
+  'ap.none': 'تعذّر إنشاء أي صورة. {reason}',
+  'ap.has': 'يحتوي هذا المقال على صور في نصه. انقر على صورة في المحرر لتغييرها أو حذفها.',
+  'ap.saveFirst': 'احفظ تغييراتك أولًا.',
+  'ap.view': 'عرض المقال النهائي',
+  'ap.viewHint': 'شاهد المقال كما سيراه القرّاء.',
+  'view.back': 'العودة إلى المحرر',
+  'view.print': 'اطبع أو احفظ بصيغة PDF',
+  'view.faq': 'الأسئلة الشائعة',
+  'view.empty': 'تعذّر عرض هذا المقال.',
   'det.approval': 'الموافقة',
   'det.approvedHint':
     'تمت الموافقة. أي تعديل سيعيده إلى مسودة، ليبقى النص المعتمد هو دائمًا النص المحفوظ.',

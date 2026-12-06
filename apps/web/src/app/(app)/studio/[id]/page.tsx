@@ -13,6 +13,7 @@ import { SocialFromArticle } from '@/components/studio/social-from-article';
 import { WebsiteCopy } from '@/components/studio/website-copy';
 import { ScheduleBox } from '@/components/studio/schedule-box';
 import { ArticleDocument } from '@/components/studio/article-document';
+import { ArticlePictures } from '@/components/studio/article-pictures';
 import { SharePost } from '@/components/studio/share-post';
 import { SeoSidebar } from '@/components/studio/seo-sidebar';
 import { LinkChecker } from '@/components/studio/link-checker';
@@ -95,9 +96,13 @@ export default function ContentDetailPage() {
   // Counts reloads, so the picture list and the carousel stay in step.
   const [reloads, setReloads] = useState(0);
   const [slidesMade, setSlidesMade] = useState(0);
+  // ?pictures=1 does the same for an article: its 2 or 3 pictures are drawn and put in the text.
+  const [autoPictures, setAutoPictures] = useState(false);
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('slides') !== '1') return;
-    setAutoSlides(true);
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('slides') !== '1' && params.get('pictures') !== '1') return;
+    setAutoSlides(params.get('slides') === '1');
+    setAutoPictures(params.get('pictures') === '1');
     window.history.replaceState(null, '', window.location.pathname);
   }, []);
 
@@ -359,6 +364,16 @@ export default function ContentDetailPage() {
             {piece.kind !== 'ARTICLE' && (
               <SharePost text={() => contentToText(piece.kind, draft)} />
             )}
+            {piece.kind === 'ARTICLE' && (
+              <Link
+                href={`/studio/${piece.id}/view`}
+                target="_blank"
+                className="btn-ghost"
+                title={t('ap.viewHint')}
+              >
+                {t('ap.view')} ↗
+              </Link>
+            )}
             {canWrite && (
               <>
                 <button className="btn-primary" onClick={save} disabled={saving || !dirty}>
@@ -528,6 +543,19 @@ export default function ContentDetailPage() {
               </>
             )}
           </section>
+
+          {piece.kind === 'ARTICLE' && currentOrgId && saved && (
+            <ArticlePictures
+              key={`pictures-${piece.id}`}
+              orgId={currentOrgId}
+              contentId={piece.id}
+              article={saved as ArticleContent}
+              canMake={canWrite}
+              auto={autoPictures}
+              dirty={dirty}
+              onChanged={load}
+            />
+          )}
 
           {currentOrgId && (
             <section className="card p-4">
