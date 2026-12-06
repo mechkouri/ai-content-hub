@@ -77,7 +77,7 @@ export function renderPost(
             content.conclusion,
           ]),
         ),
-        html: articleHtml(content, language),
+        html: articleHtml(content, language, undefined, { toc: true, schema: true }),
         slug: content.slug,
         excerpt: content.excerpt,
         language,

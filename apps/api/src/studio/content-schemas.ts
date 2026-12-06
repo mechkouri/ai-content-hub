@@ -1,4 +1,5 @@
 import { stripInline } from '../common/inline';
+import { parseExternalLinks } from './article-sources';
 import { z } from 'zod';
 
 export const LANGUAGES = ['fr', 'ar', 'en'] as const;
@@ -95,6 +96,18 @@ export const articleSchema = z.object({
     .max(6),
   featuredImageBrief: str(500),
   imageAltText: str(220),
+  // Authority websites the writer proposes. They are checked over the web and put into the text when the article is
+  // written, then this field is dropped: it is never stored.
+  externalLinks: z.preprocess(
+    (v) => {
+      const links = parseExternalLinks(v);
+      return links.length ? links : undefined;
+    },
+    z
+      .array(z.object({ name: z.string(), url: z.string(), anchorText: z.string() }))
+      .max(5)
+      .optional(),
+  ),
   structuredData: z.object({
     type: z.enum(STRUCTURED_DATA_TYPES).catch('Article'),
     notes: z.string().trim().max(500).optional(),

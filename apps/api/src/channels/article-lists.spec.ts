@@ -47,3 +47,68 @@ describe('lists in article text', () => {
     );
   });
 });
+
+describe('tables, answer boxes, table of contents and schema in article HTML', () => {
+  it('turns a table into a real table with a header', () => {
+    expect(html('| A | B |\n| --- | --- |\n| **x** | y < z |')).toBe(
+      '<table><thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr><td><strong>x</strong></td><td>y &lt; z</td></tr></tbody></table>',
+    );
+  });
+
+  it('turns lines starting with "> " into an answer box', () => {
+    expect(html('Text.\n\n> A quotable\n> answer.')).toBe(
+      '<p>Text.</p>\n<blockquote><p>A quotable<br>answer.</p></blockquote>',
+    );
+  });
+
+  it('adds anchors to section headings and a table of contents when asked', () => {
+    const a = {
+      introduction: 'Hi.',
+      sections: [
+        { heading: 'First?', body: 'x' },
+        { heading: 'Second', body: 'y' },
+      ],
+      faq: [{ question: 'Why?', answer: 'Because.' }],
+    };
+    const plain = articleHtml(a);
+    expect(plain).toContain('<h2>First?</h2>'); // other uses of the HTML are unchanged
+    expect(plain).not.toContain('<nav');
+    expect(articleHtml(a, 'en', undefined, { anchors: true })).toContain(
+      '<h2 id="section-1">First?</h2>',
+    );
+    const withToc = articleHtml(a, 'fr', undefined, { toc: true });
+    expect(withToc).toContain('<nav aria-label="Sommaire"><h2>Sommaire</h2><ol>');
+    expect(withToc).toContain('<li><a href="#section-2">Second</a></li>');
+    expect(withToc).toContain('<li><a href="#faq">FAQ</a></li>');
+    expect(withToc).toContain('<h2 id="faq">FAQ</h2>');
+  });
+
+  it('adds FAQ schema for search and AI assistants when asked, escaped and without markup marks', () => {
+    const a = {
+      introduction: '',
+      sections: [],
+      faq: [{ question: 'Is <b> ok?', answer: 'Yes, **really**. See [x](https://e.com/a).' }],
+    };
+    expect(articleHtml(a)).not.toContain('ld+json');
+    const out = articleHtml(a, 'en', undefined, { schema: true });
+    const json = out.match(/<script type="application\/ld\+json">(.*)<\/script>/s)![1];
+    expect(json).not.toContain('</');
+    const data = JSON.parse(json);
+    expect(data['@type']).toBe('FAQPage');
+    expect(data.mainEntity[0].name).toBe('Is <b> ok?');
+    expect(data.mainEntity[0].acceptedAnswer.text).toBe('Yes, really. See x.');
+  });
+
+  it('is used by the text made for pasting', () => {
+    const r = pastableHtml({
+      introduction: 'Hi.',
+      sections: [
+        { heading: 'One', body: 'x' },
+        { heading: 'Two', body: 'y' },
+      ],
+      faq: [{ question: 'Why?', answer: 'Because.' }],
+    });
+    expect(r.html).toContain('<nav');
+    expect(r.html).toContain('FAQPage');
+  });
+});

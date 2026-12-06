@@ -7,6 +7,7 @@ import { AiService } from '../ai/ai.service';
 import { AppModule } from '../app.module';
 import { TOKEN_VERIFIER } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
+import { StudioService } from './studio.service';
 import { findUnsupportedClaims, normalizeDigits, seoChecks } from './content-guard';
 import { buildPrompt, buildTranslationPrompt } from './content-prompts';
 import {
@@ -680,6 +681,61 @@ describe('content studio API', () => {
     });
   });
 
+  describe('authority links', () => {
+    const service = () => app.get(StudioService);
+    const answering = (good: string[]) => ({
+      resolver: async () => ['93.184.216.34'],
+      transport: async (r: any) =>
+        new Response(null, { status: good.includes(r.url.hostname) ? 200 : 404 }),
+    });
+    const proposed = () =>
+      article({
+        sections: [{ heading: 'Checks', body: 'Atlas checks every kitchen.\n\n> Answer.' }],
+        externalLinks: [
+          { name: 'Atlas', url: 'https://good.example/x', anchorText: 'Atlas' },
+          { name: 'Dead', url: 'https://dead.example/y', anchorText: 'Dead' },
+        ],
+      });
+    afterEach(() => {
+      service().linkDeps = {};
+    });
+
+    it('puts only the proposed links that really answer into the article, and does not flag them', async () => {
+      service().linkDeps = answering(['good.example']);
+      nextRaw = { usedFacts: ['F1'], content: proposed() };
+      const res = await generate({ sourceId: SRC, kind: 'ARTICLE' }).expect(201);
+      const text = JSON.stringify(res.body.piece.content);
+      expect(res.body.piece.content.sections[0].body).toContain('[Atlas](https://good.example/x)');
+      expect(text).not.toContain('dead.example');
+      expect(res.body.piece.content.externalLinks).toBeUndefined(); // the proposal is not stored
+      expect(res.body.piece.warnings.map((w: any) => w.value)).not.toContain(
+        'https://good.example/x',
+      );
+    });
+
+    it('writes the article without links when none can be confirmed', async () => {
+      service().linkDeps = answering([]);
+      nextRaw = { usedFacts: ['F1'], content: proposed() };
+      const res = await generate({ sourceId: SRC, kind: 'ARTICLE' }).expect(201);
+      expect(JSON.stringify(res.body.piece.content)).not.toContain('example/');
+      expect(res.body.piece.content.sections[0].body).toBe(
+        'Atlas checks every kitchen.\n\n> Answer.',
+      );
+    });
+
+    it('still flags a link the writer put in the text itself', async () => {
+      service().linkDeps = answering(['good.example']);
+      nextRaw = {
+        usedFacts: ['F1'],
+        content: article({ introduction: 'See https://sneaky.example/page for details.' }),
+      };
+      const res = await generate({ sourceId: SRC, kind: 'ARTICLE' }).expect(201);
+      expect(res.body.piece.warnings.map((w: any) => w.value)).toContain(
+        'https://sneaky.example/page',
+      );
+    });
+  });
+
   describe('article length', () => {
     const words = (n: number) => Array.from({ length: n }, () => 'word').join(' ');
     // A "short" article targets 350 words; a first draft under 80% of that (280) is asked for again once.
@@ -774,7 +830,7 @@ describe('content studio API', () => {
         .set('Authorization', as(U_VIEWER))
         .send({ content: draft })
         .expect(201);
-      expect(res.body.html).toContain('<h2>What to expect</h2>');
+      expect(res.body.html).toMatch(/<h2( id="section-1")?>What to expect<[/]h2>/);
       expect(res.body.html).toContain('<strong>Open Day</strong>');
       expect(res.body.html).toContain('&lt;script&gt;');
       // private pictures cannot travel with the text: a marker shows where each one goes, the credit stays

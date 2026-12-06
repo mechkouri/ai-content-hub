@@ -162,6 +162,27 @@ describe('article as a Word file', () => {
     expect($('w\\:p').eq(1).find('w\\:ind').length).toBe(0);
   });
 
+  it('writes a table as a real Word table and an answer box as an indented paragraph', () => {
+    const { $, files } = doc(
+      article({
+        introduction:
+          'Before.\n\n| Point | Expectation |\n| --- | --- |\n| **Fridge** | 4 °C or less |\n| Plan | Dated |\n\n> A quotable\n> answer.',
+        sections: [],
+      }),
+    );
+    expect($('w\\:tbl').length).toBe(1);
+    expect($('w\\:tr').length).toBe(3);
+    expect($('w\\:tr').first().text()).toBe('PointExpectation');
+    expect($('w\\:tr').eq(1).text()).toBe('Fridge4 °C or less');
+    expect($('w\\:tr').first().find('w\\:b').length).toBeGreaterThan(0); // the header row is bold
+    const quote = $('w\\:p').filter((_, p) => $(p).text() === 'A quotableanswer.');
+    expect(quote.length).toBe(1); // the two lines are one paragraph, with a break between
+    expect(quote.find('w\\:br').length).toBe(1);
+    expect(quote.find('w\\:ind').length).toBe(1);
+    expect(files['word/document.xml']).not.toContain('&gt; ');
+    expect(files['word/document.xml']).not.toContain('| ---');
+  });
+
   it('reads right to left for Arabic', () => {
     const ar = doc(
       article({ h1: 'تعلم الخبز', introduction: 'الخبز سهل.', sections: [], faq: [] }),

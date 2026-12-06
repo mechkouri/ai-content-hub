@@ -12,6 +12,7 @@ import { pastableHtml } from '../channels/article-html';
 import { PrismaService } from '../prisma/prisma.service';
 import { ApprovalsService } from './approvals.service';
 import { fitMeta } from './fit-meta';
+import { insertExternalLinks, parseExternalLinks } from './article-sources';
 import { checkLinks, linksIn } from './link-check';
 import { briefOf, buildSeoPrompt, SeoField, seoSuggestionSchema, usable } from './seo-assist';
 import { protectPictures, restorePictures } from './translation-pictures';
@@ -166,6 +167,36 @@ export class StudioService {
     return content;
   }
 
+  /**
+   * The authority websites the writer proposed are checked over the web; only those that really answer are put in
+   * the article (at most one per section). The proposal itself is dropped, and the addresses that were kept are
+   * returned so the claim check does not flag them.
+   */
+  private async addSources(content: any, language: Language) {
+    const candidates = parseExternalLinks(content.externalLinks);
+    delete content.externalLinks;
+    if (!candidates.length) return { content, urls: [] as string[] };
+    let results: Awaited<ReturnType<typeof checkLinks>>;
+    try {
+      results = await checkLinks(
+        candidates.map((c) => c.url),
+        this.linkDeps,
+      );
+    } catch {
+      return { content, urls: [] as string[] };
+    }
+    const good = candidates.flatMap((c, i) => {
+      const r = results[i];
+      if (r?.status === 'ok') return [c];
+      if (r?.status === 'redirect' && r.finalUrl) return [{ ...c, url: r.finalUrl }];
+      return [];
+    });
+    return {
+      content: insertExternalLinks(content, good, language),
+      urls: good.map((g) => g.url),
+    };
+  }
+
   /** Warnings for claims not found in the allowed text; an unverified Facebook link is removed outright. */
   private assess(kind: Kind, content: any, allowed: string[]) {
     const warnings: ClaimWarning[] = findUnsupportedClaims(content, allowed);
@@ -248,8 +279,11 @@ export class StudioService {
     if (dto.kind === 'ARTICLE')
       out = await this.lengthenIfShort(orgId, userId, request, out, options);
 
-    const content = this.postProcess(dto.kind, out.data.content as any);
-    const allowed = this.corpus(verified, org, brand, options);
+    let content = this.postProcess(dto.kind, out.data.content as any);
+    let sourceUrls: string[] = [];
+    if (dto.kind === 'ARTICLE')
+      ({ content, urls: sourceUrls } = await this.addSources(content, language));
+    const allowed = this.corpus(verified, org, brand, options, sourceUrls);
     const warnings = this.assess(dto.kind, content, allowed);
     const usedFactIds = [
       ...new Set(

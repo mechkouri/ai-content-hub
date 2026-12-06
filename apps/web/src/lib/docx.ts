@@ -1,4 +1,5 @@
 import type { ArticleContent } from './api';
+import { viewBlocks } from './article-view';
 import { zipFiles } from './zip';
 
 /**
@@ -58,14 +59,46 @@ export function articleToDocx(a: ArticleContent): Uint8Array {
     return out + emphasised(text.slice(last));
   };
 
-  const paragraph = (inner: string, style = '', indented = false) =>
+  const paragraph = (inner: string, style = '', indented: boolean | 'quote' = false) =>
     `<w:p><w:pPr>${style ? `<w:pStyle w:val="${style}"/>` : ''}${rtl ? '<w:bidi/>' : ''}${
-      indented ? '<w:ind w:left="567" w:hanging="283"/>' : ''
+      indented === 'quote'
+        ? '<w:ind w:left="567" w:right="567"/>'
+        : indented
+          ? '<w:ind w:left="567" w:hanging="283"/>'
+          : ''
     }</w:pPr>${inner}</w:p>`;
+
+  const BORDER = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']
+    .map((side) => `<w:${side} w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/>`)
+    .join('');
+  /** A table: a bold header row, then the rows. Followed by an empty paragraph, as Word expects after a table. */
+  const table = (head: string[], rows: string[][]) => {
+    const width = Math.floor(9000 / Math.max(head.length, 1));
+    const row = (cells: string[], header: boolean) =>
+      `<w:tr>${head
+        .map(
+          (_, i) =>
+            `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/>${
+              header ? '<w:shd w:val="clear" w:color="auto" w:fill="F2F2F2"/>' : ''
+            }</w:tcPr>${paragraph(header ? run(cells[i] ?? '', true) : inline(cells[i] ?? ''))}</w:tc>`,
+        )
+        .join('')}</w:tr>`;
+    return (
+      `<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblBorders>${BORDER}</w:tblBorders></w:tblPr>` +
+      `<w:tblGrid>${head.map(() => `<w:gridCol w:w="${width}"/>`).join('')}</w:tblGrid>` +
+      `${row(head, true)}${rows.map((r) => row(r, false)).join('')}</w:tbl><w:p/>`
+    );
+  };
 
   const heading = (text: string, style: string) => paragraph(run(text), style);
   /** A block of text: lines starting with "- " or "1. " are list items, written as indented lines. */
   const block = (text: string): string[] => {
+    const shown = viewBlocks(text);
+    // A table or an answer box is a block of its own (see the editor's text syntax).
+    if (shown.length === 1 && shown[0].type === 'table')
+      return [table(shown[0].head, shown[0].rows)];
+    if (shown.length === 1 && shown[0].type === 'quote')
+      return [paragraph(shown[0].text.split('\n').map(inline).join('<w:br/>'), '', 'quote')];
     const out: string[] = [];
     let prose: string[] = [];
     const flush = () => {

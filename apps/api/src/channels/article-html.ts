@@ -1,4 +1,4 @@
-import { inlineToHtml, parseImageBlock } from '../common/inline';
+import { inlineToHtml, parseImageBlock, stripInline } from '../common/inline';
 
 const esc = (s: unknown) =>
   String(s ?? '')
@@ -25,7 +25,39 @@ const figure = (b: { alt: string; assetId: string; caption: string }) =>
 const BULLET = /^[-•]\s+(.+)$/;
 const NUMBERED = /^\d{1,2}[.)]\s+(.+)$/;
 
+/** A table: a header row, a separator row of dashes, then rows, each on its own line starting with "|". */
+const SEPARATOR = /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?$/;
+const cells = (line: string) =>
+  line
+    .trim()
+    .replace(/^\|/, '')
+    .replace(/\|$/, '')
+    .split('|')
+    .map((c) => c.trim());
+
+function tableHtml(lines: string[]): string | null {
+  if (
+    lines.length < 3 ||
+    !lines.every((l) => l.trim().startsWith('|')) ||
+    !SEPARATOR.test(lines[1].trim())
+  )
+    return null;
+  const head = cells(lines[0]);
+  const rows = lines.slice(2).map(cells);
+  const row = (tag: 'th' | 'td', r: string[]) =>
+    `<tr>${head.map((_, i) => `<${tag}>${inlineToHtml(r[i] ?? '')}</${tag}>`).join('')}</tr>`;
+  return `<table><thead>${row('th', head)}</thead><tbody>${rows.map((r) => row('td', r)).join('')}</tbody></table>`;
+}
+
 function blockHtml(block: string): string {
+  const lines = block.split('\n').map((l) => l.trim());
+  const table = tableHtml(lines);
+  if (table) return table;
+  // An answer box: every line starts with "> ".
+  if (lines.length && lines.every((l) => /^>\s?/.test(l))) {
+    const inner = lines.map((l) => l.replace(/^>\s?/, '')).filter(Boolean);
+    return `<blockquote><p>${inner.map(inlineToHtml).join('<br>')}</p></blockquote>`;
+  }
   const out: string[] = [];
   let prose: string[] = [];
   let list: { tag: 'ul' | 'ol'; items: string[] } | null = null;
@@ -75,21 +107,75 @@ const paragraphs = (text: unknown, picture: typeof figure) =>
  * shows the post title itself. All text is escaped, so generated content can never inject markup.
  * Arabic is wrapped right-to-left so it displays correctly even in a left-to-right theme.
  */
-export function articleHtml(content: any, language?: string, picture = figure): string {
+export interface HtmlOptions {
+  /** Anchors on the section headings (needed by a table of contents). */
+  anchors?: boolean;
+  /** A table of contents before the text. */
+  toc?: boolean;
+  /** FAQ structured data for search engines and AI assistants. */
+  schema?: boolean;
+}
+
+const TOC_TITLE: Record<string, string> = {
+  en: 'Table of contents',
+  fr: 'Sommaire',
+  ar: 'المحتويات',
+};
+
+/** Safe to put inside a <script>: no "<" can close it. */
+const jsonLd = (data: unknown) =>
+  JSON.stringify(data).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
+
+export function articleHtml(
+  content: any,
+  language?: string,
+  picture = figure,
+  options: HtmlOptions = {},
+): string {
   const text = (value: unknown) => paragraphs(value, picture);
+  const anchors = options.anchors || options.toc;
+  const sections: any[] = Array.isArray(content?.sections) ? content.sections : [];
+  const faq: any[] = Array.isArray(content?.faq) ? content.faq : [];
   const parts: string[] = [];
   if (content?.introduction) parts.push(text(content.introduction));
-  for (const s of Array.isArray(content?.sections) ? content.sections : []) {
-    parts.push(`<h2>${esc(s.heading)}</h2>`, text(s.body));
+  const entries = [
+    ...sections.map((s, i) => ({ id: `section-${i + 1}`, title: String(s.heading ?? '') })),
+    ...(faq.length ? [{ id: 'faq', title: 'FAQ' }] : []),
+  ];
+  if (options.toc && entries.length >= 3) {
+    const title = TOC_TITLE[language ?? 'en'] ?? TOC_TITLE.en;
+    parts.push(
+      `<nav aria-label="${esc(title)}"><h2>${esc(title)}</h2><ol>${entries
+        .map((e) => `<li><a href="#${e.id}">${esc(e.title)}</a></li>`)
+        .join('')}</ol></nav>`,
+    );
+  }
+  sections.forEach((s, i) => {
+    parts.push(
+      `<h2${anchors ? ` id="section-${i + 1}"` : ''}>${esc(s.heading)}</h2>`,
+      text(s.body),
+    );
     for (const sub of Array.isArray(s.subsections) ? s.subsections : []) {
       parts.push(`<h3>${esc(sub.heading)}</h3>`, text(sub.body));
     }
-  }
+  });
   if (content?.conclusion) parts.push(text(content.conclusion));
-  const faq = Array.isArray(content?.faq) ? content.faq : [];
   if (faq.length) {
-    parts.push('<h2>FAQ</h2>');
+    parts.push(`<h2${anchors ? ' id="faq"' : ''}>FAQ</h2>`);
     for (const f of faq) parts.push(`<h3>${esc(f.question)}</h3>`, text(f.answer));
+    if (options.schema) {
+      parts.push(
+        `<script type="application/ld+json">${jsonLd({
+          '@context': 'https://schema.org',
+          '@type': 'FAQPage',
+          mainEntity: faq.map((f) => ({
+            '@type': 'Question',
+            name: String(f.question ?? ''),
+            acceptedAnswer: { '@type': 'Answer', text: stripInline(String(f.answer ?? '')) },
+          })),
+        })}</script>`,
+      );
+    }
   }
   const body = parts.filter(Boolean).join('\n');
   return language === 'ar' ? `<div dir="rtl" lang="ar">\n${body}\n</div>` : body;
@@ -101,10 +187,15 @@ export function articleHtml(content: any, language?: string, picture = figure): 
  */
 export function pastableHtml(content: any, language?: string): { html: string; pictures: number } {
   let pictures = 0;
-  const html = articleHtml(content, language, (b) => {
-    pictures += 1;
-    const caption = b.caption ? `\n<p><em>${esc(b.caption)}</em></p>` : '';
-    return `<p><em>[📷 ${esc(b.alt)}]</em></p>${caption}`;
-  });
+  const html = articleHtml(
+    content,
+    language,
+    (b) => {
+      pictures += 1;
+      const caption = b.caption ? `\n<p><em>${esc(b.caption)}</em></p>` : '';
+      return `<p><em>[📷 ${esc(b.alt)}]</em></p>${caption}`;
+    },
+    { toc: true, schema: true },
+  );
   return { html, pictures };
 }
