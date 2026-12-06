@@ -1,0 +1,135 @@
+import type { ArticleContent } from './api';
+import { zipFiles } from './zip';
+
+/**
+ * An article as a Word file: real headings, bold, italic and links, so it can be sent for review or pasted into
+ * any editor. A .docx is a zip of small XML files, which the zip helper can already make.
+ */
+
+const esc = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+// The same light formatting the editor writes: **bold**, *italic* and [text](https://link).
+const LINK = /\[([^\]\n]{1,200})\]\((https?:\/\/[^\s)<>"']{1,500})\)/g;
+const EMPHASIS = /\*\*(?=\S)([^*\n]+?)(?<=\S)\*\*|(?<![*\w])\*(?=\S)([^*\n]+?)(?<=\S)\*(?![*\w])/g;
+const PICTURE = /^!\[[^\]\n]*\]\(media:[^)]*\)$/;
+const RTL = /[֐-ࣿיִ-﷿ﹰ-﻿]/;
+
+const TEXT = new TextEncoder();
+const file = (name: string, xml: string) => ({
+  name,
+  data: TEXT.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n${xml}`),
+});
+
+export function articleToDocx(a: ArticleContent): Uint8Array {
+  const everything = [a.h1, a.introduction, a.conclusion]
+    .concat(a.sections.flatMap((s) => [s.heading, s.body]))
+    .join(' ');
+  const rtl = RTL.test(everything);
+  const links: string[] = [];
+
+  const run = (text: string, bold = false, italic = false, style = '') =>
+    `<w:r><w:rPr>${style ? `<w:rStyle w:val="${style}"/>` : ''}${bold ? '<w:b/><w:bCs/>' : ''}${
+      italic ? '<w:i/><w:iCs/>' : ''
+    }${rtl ? '<w:rtl/>' : ''}</w:rPr><w:t xml:space="preserve">${esc(text)}</w:t></w:r>`;
+
+  const emphasised = (text: string, style = '') => {
+    let out = '';
+    let last = 0;
+    for (const m of text.matchAll(EMPHASIS)) {
+      const at = m.index ?? 0;
+      if (at > last) out += run(text.slice(last, at), false, false, style);
+      out += run(m[1] ?? m[2], m[1] !== undefined, m[2] !== undefined, style);
+      last = at + m[0].length;
+    }
+    return out + (last < text.length ? run(text.slice(last), false, false, style) : '');
+  };
+
+  const inline = (text: string) => {
+    let out = '';
+    let last = 0;
+    for (const m of text.matchAll(LINK)) {
+      const at = m.index ?? 0;
+      out += emphasised(text.slice(last, at));
+      links.push(m[2]);
+      out += `<w:hyperlink r:id="rIdL${links.length}">${run(m[1], false, false, 'Hyperlink')}</w:hyperlink>`;
+      last = at + m[0].length;
+    }
+    return out + emphasised(text.slice(last));
+  };
+
+  const paragraph = (inner: string, style = '') =>
+    `<w:p><w:pPr>${style ? `<w:pStyle w:val="${style}"/>` : ''}${rtl ? '<w:bidi/>' : ''}</w:pPr>${inner}</w:p>`;
+
+  const heading = (text: string, style: string) => paragraph(run(text), style);
+  const body = (text: string) =>
+    text
+      .split(/\n{2,}/)
+      .map((p) => p.trim())
+      .filter((p) => p && !PICTURE.test(p)) // pictures live in the app's library, not in this file
+      .map((p) => paragraph(p.split('\n').map(inline).join('<w:br/>')));
+
+  const parts = [heading(a.h1, 'Title'), ...body(a.introduction)];
+  for (const s of a.sections) {
+    parts.push(heading(s.heading, 'Heading2'), ...body(s.body));
+    for (const sub of s.subsections ?? [])
+      parts.push(heading(sub.heading, 'Heading3'), ...body(sub.body));
+  }
+  parts.push(...body(a.conclusion));
+  if (a.faq.length) {
+    parts.push(heading('FAQ', 'Heading2'));
+    for (const f of a.faq) parts.push(heading(f.question, 'Heading3'), ...body(f.answer));
+  }
+
+  const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  const R = 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  const PR = 'http://schemas.openxmlformats.org/package/2006/relationships';
+  const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+
+  const style = (id: string, name: string, size: number, bold: boolean, extra = '') =>
+    `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/>` +
+    `<w:pPr><w:keepNext/><w:spacing w:before="280" w:after="120"/></w:pPr><w:rPr>${bold ? '<w:b/><w:bCs/>' : ''}<w:sz w:val="${size}"/><w:szCs w:val="${size}"/>${extra}</w:rPr></w:style>`;
+
+  return zipFiles([
+    file(
+      '[Content_Types].xml',
+      `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`,
+    ),
+    file(
+      '_rels/.rels',
+      `<Relationships xmlns="${PR}"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="word/document.xml"/></Relationships>`,
+    ),
+    file(
+      'word/_rels/document.xml.rels',
+      `<Relationships xmlns="${PR}"><Relationship Id="rIdS" Type="${REL}/styles" Target="styles.xml"/>${links
+        .map(
+          (url, i) =>
+            `<Relationship Id="rIdL${i + 1}" Type="${REL}/hyperlink" Target="${esc(url)}" TargetMode="External"/>`,
+        )
+        .join('')}</Relationships>`,
+    ),
+    file(
+      'word/styles.xml',
+      `<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Arial"/><w:sz w:val="23"/><w:szCs w:val="23"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="300" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>` +
+        `<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>` +
+        style('Title', 'Title', 44, true) +
+        style('Heading2', 'heading 2', 32, true) +
+        style('Heading3', 'heading 3', 26, true) +
+        `<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="0563C1"/><w:u w:val="single"/></w:rPr></w:style></w:styles>`,
+    ),
+    file(
+      'word/document.xml',
+      `<w:document ${W} ${R}><w:body>${parts.join('')}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`,
+    ),
+  ]);
+}
+
+/** The name of the downloaded file, from the article's title. */
+export function docxName(title: string): string {
+  const base = title
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+    .replace(/-+$/g, '');
+  return `${base || 'article'}.docx`;
+}
