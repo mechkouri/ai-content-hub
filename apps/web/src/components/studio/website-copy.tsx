@@ -1,11 +1,12 @@
 'use client';
 
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy, FileText } from 'lucide-react';
 import { useState } from 'react';
 import { apiFetch, ArticleContent } from '@/lib/api';
 import { articleToMarkdown } from '@/lib/content-text';
 import { describeError } from '@/lib/errors';
 import { useT } from '@/lib/i18n';
+import { articleToDocx, docxName } from '@/lib/docx';
 import { copyRich } from '@/lib/rich-copy';
 
 const PARTS = ['title', 'text', 'description', 'address'] as const;
@@ -59,6 +60,19 @@ export function WebsiteCopy({
     }
   }
 
+  function downloadWord() {
+    setError('');
+    const blob = new Blob([articleToDocx(article) as BlobPart], {
+      type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = docxName(article.h1);
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   return (
     <section className="card space-y-3 p-4">
       <h2 className="font-display text-base font-semibold">{t('web.heading')}</h2>
@@ -79,6 +93,16 @@ export function WebsiteCopy({
           </li>
         ))}
       </ol>
+      <div className="border-t border-slate-200 pt-3">
+        <button
+          type="button"
+          className="btn-ghost btn-sm w-full !justify-start"
+          onClick={downloadWord}
+        >
+          <FileText size={14} aria-hidden /> <span>{t('web.word')}</span>
+        </button>
+        <p className="mt-1 text-xs text-muted">{t('web.wordHint')}</p>
+      </div>
       {copied === 'text' && pictures > 0 && (
         <p className="text-xs text-amber-800">{t('web.pictures', { n: pictures })}</p>
       )}
