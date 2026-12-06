@@ -452,4 +452,56 @@ describe('content images API', () => {
       await draw(p.id, {}, U_OTHER).expect(404);
     });
   });
+
+  describe('drawing a picture for inside the text', () => {
+    const drawInside = (id: string, body: object = {}, user = U_EDITOR) =>
+      request(app.getHttpServer())
+        .post(`${base}/${id}/images/draw`)
+        .set('Authorization', as(user))
+        .send(body);
+
+    it('saves the picture to the media library and returns it, without attaching it', async () => {
+      const article = piece({ kind: 'ARTICLE', content: { featuredImageBrief: 'Campus' } });
+      const res = await drawInside(article.id, { prompt: 'Students in a bright hall' }).expect(201);
+      expect(aiMock.generateImage).toHaveBeenCalledWith(
+        { orgId: ORG_A, userId: U_EDITOR },
+        { prompt: 'Students in a bright hall' },
+      );
+      expect(assets).toHaveLength(1);
+      expect(res.body).toEqual({ assetId: assets[0].id });
+      expect(stored.get(assets[0].storageKey)).toEqual(PNG);
+      expect(attached).toHaveLength(0); // the text refers to it; the featured picture is a separate choice
+    });
+
+    it('can be repeated for several pictures of one article', async () => {
+      const article = piece({ kind: 'ARTICLE', content: {} });
+      await drawInside(article.id, { prompt: 'First picture' }).expect(201);
+      await drawInside(article.id, { prompt: 'Second picture' }).expect(201);
+      await drawInside(article.id, { prompt: 'Third picture' }).expect(201);
+      expect(assets).toHaveLength(3);
+      expect(new Set(assets.map((a) => a.filename)).size).toBe(3);
+    });
+
+    it('needs a description, only for articles, and only from people who may use AI', async () => {
+      const article = piece({ kind: 'ARTICLE', content: {} });
+      await drawInside(article.id, {}).expect(400);
+      await drawInside(article.id, { prompt: 'ab' }).expect(400);
+      await drawInside(piece().id, { prompt: 'A picture' }).expect(400);
+      await drawInside(article.id, { prompt: 'A picture' }, U_VIEWER).expect(403);
+      await drawInside(article.id, { prompt: 'A picture' }, U_OTHER).expect(404);
+      expect(aiMock.generateImage).not.toHaveBeenCalled();
+    });
+
+    it('passes AI limits through and saves nothing when drawing fails', async () => {
+      aiMock.generateImage.mockRejectedValueOnce(
+        new HttpException(
+          { code: 'QUOTA_EXHAUSTED', message: 'Limit reached' },
+          HttpStatus.TOO_MANY_REQUESTS,
+        ),
+      );
+      const article = piece({ kind: 'ARTICLE', content: {} });
+      await drawInside(article.id, { prompt: 'A picture' }).expect(429);
+      expect(assets).toHaveLength(0);
+    });
+  });
 });

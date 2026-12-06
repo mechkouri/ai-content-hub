@@ -587,6 +587,11 @@ const ENTRIES: readonly Entry[] = [
   ['This image is already attached', 'Cette image est déjà jointe', 'هذه الصورة مرفقة بالفعل'],
   ['That image is not attached', 'Cette image n’est pas jointe', 'هذه الصورة غير مرفقة'],
   [
+    'Pictures inside the text are only for articles.',
+    'Les images dans le texte sont réservées aux articles.',
+    'الصور داخل النص مخصصة للمقالات فقط.',
+  ],
+  [
     'There is no image idea for this content. Describe the picture.',
     'Ce contenu n’a pas d’idée d’image. Décrivez l’image.',
     'لا توجد فكرة صورة لهذا المحتوى. صف الصورة.',

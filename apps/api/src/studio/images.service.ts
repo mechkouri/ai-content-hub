@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ContentKind } from '@prisma/client';
+import { randomUUID } from 'crypto';
 import { AiService } from '../ai/ai.service';
 import { MediaService } from '../brand/media.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -138,6 +139,25 @@ export class ImagesService {
     if (res.count === 0) throw new NotFoundException('That image is not attached');
     await this.approvals.invalidateAfterEdit(orgId, piece, actorId);
     return this.list(orgId, piece.id);
+  }
+
+  /**
+   * Draws a picture for inside an article's text and saves it to the media library. It is not attached: the text
+   * refers to it (![…](media:ID)), and several can be made, while the featured picture is a separate choice.
+   */
+  async drawForText(orgId: string, contentId: string, actorId: string, prompt: string) {
+    const piece = await this.piece(orgId, contentId);
+    if (piece.kind !== ContentKind.ARTICLE) {
+      throw new BadRequestException('Pictures inside the text are only for articles.');
+    }
+    const img = await this.ai.generateImage({ orgId, userId: actorId }, { prompt });
+    const ext =
+      img.mimeType === 'image/jpeg' ? 'jpg' : img.mimeType === 'image/webp' ? 'webp' : 'png';
+    const asset = await this.media.upload(orgId, actorId, {
+      buffer: img.data,
+      originalname: `article-${piece.id.slice(0, 8)}-${randomUUID().slice(0, 6)}.${ext}`,
+    });
+    return { assetId: asset.id };
   }
 
   /** Draws a picture from the content's own image idea (or a custom prompt) and attaches it. */

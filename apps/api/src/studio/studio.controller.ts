@@ -58,6 +58,7 @@ const listSchema = z.object({
 const altSchema = z.object({ altText: z.string().max(500) });
 const attachSchema = z.object({ assetId: z.string().uuid() });
 const drawSchema = z.object({ prompt: z.string().trim().min(3).max(500).optional() });
+const textPictureSchema = z.object({ prompt: z.string().trim().min(3).max(500) });
 const scheduleSchema = z.object({ scheduledFor: z.coerce.date() });
 
 @Controller('organizations/:orgId/content')
@@ -187,6 +188,19 @@ export class StudioController {
       req.user.id,
       parseBody(drawSchema, body ?? {}).prompt,
     );
+  }
+
+  /** One picture for inside an article's text (saved to the media library, not attached). */
+  @Post(':id/images/draw')
+  @RequirePermission('ai:use')
+  drawImageForText(
+    @Param('orgId') orgId: string,
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    const { prompt } = parseBody(textPictureSchema, body ?? {});
+    return this.images.drawForText(orgId, uuid(id), req.user.id, prompt);
   }
 
   @Patch(':id/images/:assetId')
