@@ -38,13 +38,13 @@ describe('article HTML', () => {
     const html = articleHtml(article, 'en');
     expect(html).toContain('<p>Intro with &lt;b&gt;tags&lt;/b&gt; &amp; &quot;quotes&quot;.</p>');
     expect(html).toContain('<p>Second paragraph.</p>');
-    expect(html).toContain('<h2>What to expect</h2>');
+    expect(html).toMatch(/<h2( id="section-1")?>What to expect<[/]h2>/);
     expect(html).toContain('<p>Line one<br>line two</p>');
     expect(html).toContain('<h3>Details</h3>');
-    expect(html).toContain('<h2>FAQ</h2>');
+    expect(html).toMatch(/<h2( id="faq")?>FAQ<[/]h2>/);
     expect(html).toContain('<h3>Where?</h3>');
     expect(html).not.toContain('<b>');
-    expect(html).not.toMatch(/<script/i);
+    expect(html).not.toMatch(/<script(?![^>]*ld[+]json)/i); // only the FAQ data block is a script
     expect(html).not.toContain('<h1>'); // the site renders the post title itself
   });
 
@@ -65,7 +65,7 @@ describe('article HTML', () => {
     expect(p.slug).toBe('open-day');
     expect(p.excerpt).toBe('Ex');
     expect(p.language).toBe('fr');
-    expect(p.html).toContain('<h2>What to expect</h2>');
+    expect(p.html).toMatch(/<h2( id="section-1")?>What to expect<[/]h2>/);
   });
 });
 

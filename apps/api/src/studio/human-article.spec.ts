@@ -46,7 +46,26 @@ describe('writing an article like a person', () => {
     const { prompt } = article();
     expect(prompt).toMatch(/lines starting with "- "/);
     expect(prompt).toMatch(/numbered steps/i);
-    expect(prompt).toMatch(/one-sentence takeaway/i);
+    expect(prompt).toMatch(/answer box/i);
+  });
+
+  it('is built for answer engines and AI search: direct answers, question headings, a table, quotable boxes', () => {
+    const { prompt } = article();
+    expect(prompt).toMatch(/AEO/);
+    expect(prompt).toMatch(/GEO/);
+    expect(prompt).toMatch(/direct answer/i);
+    expect(prompt).toMatch(/questions a reader would type/i);
+    expect(prompt).toContain('starts with "> "');
+    expect(prompt).toMatch(/35 to 60 words/);
+    expect(prompt).toContain('| --- | --- |');
+    expect(prompt).toMatch(/If the facts do not support a table, write none/);
+  });
+
+  it('asks for authority links to be proposed separately, and never written into the text', () => {
+    const { prompt } = article();
+    expect(prompt).toContain('"externalLinks"');
+    expect(prompt).toMatch(/system opens every address/i);
+    expect(prompt).toMatch(/Never write these addresses in the article text/i);
   });
 
   it('follows a prepared outline, title and description, and weaves in the related keywords', () => {

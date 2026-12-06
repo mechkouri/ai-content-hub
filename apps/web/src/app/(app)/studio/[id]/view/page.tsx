@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation';
 import { Fragment, useEffect, useState } from 'react';
 import { AuthImage } from '@/components/auth-image';
 import { apiFetch, ArticleContent, ContentDetail } from '@/lib/api';
-import { inlineTokens, viewBlocks } from '@/lib/article-view';
+import { headingId, inlineTokens, tableOfContents, viewBlocks } from '@/lib/article-view';
 import { useApp } from '@/lib/app-context';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
@@ -57,6 +57,47 @@ function Body({ text, orgId }: { text: string; orgId: string }) {
             </figure>
           );
         }
+        if (b.type === 'table') {
+          return (
+            <div key={i} className="my-6 overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full border-collapse text-sm">
+                <thead className="bg-slate-50 text-start">
+                  <tr>
+                    {b.head.map((h, n) => (
+                      <th
+                        key={n}
+                        className="border-b border-slate-200 px-4 py-2.5 text-start font-semibold"
+                      >
+                        <Inline text={h} />
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {b.rows.map((row, r) => (
+                    <tr key={r} className="odd:bg-white even:bg-slate-50/60">
+                      {row.map((cell, n) => (
+                        <td key={n} className="border-t border-slate-100 px-4 py-2.5 align-top">
+                          <Inline text={cell} />
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
+        }
+        if (b.type === 'quote') {
+          return (
+            <blockquote
+              key={i}
+              className="my-5 whitespace-pre-line rounded-lg border-s-4 border-brand bg-brand/5 px-4 py-3 leading-7 text-slate-700"
+            >
+              <Inline text={b.text} />
+            </blockquote>
+          );
+        }
         if (b.type === 'p') {
           return (
             <p key={i} className="my-4 whitespace-pre-line leading-8">
@@ -104,6 +145,7 @@ export default function FinalArticlePage() {
 
   const a = detail.piece.content as ArticleContent;
   const rtl = detail.piece.language === 'ar';
+  const toc = tableOfContents(a);
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -132,9 +174,28 @@ export default function FinalArticlePage() {
         <div className="mt-4">
           <Body text={a.introduction} orgId={currentOrgId} />
         </div>
+        {toc.length >= 3 && (
+          <nav aria-label={t('view.toc')} className="my-6 rounded-xl bg-slate-50 p-5">
+            <h2 className="font-display text-lg font-semibold">{t('view.toc')}</h2>
+            <ol className="mt-2 list-decimal space-y-1 ps-6 text-sm">
+              {toc.map((e) => (
+                <li key={e.id}>
+                  <a href={`#${e.id}`} className="text-brand hover:underline">
+                    {e.id === 'faq' ? t('view.faq') : e.title}
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        )}
         {a.sections.map((s, i) => (
           <section key={i}>
-            <h2 className="mt-10 font-display text-2xl font-semibold">{s.heading}</h2>
+            <h2
+              id={headingId(i)}
+              className="mt-10 scroll-mt-20 font-display text-2xl font-semibold"
+            >
+              {s.heading}
+            </h2>
             <Body text={s.body} orgId={currentOrgId} />
             {(s.subsections ?? []).map((sub, n) => (
               <div key={n}>
@@ -151,7 +212,9 @@ export default function FinalArticlePage() {
         )}
         {a.faq.length > 0 && (
           <section>
-            <h2 className="mt-10 font-display text-2xl font-semibold">{t('view.faq')}</h2>
+            <h2 id="faq" className="mt-10 scroll-mt-20 font-display text-2xl font-semibold">
+              {t('view.faq')}
+            </h2>
             {a.faq.map((f, i) => (
               <div key={i}>
                 <h3 className="mt-5 font-display text-lg font-semibold">{f.question}</h3>

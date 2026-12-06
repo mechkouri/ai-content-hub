@@ -42,7 +42,17 @@ const HUMAN_VOICE = `WRITE LIKE A PERSON, NOT LIKE A MACHINE:
 - Explain, do not announce. Cut filler and padding. No generic claims such as "quality matters"; say what to do and why.
 - NEVER use stock phrases that make text sound machine-written, such as: "in today's fast-paced world", "it is important to note", "in conclusion", "delve into", "unlock the power", "dans le monde d’aujourd’hui", "il est important de noter", "en conclusion", "plongeons dans", "à l’ère du numérique", "في عالم اليوم", "من المهم الإشارة". Do not open the conclusion with a stock phrase either.
 - Put the focus keyword in the first 100 words.
-- Where a section lists points or steps, write them as lines starting with "- " (bullets), or "1. ", "2. " (numbered steps for a procedure), one per line. Use at least one such list in the article. End each major section with a one-sentence takeaway, in bold, that a reader (or a search assistant) could quote on its own.`;
+- Where a section lists points or steps, write them as lines starting with "- " (bullets), or "1. ", "2. " (numbered steps for a procedure), one per line. Use at least one such list in the article.`;
+
+const ANSWER_ENGINE = `ANSWER-ENGINE (AEO) AND AI-SEARCH (GEO) STRUCTURE:
+- Open the introduction with the direct answer to the main question in one or two sentences, then say what the article covers.
+- Write H2 headings as the questions a reader would type into a search engine or ask an assistant (e.g. "Comment se déroule …", "Quels documents …").
+- End EVERY H2 section with a closing line that starts with "> " (an answer box): 35 to 60 words that restate the section's question and answer it directly with the key facts, complete enough to be quoted on its own without the rest of the article. Plain text, no bold inside it.
+- When the verified facts hold comparable items (points checked and what is expected, steps and their order, options and their differences), present them in ONE table in the best section. Table format, each row on its own line: a header row like "| Point | Expectation |", then a separator row like "| --- | --- |", then 3 to 6 rows. Cells are short and only use the facts. If the facts do not support a table, write none.
+- Name the standards, laws and public bodies the facts mention by their usual names (so readers and AI assistants can recognise them); never add one that is not in the facts.
+- FAQ answers are 1 to 3 sentences that answer straight away.`;
+
+const SOURCES_RULE = `EXTERNAL SOURCES (the one exception to rule 2, because the system checks them): in "externalLinks" propose 3 to 5 pages of well-known official or authoritative websites on this topic (regulators, laws and regulations, public agencies, standards bodies, recognised institutions), in the article's own country or region when it is clear. Use only addresses you are certain exist: prefer an official home page or a well-known stable page over a deep link. The system opens every address and drops the ones that do not work, so never guess. Never write these addresses in the article text yourself.`;
 
 const LENGTH_WORDS = {
   short: 'short (about 60 words)',
@@ -58,7 +68,9 @@ const SPECS: Record<
     role: `Write a website article optimised for search engines and readers. LENGTH: the article body (introduction + sections + conclusion + FAQ answers) must be AT LEAST ${ARTICLE_WORD_TARGET[o.length]} words and no more than ${Math.round(ARTICLE_WORD_TARGET[o.length] * 1.4)}. Do not stop early: develop each section with full paragraphs, using only the verified facts and general explanation that adds no new facts.
 SEO guidance: seoTitle 30-60 characters; metaDescription 120-155 characters (never more than 155) and compelling; one H1 (h1); a short informative introduction; 2-6 sections with clear H2 headings (use subsections as H3 only when helpful); a conclusion; a useful FAQ (3-5 questions answered ONLY from the facts; if the facts do not answer a question, do not ask it); internal link suggestions are TOPICS the website could link to (never URLs).${o.primaryKeyword ? ` The exact phrase "${o.primaryKeyword}" MUST appear in each of: seoTitle, metaDescription, h1 and the introduction (keep it natural), and the slug should contain its words. Do not stuff it: after those places use it at most 2 more times in the whole article, and elsewhere say it naturally in other words.` : ''}
 The slug must be lowercase ASCII words separated by hyphens (transliterate if the language is not Latin-script).
-${HUMAN_VOICE}`,
+${HUMAN_VOICE}
+${ANSWER_ENGINE}
+${SOURCES_RULE}`,
     shape: `"content": {
   "seoTitle": string, "metaDescription": string, "slug": string, "h1": string, "excerpt": string (1-2 sentences),
   "introduction": string,
@@ -67,6 +79,7 @@ ${HUMAN_VOICE}`,
   "faq": [ { "question": string, "answer": string } ],
   "internalLinkSuggestions": [ { "anchorText": string, "suggestedTopic": string } ],
   "featuredImageBrief": string (describe a suitable photo/illustration, no text in the image),
+  "externalLinks": [ { "name": string (the organisation or document), "url": string (https address), "anchorText": string (the words of your text that name it) } ] (0-5 items; see EXTERNAL SOURCES),
   "imageAltText": string,
   "structuredData": { "type": "Article" | "NewsArticle" | "Event" | "FAQPage" | "EducationalOccupationalProgram" | "JobPosting" | "Other", "notes": string }
 }`,

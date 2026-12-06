@@ -15,6 +15,8 @@ const lib = require('../../../web/src/lib/article-pictures') as {
 const view = require('../../../web/src/lib/article-view') as {
   viewBlocks: (text: string) => any[];
   inlineTokens: (text: string) => any[];
+  tableOfContents: (a: any) => { id: string; title: string }[];
+  headingId: (index: number) => string;
 };
 
 const ID1 = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
@@ -135,5 +137,42 @@ describe('reading the final article for display', () => {
     const odd = view.inlineTokens('Click [bad](javascript:alert(1)) now');
     expect(odd.some((t: any) => t.type === 'a')).toBe(false);
     expect(view.inlineTokens('plain')).toEqual([{ type: 'text', text: 'plain' }]);
+  });
+
+  it('reads tables and answer boxes', () => {
+    const blocks = view.viewBlocks(
+      'Intro line.\n\n| Point | Expectation |\n| --- | --- |\n| Fridge | 4 °C or less |\n| Plan | Written and dated |\n\n> Short, quotable answer.\n> Second line.',
+    );
+    expect(blocks).toEqual([
+      { type: 'p', text: 'Intro line.' },
+      {
+        type: 'table',
+        head: ['Point', 'Expectation'],
+        rows: [
+          ['Fridge', '4 °C or less'],
+          ['Plan', 'Written and dated'],
+        ],
+      },
+      { type: 'quote', text: 'Short, quotable answer.\nSecond line.' },
+    ]);
+  });
+
+  it('does not take a lone line with a bar for a table', () => {
+    expect(view.viewBlocks('A | B is not a table')).toEqual([
+      { type: 'p', text: 'A | B is not a table' },
+    ]);
+  });
+
+  it('lists the sections for a table of contents, with stable anchors', () => {
+    const toc = view.tableOfContents({
+      sections: [{ heading: 'First?' }, { heading: 'Second' }],
+      faq: [{ question: 'Q' }],
+    });
+    expect(toc).toEqual([
+      { id: view.headingId(0), title: 'First?' },
+      { id: view.headingId(1), title: 'Second' },
+      { id: 'faq', title: 'FAQ' },
+    ]);
+    expect(view.tableOfContents({ sections: [], faq: [] })).toEqual([]);
   });
 });

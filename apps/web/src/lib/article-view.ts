@@ -5,7 +5,33 @@ import { parsePicture } from './article-images';
 export type ViewBlock =
   | { type: 'p'; text: string }
   | { type: 'ul' | 'ol'; items: string[] }
-  | { type: 'img'; assetId: string; alt: string; caption: string };
+  | { type: 'img'; assetId: string; alt: string; caption: string }
+  | { type: 'table'; head: string[]; rows: string[][] }
+  /** An answer box: a short, complete answer a search assistant can quote. */
+  | { type: 'quote'; text: string };
+
+const SEPARATOR = /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?$/;
+const cells = (line: string) =>
+  line
+    .trim()
+    .replace(/^\|/, '')
+    .replace(/\|$/, '')
+    .split('|')
+    .map((c) => c.trim());
+
+/** The id a section heading gets on a page, so the table of contents can link to it. */
+export const headingId = (index: number) => `section-${index + 1}`;
+
+/** The entries of a table of contents: every section, then the FAQ. Empty when there is nothing to list. */
+export function tableOfContents(a: {
+  sections: { heading: string }[];
+  faq: unknown[];
+}): { id: string; title: string }[] {
+  return [
+    ...a.sections.map((s, i) => ({ id: headingId(i), title: s.heading })),
+    ...(a.faq.length ? [{ id: 'faq', title: 'FAQ' }] : []),
+  ];
+}
 
 export type InlineToken =
   { type: 'text' | 'b' | 'i'; text: string } | { type: 'a'; text: string; href: string };
@@ -24,6 +50,26 @@ export function viewBlocks(text: string): ViewBlock[] {
     const pic = parsePicture(block);
     if (pic) {
       out.push({ type: 'img', ...pic });
+      continue;
+    }
+    const rows = block.split('\n').map((l) => l.trim());
+    if (rows.length >= 3 && rows.every((l) => l.startsWith('|')) && SEPARATOR.test(rows[1])) {
+      const head = cells(rows[0]);
+      out.push({
+        type: 'table',
+        head,
+        rows: rows.slice(2).map((r) => head.map((_, i) => cells(r)[i] ?? '')),
+      });
+      continue;
+    }
+    if (rows.every((l) => /^>\s?/.test(l))) {
+      out.push({
+        type: 'quote',
+        text: rows
+          .map((l) => l.replace(/^>\s?/, ''))
+          .filter(Boolean)
+          .join('\n'),
+      });
       continue;
     }
     let prose: string[] = [];

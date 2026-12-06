@@ -686,7 +686,7 @@ describe('channels and publishing', () => {
       expect(job.status).toBe('PUBLISHED');
       expect(job.externalId).toBe('77');
       expect(job.externalUrl).toBe(site + '/open-day-atlas/');
-      expect(job.payload.html).toContain('<h2>What to expect</h2>');
+      expect(job.payload.html).toMatch(/<h2( id="section-1")?>What to expect<[/]h2>/);
       const post = calls.find((c) => c.opts?.method === 'POST');
       expect(post.url).toBe(site + '/wp-json/wp/v2/posts');
       expect(post.opts.headers.Authorization).toBe(

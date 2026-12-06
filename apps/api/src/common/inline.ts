@@ -32,7 +32,11 @@ export function inlineToHtml(text: string): string {
 
 /** The words without the markers, for counting and reading checks. A link keeps its text, not its address. */
 export function stripInline(text: string): string {
-  return removeImages(text).replace(LINK, '$1').replace(BOLD, '$1').replace(ITALIC, '$1');
+  return removeImages(text)
+    .replace(/^>[ ]?/gm, '') // an answer box is plain words
+    .replace(LINK, '$1')
+    .replace(BOLD, '$1')
+    .replace(ITALIC, '$1');
 }
 
 // ---------- pictures inside the text ----------
