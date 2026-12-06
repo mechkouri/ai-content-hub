@@ -16,6 +16,14 @@ const planInput = z.object({
   language: z.enum(LANGUAGES),
 });
 const auditInput = z.object({ website });
+const briefInput = z.object({
+  keyword: z.string().trim().min(2).max(80),
+  language: z.enum(LANGUAGES),
+  business: z.string().trim().max(600).optional(),
+  competitorUrl: website.optional(),
+  competitorTitle: z.string().trim().max(200).optional(),
+  competitorSummary: z.string().trim().max(600).optional(),
+});
 const snippetInput = z.object({ website, language: z.enum(LANGUAGES) });
 
 @Controller('organizations/:orgId/seo')
@@ -28,6 +36,13 @@ export class StrategyController {
   @RequirePermission('content:write')
   plan(@Param('orgId') orgId: string, @Req() req: AuthenticatedRequest, @Body() body: unknown) {
     return this.strategy.plan(orgId, req.user.id, parseBody(planInput, body));
+  }
+
+  /** Title, description, related keywords and an outline for one article. Uses one or two AI generations. */
+  @Post('brief')
+  @RequirePermission('content:write')
+  brief(@Param('orgId') orgId: string, @Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    return this.strategy.brief(orgId, req.user.id, parseBody(briefInput, body));
   }
 
   /** Website check only. Uses no AI generation. */

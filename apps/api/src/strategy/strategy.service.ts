@@ -16,6 +16,17 @@ import {
 import { PAGE_FETCHER, PageFetcher, RobotsDisallowedError } from '../sources/sources.service';
 import { Language } from '../studio/content-schemas';
 import { detectLanguage } from '../sources/extract-text';
+import {
+  Brief,
+  BriefCheck,
+  CompetitorBrief,
+  briefChecks,
+  briefProblems,
+  briefSchema,
+  buildBriefPrompt,
+  cleanBrief,
+  competitorBrief,
+} from './brief';
 import { buildPlanPrompt, cleanPlan, planSchema } from './plan';
 import { buildSnippetPrompt, cleanSnippet, pageBrief, snippetSchema, snippetTags } from './snippet';
 import { auditPage, auditScore } from './site-audit';
@@ -47,6 +58,15 @@ export interface PlanRequest {
   audience?: string;
   website?: string;
   language: Language;
+}
+
+export interface BriefRequest {
+  keyword: string;
+  language: Language;
+  business?: string;
+  competitorUrl?: string;
+  competitorTitle?: string;
+  competitorSummary?: string;
 }
 
 @Injectable()
@@ -192,6 +212,86 @@ export class StrategyService {
       site,
       siteError,
       model: out.model,
+    };
+  }
+
+  /**
+   * Prepares an article before it is written: a title, a description, related keywords and an outline, checked
+   * against the SEO rules. Uses one AI generation, and a second one only to fix a rule the first broke.
+   */
+  async brief(orgId: string, userId: string, input: BriefRequest) {
+    let competitor: (CompetitorBrief & { url: string }) | null = null;
+    let competitorError: string | null = null;
+    if (input.competitorUrl) {
+      try {
+        const page = await this.load(input.competitorUrl);
+        competitor = { ...competitorBrief(page.body), url: page.finalUrl };
+      } catch (e) {
+        if (!(e instanceof BadRequestException || e instanceof UnprocessableEntityException))
+          throw e;
+        competitorError = e.message;
+      }
+    }
+    // what the user typed about the competitor wins over what was read from its page
+    const rival: CompetitorBrief | undefined =
+      competitor || input.competitorTitle || input.competitorSummary
+        ? {
+            title: input.competitorTitle || competitor?.title || '',
+            summary: input.competitorSummary || competitor?.summary || '',
+            outline: competitor?.outline ?? [],
+          }
+        : undefined;
+
+    let business = input.business?.trim() ?? '';
+    if (!business) {
+      const [org, kit] = await Promise.all([
+        this.prisma.organization.findUnique({ where: { id: orgId }, select: { name: true } }),
+        this.prisma.brandKit.findFirst({
+          where: { organizationId: orgId, isActive: true },
+          select: { description: true },
+        }),
+      ]);
+      business = [org?.name, kit?.description].filter(Boolean).join(' - ');
+    }
+
+    const year = new Date().getFullYear();
+    const ctx = {
+      keyword: input.keyword,
+      year,
+      competitorTitle: rival?.title,
+      allowed: [business, rival?.summary ?? '', rival?.title ?? ''],
+    };
+    let best: { brief: Brief; problems: string[]; model: string } | null = null;
+    let problems: string[] = [];
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const { system, prompt, maxTokens } = buildBriefPrompt({
+        keyword: input.keyword,
+        language: input.language,
+        year,
+        business,
+        competitor: rival,
+        problems,
+      });
+      const out = await this.ai.generateJson(
+        { orgId, userId },
+        { system, prompt, maxTokens, temperature: 0.6, schema: briefSchema },
+      );
+      const brief = cleanBrief(out.data, ctx);
+      problems = briefProblems(brief, ctx);
+      if (!best || problems.length < best.problems.length)
+        best = { brief, problems, model: out.model };
+      if (problems.length === 0) break;
+    }
+    const final = best!;
+    const checks: BriefCheck[] = briefChecks(final.brief, ctx);
+    return {
+      keyword: input.keyword,
+      brief: final.brief,
+      checks,
+      problems: final.problems,
+      competitor,
+      competitorError,
+      model: final.model,
     };
   }
 }

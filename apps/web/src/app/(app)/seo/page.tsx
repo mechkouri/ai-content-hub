@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Download, PenLine, Search } from 'lucide-react';
+import { Check, Download, ListChecks, PenLine, Search } from 'lucide-react';
 import Link from 'next/link';
 import { FormEvent, useEffect, useState } from 'react';
 import { apiFetch, canWriteContent, ContentSummary, LANG_LABELS, Lang } from '@/lib/api';
@@ -9,6 +9,7 @@ import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
 import { SiteReport } from '@/components/seo/site-report';
+import { briefLink } from '@/lib/seo-brief';
 import { StatusBadge } from '@/components/studio/status-badge';
 import {
   fullAddress,
@@ -158,6 +159,11 @@ export default function SeoPlanPage() {
       <section>
         <h1 className="font-display text-[28px] font-semibold leading-tight">{t('strat.title')}</h1>
         <p className="text-sm text-muted">{t('strat.subtitle')}</p>
+        {canWrite && (
+          <Link href="/seo/brief" className="btn-ghost btn-sm mt-3 inline-flex">
+            <ListChecks size={14} aria-hidden /> {t('brief.title')}
+          </Link>
+        )}
       </section>
 
       {canWrite ? (
@@ -400,12 +406,17 @@ export default function SeoPlanPage() {
                     </Link>
                   ) : (
                     canWrite && (
-                      <Link
-                        href={writeArticleLink(a.title, a.keyword)}
-                        className="btn-primary btn-sm"
-                      >
-                        <PenLine size={14} aria-hidden /> {t('strat.write')}
-                      </Link>
+                      <div className="flex flex-wrap gap-2">
+                        <Link href={briefLink(a.keyword)} className="btn-ghost btn-sm">
+                          <ListChecks size={14} aria-hidden /> {t('brief.prepare')}
+                        </Link>
+                        <Link
+                          href={writeArticleLink(a.title, a.keyword)}
+                          className="btn-primary btn-sm"
+                        >
+                          <PenLine size={14} aria-hidden /> {t('strat.write')}
+                        </Link>
+                      </div>
                     )
                   )}
                 </li>
