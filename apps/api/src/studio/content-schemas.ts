@@ -25,6 +25,19 @@ export const optionsSchema = z.object({
   length: z.enum(LENGTHS).default('medium'),
   primaryKeyword: z.string().trim().max(80).optional(),
   instructions: z.string().trim().max(500).optional(),
+  // A prepared brief (see the SEO "Prepare an article" screen): the article follows it.
+  seoTitle: z.string().trim().max(90).optional(),
+  metaDescription: z.string().trim().max(200).optional(),
+  relatedKeywords: z.array(z.string().trim().min(1).max(60)).max(8).optional(),
+  outline: z
+    .array(
+      z.object({
+        level: z.union([z.literal(2), z.literal(3)]),
+        heading: z.string().trim().min(1).max(100),
+      }),
+    )
+    .max(24)
+    .optional(),
 });
 export type GenerationOptions = z.infer<typeof optionsSchema>;
 

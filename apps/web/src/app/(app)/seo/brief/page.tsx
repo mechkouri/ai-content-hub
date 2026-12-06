@@ -8,8 +8,13 @@ import { useApp } from '@/lib/app-context';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
-import { briefToText, outlineText, SeoBrief } from '@/lib/seo-brief';
-import { writeArticleLink } from '@/lib/seo-plan';
+import {
+  briefToText,
+  outlineText,
+  saveBriefHandoff,
+  SeoBrief,
+  writeBriefLink,
+} from '@/lib/seo-brief';
 
 /** Prepares one article before it is written: title, description, related keywords and an outline, all checked. */
 export default function BriefPage() {
@@ -233,7 +238,8 @@ export default function BriefPage() {
                   }),
                 )}
                 <Link
-                  href={writeArticleLink(b.title, result.keyword)}
+                  href={writeBriefLink(b.title, result.keyword)}
+                  onClick={() => saveBriefHandoff(window.sessionStorage, result.keyword, b)}
                   className="btn-primary btn-sm"
                 >
                   <PenLine size={14} aria-hidden /> {t('brief.write')}

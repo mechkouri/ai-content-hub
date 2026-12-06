@@ -32,6 +32,7 @@ import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
 import { createDrafts } from '@/lib/quick-create';
+import { readBriefHandoff, SeoBrief } from '@/lib/seo-brief';
 
 /** A new Instagram post makes its slides as soon as it opens. */
 const pageOf = (m: { kind: ContentKind; id: string }) =>
@@ -68,6 +69,7 @@ export function CreateFlow({
   const [kinds, setKinds] = useState<ContentKind[]>(['INSTAGRAM']);
   const [settings, setSettings] = useState<DraftSettings>(DEFAULT_SETTINGS);
   const [topicTitle, setTopicTitle] = useState('');
+  const [brief, setBrief] = useState<SeoBrief['brief'] | null>(null);
   const [step, setStep] = useState<'' | 'reading' | 'writing'>('');
   const [done, setDone] = useState(0);
   const [made, setMade] = useState<{ kind: ContentKind; id: string }[]>([]);
@@ -98,6 +100,14 @@ export function CreateFlow({
       set('keyword')(params.get('keyword')?.slice(0, 80) ?? '');
       setTopicTitle(topic.slice(0, 150));
       setText(t('qc.topicTemplate', { topic: topic.replace(/[[\]]/g, '') }));
+      // "Write this article" from the prepared brief: the article follows it.
+      if (params.get('brief') === '1') {
+        try {
+          setBrief(readBriefHandoff(window.sessionStorage, params.get('keyword') ?? ''));
+        } catch {
+          /* without storage the article is written without the brief */
+        }
+      }
     }
     try {
       const saved = localStorage.getItem('aich.business');
@@ -206,7 +216,11 @@ export function CreateFlow({
         async (kind) => {
           const res = await apiFetch<ContentDetail>(`${base}/content/generate`, {
             method: 'POST',
-            body: JSON.stringify({ sourceId: id, kind, options: draftOptions(kind, settings) }),
+            body: JSON.stringify({
+              sourceId: id,
+              kind,
+              options: draftOptions(kind, settings, brief),
+            }),
           });
           return res.piece.id;
         },
@@ -533,6 +547,18 @@ export function CreateFlow({
               </label>
             )}
           </div>
+          {brief && kinds.includes('ARTICLE') && (
+            <p className="rounded-lg bg-brand-soft p-3 text-sm" role="status">
+              {t('qc.briefUsed', { n: brief.outline.filter((h) => h.level === 2).length })}{' '}
+              <button
+                type="button"
+                className="font-semibold underline"
+                onClick={() => setBrief(null)}
+              >
+                {t('qc.briefDrop')}
+              </button>
+            </p>
+          )}
           <label className="block text-sm">
             <span className="font-semibold">{t('studio.extra')}</span>
             <textarea

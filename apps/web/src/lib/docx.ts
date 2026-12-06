@@ -58,16 +58,43 @@ export function articleToDocx(a: ArticleContent): Uint8Array {
     return out + emphasised(text.slice(last));
   };
 
-  const paragraph = (inner: string, style = '') =>
-    `<w:p><w:pPr>${style ? `<w:pStyle w:val="${style}"/>` : ''}${rtl ? '<w:bidi/>' : ''}</w:pPr>${inner}</w:p>`;
+  const paragraph = (inner: string, style = '', indented = false) =>
+    `<w:p><w:pPr>${style ? `<w:pStyle w:val="${style}"/>` : ''}${rtl ? '<w:bidi/>' : ''}${
+      indented ? '<w:ind w:left="567" w:hanging="283"/>' : ''
+    }</w:pPr>${inner}</w:p>`;
 
   const heading = (text: string, style: string) => paragraph(run(text), style);
+  /** A block of text: lines starting with "- " or "1. " are list items, written as indented lines. */
+  const block = (text: string): string[] => {
+    const out: string[] = [];
+    let prose: string[] = [];
+    const flush = () => {
+      if (prose.length) out.push(paragraph(prose.map(inline).join('<w:br/>')));
+      prose = [];
+    };
+    for (const line of text.split('\n').map((l) => l.trim())) {
+      const bullet = /^[-•]\s+(.+)$/.exec(line);
+      const numbered = bullet ? null : /^(\d{1,2})[.)]\s+(.+)$/.exec(line);
+      if (bullet || numbered) {
+        flush();
+        out.push(
+          paragraph(
+            run(bullet ? '• ' : `${numbered![1]}. `) + inline(bullet ? bullet[1] : numbered![2]),
+            '',
+            true,
+          ),
+        );
+      } else if (line) prose.push(line);
+    }
+    flush();
+    return out;
+  };
   const body = (text: string) =>
     text
       .split(/\n{2,}/)
       .map((p) => p.trim())
       .filter((p) => p && !PICTURE.test(p)) // pictures live in the app's library, not in this file
-      .map((p) => paragraph(p.split('\n').map(inline).join('<w:br/>')));
+      .flatMap(block);
 
   const parts = [heading(a.h1, 'Title'), ...body(a.introduction)];
   for (const s of a.sections) {

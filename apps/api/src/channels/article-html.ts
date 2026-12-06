@@ -18,9 +18,47 @@ const figure = (b: { alt: string; assetId: string; caption: string }) =>
   }</figure>`;
 
 /**
- * Blank-line separated text becomes paragraphs; single line breaks inside one stay as <br>. **Bold**, *italic*
- * and [links](https://…) become tags; everything else is escaped.
+ * Blank-line separated text becomes paragraphs; single line breaks inside one stay as <br>. Lines starting with
+ * "- " or "1. " become bullet and numbered lists. **Bold**, *italic* and [links](https://…) become tags;
+ * everything else is escaped.
  */
+const BULLET = /^[-•]\s+(.+)$/;
+const NUMBERED = /^\d{1,2}[.)]\s+(.+)$/;
+
+function blockHtml(block: string): string {
+  const out: string[] = [];
+  let prose: string[] = [];
+  let list: { tag: 'ul' | 'ol'; items: string[] } | null = null;
+  const flushProse = () => {
+    if (prose.length) out.push(`<p>${prose.map(inlineToHtml).join('<br>')}</p>`);
+    prose = [];
+  };
+  const flushList = () => {
+    if (list) {
+      const items = list.items.map((i) => `<li>${inlineToHtml(i)}</li>`).join('');
+      out.push(`<${list.tag}>${items}</${list.tag}>`);
+    }
+    list = null;
+  };
+  for (const line of block.split('\n').map((l) => l.trim())) {
+    const bullet = BULLET.exec(line);
+    const item = bullet ?? NUMBERED.exec(line);
+    if (!item) {
+      flushList();
+      if (line) prose.push(line);
+      continue;
+    }
+    const tag = bullet ? 'ul' : 'ol';
+    if (list && list.tag !== tag) flushList();
+    flushProse();
+    list = list ?? { tag, items: [] };
+    list.items.push(item[1]);
+  }
+  flushList();
+  flushProse();
+  return out.join('\n');
+}
+
 const paragraphs = (text: unknown, picture: typeof figure) =>
   String(text ?? '')
     .split(/\n{2,}/)
@@ -28,7 +66,7 @@ const paragraphs = (text: unknown, picture: typeof figure) =>
     .filter(Boolean)
     .map((p) => {
       const img = parseImageBlock(p);
-      return img ? picture(img) : `<p>${inlineToHtml(p).replace(/\n/g, '<br>')}</p>`;
+      return img ? picture(img) : blockHtml(p);
     })
     .join('\n');
 
