@@ -1,5 +1,6 @@
 'use client';
 
+import { Globe, Loader2 } from 'lucide-react';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { AuthImage } from '@/components/auth-image';
 import { ApiError, apiFetch, BrandKit, canWriteBrand, MediaAsset } from '@/lib/api';
@@ -69,6 +70,15 @@ const fromKit = (k: BrandKit): FormState => ({
   altLogoId: k.altLogoId ?? '',
 });
 
+interface SiteSuggestion {
+  websiteUrl: string;
+  description: string | null;
+  language: 'fr' | 'ar' | 'en' | null;
+  colors: { primary?: string; secondary?: string; accent?: string };
+  logoUrl: string | null;
+  socials: Record<string, string>;
+}
+
 export default function BrandPage() {
   const { currentOrgId, currentRole, memberships } = useApp();
   const { t, dateLocale } = useI18n();
@@ -83,6 +93,9 @@ export default function BrandPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
+  const [siteUrl, setSiteUrl] = useState('');
+  const [siteBusy, setSiteBusy] = useState<'' | 'read' | 'logo'>('');
+  const [siteLogo, setSiteLogo] = useState('');
 
   const load = useCallback(async () => {
     if (!currentOrgId) return;
@@ -108,6 +121,56 @@ export default function BrandPage() {
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
+
+  /** Asks the server to read the website, then fills the form with what it found. Nothing is saved. */
+  async function readSite() {
+    if (!siteUrl.trim()) return;
+    setError('');
+    setNotice('');
+    setSiteBusy('read');
+    try {
+      const r = await apiFetch<SiteSuggestion>(
+        `/organizations/${currentOrgId}/brand-kits/from-website`,
+        { method: 'POST', body: JSON.stringify({ url: siteUrl.trim() }) },
+      );
+      const c = r.colors;
+      setForm((f) => ({
+        ...f,
+        websiteUrl: r.websiteUrl,
+        description: r.description ?? f.description,
+        defaultLanguage: r.language ?? f.defaultLanguage,
+        primaryColor: c.primary ?? f.primaryColor,
+        secondaryColor: c.secondary ?? f.secondaryColor,
+        accentColor: c.accent ?? f.accentColor,
+        socialUrls: { ...f.socialUrls, ...r.socials },
+      }));
+      setSiteLogo(r.logoUrl ?? '');
+      const found = r.description || r.language || r.logoUrl || Object.keys(r.colors).length > 0;
+      setNotice(found ? t('brand.siteDone') : t('brand.siteNothing'));
+    } catch (e) {
+      setError(describeError(e));
+    }
+    setSiteBusy('');
+  }
+
+  async function importLogo() {
+    setError('');
+    setNotice('');
+    setSiteBusy('logo');
+    try {
+      const asset = await apiFetch<MediaAsset>(
+        `/organizations/${currentOrgId}/brand-kits/import-logo`,
+        { method: 'POST', body: JSON.stringify({ url: siteLogo }) },
+      );
+      setMedia((m) => [asset, ...m]);
+      set('mainLogoId', asset.id);
+      setSiteLogo('');
+      setNotice(t('brand.siteLogoDone'));
+    } catch (e) {
+      setError(describeError(e));
+    }
+    setSiteBusy('');
+  }
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -183,6 +246,64 @@ export default function BrandPage() {
             <p className="mt-3 rounded-lg bg-green-50 p-3 text-sm text-green-800">{notice}</p>
           )}
         </section>
+
+        {canWrite && (
+          <section className="card space-y-3 p-6">
+            <h2 className="flex items-center gap-2 font-bold">
+              <Globe size={16} aria-hidden /> {t('brand.site')}
+            </h2>
+            <p className="text-sm text-slate-500">{t('brand.siteHelp')}</p>
+            <div className="flex flex-wrap gap-2">
+              <input
+                className="input min-w-0 flex-1"
+                type="url"
+                dir="ltr"
+                aria-label={t('brand.siteUrl')}
+                placeholder="https://"
+                value={siteUrl}
+                onChange={(e) => setSiteUrl(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    readSite();
+                  }
+                }}
+              />
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={siteBusy !== '' || !siteUrl.trim()}
+                onClick={readSite}
+              >
+                {siteBusy === 'read' ? (
+                  <>
+                    <Loader2 size={15} aria-hidden className="animate-spin" />{' '}
+                    {t('brand.siteReading')}
+                  </>
+                ) : (
+                  t('brand.siteGo')
+                )}
+              </button>
+            </div>
+            {siteLogo && (
+              <button
+                type="button"
+                className="btn-ghost"
+                disabled={siteBusy !== ''}
+                onClick={importLogo}
+              >
+                {siteBusy === 'logo' ? (
+                  <>
+                    <Loader2 size={15} aria-hidden className="animate-spin" />{' '}
+                    {t('brand.siteLogoBusy')}
+                  </>
+                ) : (
+                  t('brand.siteLogo')
+                )}
+              </button>
+            )}
+          </section>
+        )}
 
         <section className="card space-y-4 p-6">
           <h2 className="font-bold">{t('brand.colors')}</h2>
