@@ -1,15 +1,16 @@
 'use client';
 
-import { ChevronLeft, ChevronRight, Loader2, Pencil, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Loader2, Pencil, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AuthImage } from '@/components/auth-image';
-import { apiFetch, ContentImage, InstagramContent } from '@/lib/api';
+import { apiBlob, apiFetch, ContentImage, InstagramContent } from '@/lib/api';
 import { makeSlides } from '@/lib/design/slide-actions';
 import { slideNumber, slidesOf, slideTheme, Theme, THEMES } from '@/lib/design/slides';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
+import { slideEntryName, zipFiles, zipName } from '@/lib/zip';
 
 /** The pictures of an Instagram post, as people will swipe them, with a way to make and to edit them. */
 export function SlideCarousel({
@@ -39,6 +40,7 @@ export function SlideCarousel({
   const [note, setNote] = useState('');
   const [theme, setTheme] = useState<Theme>('pro');
   const [asking, setAsking] = useState(false);
+  const [saving, setSaving] = useState(false);
   const started = useRef(false);
 
   const load = useCallback(async () => {
@@ -80,6 +82,34 @@ export function SlideCarousel({
   useEffect(() => {
     if (autoMake && canMake && images?.length === 0 && !started.current) make();
   }, [autoMake, canMake, images, make]);
+
+  /** All the pictures in posting order as one file, to upload to Instagram from a phone or computer. */
+  async function downloadAll() {
+    if (!images?.length) return;
+    setSaving(true);
+    setError('');
+    try {
+      const files = await Promise.all(
+        images.map(async (image, position) => {
+          const blob = await apiBlob(`/organizations/${orgId}/media/${image.assetId}/content`);
+          return {
+            name: slideEntryName(position, images.length, image.asset.filename, blob.type),
+            data: new Uint8Array(await blob.arrayBuffer()),
+          };
+        }),
+      );
+      const zip = new Blob([zipFiles(files) as BlobPart], { type: 'application/zip' });
+      const url = URL.createObjectURL(zip);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = zipName((content.caption ?? '').split(/\r?\n/)[0]);
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+      setError(describeError(e));
+    }
+    setSaving(false);
+  }
 
   const total = images?.length ?? 0;
   const current = images?.[Math.min(at, total - 1)];
@@ -168,6 +198,19 @@ export function SlideCarousel({
               <Pencil size={15} aria-hidden /> {t('sl.edit')}
             </Link>
           )}
+          <button
+            type="button"
+            className="btn-ghost w-full"
+            onClick={downloadAll}
+            disabled={saving}
+          >
+            {saving ? (
+              <Loader2 size={15} aria-hidden className="animate-spin" />
+            ) : (
+              <Download size={15} aria-hidden />
+            )}{' '}
+            {saving ? t('sl.downloading') : t('sl.downloadAll', { n: total })}
+          </button>
           {canMake && ours && (
             <div className="space-y-2 border-t border-slate-200 pt-2">
               {picker}
