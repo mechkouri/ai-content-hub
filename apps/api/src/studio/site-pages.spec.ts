@@ -1,4 +1,4 @@
-import { insertInternalLinks, parseInternalLinks, sitePages } from './site-pages';
+import { insertInternalLinks, parseInternalLinks, sitePages, slugLinks } from './site-pages';
 
 const urlset = (...urls: string[]) =>
   `<?xml version="1.0"?><urlset>${urls.map((u) => `<url><loc>${u}</loc></url>`).join('')}</urlset>`;
@@ -99,6 +99,37 @@ describe('links to the website’s own pages', () => {
       `Les [températures](${S}/temperature/) et la [traçabilité](${S}/tracabilite/).\n\n> Les températures.`,
     );
     expect(out.sections[1].body).toBe('Encore la traçabilité ici.');
+  });
+
+  it('finds links by itself from the page addresses, ignoring accents and plurals', () => {
+    const pages = [
+      `${S}/contact-normes-haccp/`,
+      `${S}/haccp-temperature-guide/`,
+      `${S}/tracabilite-haccp/`,
+      `${S}/tableau-de-bord-normes-haccp/`,
+      `${S}/haccp-boulangerie/`,
+      `${S}/demande-une-demo-haccp/`,
+      `${S}/politique-de-confidentialite/`,
+      `${S}/eau-potable-guide-haccp/`,
+    ];
+    const found = slugLinks(pages, [
+      'Les Températures et la traçabilité sur le tableau de bord, en boulangeries. Contact, démo.',
+    ]);
+    expect(found).toEqual([
+      { url: `${S}/haccp-temperature-guide/`, anchorText: 'Températures' },
+      { url: `${S}/tracabilite-haccp/`, anchorText: 'traçabilité' },
+      { url: `${S}/tableau-de-bord-normes-haccp/`, anchorText: 'tableau de bord' },
+      { url: `${S}/haccp-boulangerie/`, anchorText: 'boulangeries' },
+      { url: `${S}/demande-une-demo-haccp/`, anchorText: 'démo' },
+    ]);
+    expect(slugLinks(pages, ['Rien à voir ici.'])).toEqual([]);
+  });
+
+  it('never places more than five links in an article', () => {
+    const sections = Array.from({ length: 6 }, (_, i) => ({ heading: 'h', body: `word${i}` }));
+    const links = sections.map((s, i) => ({ url: `${S}/${i}/`, anchorText: s.body }));
+    const out = insertInternalLinks({ sections }, links);
+    expect(out.sections.filter((s) => s.body.includes('](')).length).toBe(5);
   });
 
   it('puts at most two in one section', () => {

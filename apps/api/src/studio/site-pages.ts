@@ -107,15 +107,80 @@ export function insertInternalLinks<T extends { sections: { heading: string; bod
 ): T {
   const out = { ...article, sections: article.sections.map((s) => ({ ...s })) };
   const used = out.sections.map(() => 0);
+  let placed = 0;
   for (const link of links) {
+    if (placed === MAX_INTERNAL) break;
     for (let i = 0; i < out.sections.length; i++) {
       if (used[i] >= MAX_PER_SECTION) continue;
       const linked = linkMention(out.sections[i].body, link.anchorText, link.url);
       if (linked === null) continue;
       out.sections[i].body = linked;
       used[i] += 1;
+      placed += 1;
       break;
     }
+  }
+  return out;
+}
+
+/** Words that say nothing about a page's subject when they start or end its address. */
+const FILLER = new Set(
+  'haccp guide guides norme normes de des du d la le les l en un une et pour votre vos nos conformite complet com pro pros reussir demande the an of and to how your'.split(
+    ' ',
+  ),
+);
+const NOT_A_TOPIC =
+  /(contact|politique|privacy|compte|account|blog|mentions|legal|cgv|login|panier)/i;
+const ACCENTS: Record<string, string> = {
+  a: '[aàâä]',
+  c: '[cç]',
+  e: '[eéèêë]',
+  i: '[iîï]',
+  o: '[oôö]',
+  u: '[uùûü]',
+};
+
+/** What a page is about, from its address: "haccp-temperature-guide" is about "temperature". */
+function topicOf(url: string): string[] {
+  let slug: string;
+  try {
+    const parts = new URL(url).pathname.split('/').filter(Boolean);
+    slug = decodeURIComponent(parts[parts.length - 1] ?? '');
+  } catch {
+    return [];
+  }
+  if (NOT_A_TOPIC.test(slug)) return [];
+  const words = slug
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .split(/[-_]+/)
+    .filter(Boolean);
+  const filler = (w: string) => FILLER.has(w) || /^\d+$/.test(w);
+  while (words.length && filler(words[0])) words.shift();
+  while (words.length && filler(words[words.length - 1])) words.pop();
+  if (!words.length || words.length > 4 || !words.every((w) => /^[a-z0-9]+$/.test(w))) return [];
+  return words.length === 1 && words[0].length < 4 ? [] : words;
+}
+
+/**
+ * Links found without the writer: a page whose subject (from its address) is already written in the text, whatever
+ * the accents or a plural "s". The words of the text become the link.
+ */
+export function slugLinks(pages: string[], texts: string[]): InternalLink[] {
+  const out: InternalLink[] = [];
+  const taken = new Set<string>();
+  for (const url of pages) {
+    const words = topicOf(url);
+    if (!words.length) continue;
+    const pattern = words
+      .map((w) => [...w.replace(/s$/, '')].map((ch) => ACCENTS[ch] ?? ch).join('') + 's?')
+      .join("[ '’-]+");
+    const re = new RegExp('(?<![\p{L}\p{N}])' + pattern + '(?![\p{L}\p{N}])', 'iu');
+    const match = texts.map((t) => re.exec(t)).find(Boolean);
+    if (!match || taken.has(match[0].toLowerCase())) continue;
+    taken.add(match[0].toLowerCase());
+    out.push({ url, anchorText: match[0] });
   }
   return out;
 }
