@@ -526,6 +526,30 @@ describe('content studio API', () => {
   const generate = (body: object, user = U_EDITOR) =>
     request(app.getHttpServer()).post(`${base}/generate`).set('Authorization', as(user)).send(body);
 
+  describe('links to your own website', () => {
+    it('adds them to the text being edited without saving or calling the AI', async () => {
+      const made = await generate({ sourceId: SRC, kind: 'ARTICLE' }).expect(201);
+      app.get(StudioService).sitemapFetch = async () =>
+        '<urlset><url><loc>https://atlas.example/campus/</loc></url></urlset>';
+      aiMock.generateJson.mockClear();
+      const content = article({ sections: [{ heading: 'A', body: 'Visit the campus.' }] });
+      const url = `${base}/${made.body.piece.id}/site-links`;
+      const res = await request(app.getHttpServer())
+        .post(url)
+        .set('Authorization', as(U_EDITOR))
+        .send({ content })
+        .expect(201);
+      expect(res.body.added).toBe(1);
+      expect(res.body.content.sections[0].body).toContain('](https://atlas.example/campus/)');
+      expect(aiMock.generateJson).not.toHaveBeenCalled();
+      await request(app.getHttpServer())
+        .post(url)
+        .set('Authorization', as(U_VIEWER))
+        .send({ content })
+        .expect(403);
+    });
+  });
+
   describe('generation', () => {
     it('writes an article from verified facts only and reports what it used and excluded', async () => {
       const res = await generate({

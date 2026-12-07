@@ -97,6 +97,16 @@ export function parseInternalLinks(raw: unknown, pages: string[]): InternalLink[
   return out;
 }
 
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).host;
+  } catch {
+    return '';
+  }
+};
+const linkedUrls = (text: string) =>
+  [...text.matchAll(/\]\((https?:\/\/[^\s)]+)\)/g)].map((m) => m[1]);
+
 /**
  * Links words that are already in the section texts (never adding any), at most two per section. Answer boxes are left
  * as plain text. The original article is not changed.
@@ -106,10 +116,14 @@ export function insertInternalLinks<T extends { sections: { heading: string; bod
   links: InternalLink[],
 ): T {
   const out = { ...article, sections: article.sections.map((s) => ({ ...s })) };
-  const used = out.sections.map(() => 0);
-  let placed = 0;
+  // Links already there count towards the limits.
+  const hosts = new Set(links.map((l) => new URL(l.url).host));
+  const used = out.sections.map(
+    (s) => linkedUrls(s.body).filter((u) => hosts.has(hostOf(u))).length,
+  );
+  let placed = used.reduce((a, b) => a + b, 0);
   for (const link of links) {
-    if (placed === MAX_INTERNAL) break;
+    if (placed >= MAX_INTERNAL) break;
     for (let i = 0; i < out.sections.length; i++) {
       if (used[i] >= MAX_PER_SECTION) continue;
       const linked = linkMention(out.sections[i].body, link.anchorText, link.url);
@@ -183,4 +197,20 @@ export function slugLinks(pages: string[], texts: string[]): InternalLink[] {
     out.push({ url, anchorText: match[0] });
   }
   return out;
+}
+
+/** Links to the website's pages for an article already written: only pages not linked yet, no new words. */
+export function addSiteLinks<T extends { sections: { heading: string; body: string }[] }>(
+  article: T,
+  pages: string[],
+): { article: T; added: number } {
+  const bodies = article.sections.map((s) => s.body);
+  const there = new Set(bodies.flatMap(linkedUrls).map(bare));
+  const wanted = slugLinks(
+    pages.filter((p) => !there.has(bare(p))),
+    bodies,
+  );
+  const out = insertInternalLinks(article, wanted);
+  const count = (a: T) => a.sections.flatMap((s) => linkedUrls(s.body)).length;
+  return { article: out, added: count(out) - count(article) };
 }

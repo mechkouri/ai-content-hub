@@ -15,6 +15,7 @@ import { fitMeta } from './fit-meta';
 import { insertExternalLinks, parseExternalLinks } from './article-sources';
 import { checkLinks, linksIn } from './link-check';
 import {
+  addSiteLinks,
   insertInternalLinks,
   parseInternalLinks,
   sitePages,
@@ -532,6 +533,23 @@ export class StudioService {
       : [];
     const warnings = this.assess(kind, content, this.corpus(verified, org, brand, options, extra));
     return { kind, content, warnings };
+  }
+
+  /** Adds links to the organization's own pages in a text being edited. Saves nothing and asks no AI. */
+  async siteLinks(orgId: string, id: string, rawContent: unknown) {
+    const piece = await this.find(orgId, id);
+    if (piece.kind !== ContentKind.ARTICLE)
+      throw new BadRequestException('Links can only be added to articles.');
+    const parsed = schemaFor('ARTICLE').safeParse(rawContent);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    const website = await this.websiteOf(orgId);
+    if (!website)
+      throw new UnprocessableEntityException('Add your website address in the brand kit first.');
+    const pages = await sitePages(website, this.sitemapFetch);
+    if (!pages.length)
+      throw new UnprocessableEntityException('The sitemap of your website could not be read.');
+    const { article, added } = addSiteLinks(parsed.data as ArticleContent, pages);
+    return { content: article, added };
   }
 
   /** Live check while editing: the same verdict saving would give, without saving and without any AI call. */

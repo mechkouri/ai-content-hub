@@ -12,6 +12,21 @@ const ENTRIES: readonly Entry[] = [
     'يمكن مشاركة المقالات فقط عبر رابط.',
   ],
   ['This link no longer works.', 'Ce lien ne fonctionne plus.', 'هذا الرابط لم يعد يعمل.'],
+  [
+    'Links can only be added to articles.',
+    'Les liens ne peuvent être ajoutés qu’aux articles.',
+    'يمكن إضافة الروابط إلى المقالات فقط.',
+  ],
+  [
+    'Add your website address in the brand kit first.',
+    'Ajoutez d’abord l’adresse de votre site dans le kit de marque.',
+    'أضف عنوان موقعك في هوية العلامة أولًا.',
+  ],
+  [
+    'The sitemap of your website could not be read.',
+    'Le sitemap de votre site n’a pas pu être lu.',
+    'تعذرت قراءة خريطة موقعك.',
+  ],
   // ---- AI
   [
     'The server cannot store keys yet (missing ENCRYPTION_KEY).',

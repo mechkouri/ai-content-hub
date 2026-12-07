@@ -73,6 +73,12 @@ export class StudioController {
     private readonly shares: ShareService,
   ) {}
 
+  @Post(':id/site-links')
+  @RequirePermission('content:write')
+  siteLinks(@Param('orgId') orgId: string, @Param('id') id: string, @Body() body: unknown) {
+    return this.studio.siteLinks(orgId, uuid(id), parseBody(updateSchema, body).content);
+  }
+
   @Post(':id/share')
   @RequirePermission('content:write')
   share(@Param('orgId') orgId: string, @Param('id') id: string) {
