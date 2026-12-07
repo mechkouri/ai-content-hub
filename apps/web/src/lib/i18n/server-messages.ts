@@ -8,6 +8,82 @@ type Entry = readonly [en: string, fr: string, ar: string];
 const ENTRIES: readonly Entry[] = [
   // ---- AI
   [
+    'The server cannot store keys yet (missing ENCRYPTION_KEY).',
+    'Le serveur ne peut pas encore enregistrer de clés (ENCRYPTION_KEY manquante).',
+    'لا يستطيع الخادم حفظ المفاتيح بعد (ENCRYPTION_KEY مفقود).',
+  ],
+  [
+    'You can add at most 10 AI platforms.',
+    'Vous pouvez ajouter au maximum 10 plateformes d’IA.',
+    'يمكنك إضافة 10 منصات ذكاء اصطناعي على الأكثر.',
+  ],
+  ['AI platform not found', 'Plateforme d’IA introuvable', 'منصة الذكاء الاصطناعي غير موجودة'],
+  [
+    'Pictures need an OpenAI-compatible platform.',
+    'Les images exigent une plateforme compatible OpenAI.',
+    'تتطلب الصور منصة متوافقة مع OpenAI.',
+  ],
+  [
+    'Your AI platform refused the key. Check it and add the platform again.',
+    'Votre plateforme d’IA a refusé la clé. Vérifiez-la et ajoutez à nouveau la plateforme.',
+    'رفضت منصتك المفتاح. تحقق منه وأضف المنصة من جديد.',
+  ],
+  [
+    'Your AI platform has no credit left.',
+    'Votre plateforme d’IA n’a plus de crédit.',
+    'لم يبقَ رصيد في منصتك.',
+  ],
+  [
+    'Your AI platform is limiting requests or your quota is used up. Try again later.',
+    'Votre plateforme d’IA limite les requêtes ou votre quota est épuisé. Réessayez plus tard.',
+    'منصتك تقيّد الطلبات أو استُنفدت حصتك. حاول لاحقًا.',
+  ],
+  [
+    'Your AI platform does not know this model, or the address is wrong.',
+    'Votre plateforme d’IA ne connaît pas ce modèle, ou l’adresse est incorrecte.',
+    'منصتك لا تعرف هذا النموذج، أو العنوان خاطئ.',
+  ],
+  [
+    'Your AI platform rejected the request. Check the model name.',
+    'Votre plateforme d’IA a rejeté la requête. Vérifiez le nom du modèle.',
+    'رفضت منصتك الطلب. تحقق من اسم النموذج.',
+  ],
+  [
+    'Your AI platform is not answering properly. Try again later.',
+    'Votre plateforme d’IA ne répond pas correctement. Réessayez plus tard.',
+    'منصتك لا تستجيب كما ينبغي. حاول لاحقًا.',
+  ],
+  [
+    'That address cannot be used. Enter the public https address of the platform.',
+    'Cette adresse ne peut pas être utilisée. Saisissez l’adresse https publique de la plateforme.',
+    'لا يمكن استخدام هذا العنوان. أدخل عنوان https العام للمنصة.',
+  ],
+  [
+    'Your AI platform took too long to respond.',
+    'Votre plateforme d’IA a mis trop de temps à répondre.',
+    'استغرقت منصتك وقتًا طويلًا للرد.',
+  ],
+  [
+    'Your AI platform could not be reached.',
+    'Votre plateforme d’IA est injoignable.',
+    'تعذر الوصول إلى منصتك.',
+  ],
+  [
+    'Your AI platform returned an empty answer. Try another model.',
+    'Votre plateforme d’IA a renvoyé une réponse vide. Essayez un autre modèle.',
+    'أرجعت منصتك إجابة فارغة. جرّب نموذجًا آخر.',
+  ],
+  [
+    'The answer of your AI model was cut off. Try another model.',
+    'La réponse de votre modèle a été coupée. Essayez un autre modèle.',
+    'انقطعت إجابة نموذجك. جرّب نموذجًا آخر.',
+  ],
+  [
+    'Your AI platform did not return a picture. Try another model.',
+    'Votre plateforme d’IA n’a pas renvoyé d’image. Essayez un autre modèle.',
+    'لم تُرجع منصتك صورة. جرّب نموذجًا آخر.',
+  ],
+  [
     'Too many AI requests. Please wait a moment.',
     'Trop de requêtes d’IA. Patientez un instant.',
     'طلبات ذكاء اصطناعي كثيرة. انتظر قليلًا.',

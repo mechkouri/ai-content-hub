@@ -142,7 +142,12 @@ export class StrategyService {
     const language: Language = detected === 'unknown' ? fallback : detected;
     const out = await this.ai.generateJson(
       { orgId, userId },
-      { ...buildSnippetPrompt(page, language), temperature: 0.5, schema: snippetSchema },
+      {
+        step: 'write',
+        ...buildSnippetPrompt(page, language),
+        temperature: 0.5,
+        schema: snippetSchema,
+      },
     );
     const { titles, descriptions } = cleanSnippet(out.data, page);
     return {
@@ -204,7 +209,7 @@ export class StrategyService {
     });
     const out = await this.ai.generateJson(
       { orgId, userId },
-      { system, prompt, maxTokens, temperature: 0.4, schema: planSchema },
+      { step: 'write', system, prompt, maxTokens, temperature: 0.4, schema: planSchema },
     );
     return {
       ...cleanPlan(
@@ -276,7 +281,7 @@ export class StrategyService {
       });
       const out = await this.ai.generateJson(
         { orgId, userId },
-        { system, prompt, maxTokens, temperature: 0.6, schema: briefSchema },
+        { step: 'write', system, prompt, maxTokens, temperature: 0.6, schema: briefSchema },
       );
       const brief = cleanBrief(out.data, ctx);
       problems = briefProblems(brief, ctx);
