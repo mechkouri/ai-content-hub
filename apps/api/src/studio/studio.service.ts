@@ -14,7 +14,13 @@ import { ApprovalsService } from './approvals.service';
 import { fitMeta } from './fit-meta';
 import { insertExternalLinks, parseExternalLinks } from './article-sources';
 import { checkLinks, linksIn } from './link-check';
-import { insertInternalLinks, parseInternalLinks, sitePages, TextFetch } from './site-pages';
+import {
+  insertInternalLinks,
+  parseInternalLinks,
+  sitePages,
+  slugLinks,
+  TextFetch,
+} from './site-pages';
 import { safeFetchText } from '../sources/safe-fetch';
 import { briefOf, buildSeoPrompt, SeoField, seoSuggestionSchema, usable } from './seo-assist';
 import { protectPictures, restorePictures } from './translation-pictures';
@@ -300,6 +306,13 @@ export class StudioService {
       const raw = content as any;
       const links = parseInternalLinks(raw.internalLinks, pages);
       delete raw.internalLinks;
+      // Then any page whose subject the text already names, so links do not depend on the model alone.
+      for (const found of slugLinks(
+        pages,
+        (raw.sections ?? []).map((x: any) => x.body),
+      )) {
+        if (!links.some((l) => l.url === found.url)) links.push(found);
+      }
       content = insertInternalLinks(raw, links);
       internalUrls = links.map((l) => l.url);
     }
