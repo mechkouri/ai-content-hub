@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { OwnProviders } from '@/components/ai/own-providers';
 import { AiStatus, ApiError, apiFetch, canAdminAi, canUseAi, FreeModel } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
 import { describeError } from '@/lib/errors';
@@ -339,6 +340,8 @@ export default function AiAdminPage() {
       ) : (
         <p className="rounded-lg bg-slate-100 p-3 text-sm text-slate-600">{t('aip.adminOnly')}</p>
       )}
+
+      {admin && <OwnProviders base={base} />}
 
       {admin && (
         <div className="grid gap-4 md:grid-cols-2">

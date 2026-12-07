@@ -297,6 +297,7 @@ export class StudioService {
 
     // AI errors (quota, rate limit, not configured...) propagate with their own clear codes.
     const request = {
+      step: 'write' as const,
       system,
       prompt,
       maxTokens,
@@ -379,7 +380,14 @@ export class StudioService {
     );
     const out = await this.ai.generateJson(
       { orgId, userId },
-      { system, prompt, maxTokens, temperature: 0.2, schema: generationEnvelope(kind) },
+      {
+        step: 'translate',
+        system,
+        prompt,
+        maxTokens,
+        temperature: 0.2,
+        schema: generationEnvelope(kind),
+      },
     );
 
     const content = this.postProcess(
@@ -624,7 +632,14 @@ export class StudioService {
     );
     const out = await this.ai.generateJson(
       { orgId, userId },
-      { system, prompt, maxTokens, temperature: 0.6, schema: seoSuggestionSchema },
+      {
+        step: 'translate',
+        system,
+        prompt,
+        maxTokens,
+        temperature: 0.6,
+        schema: seoSuggestionSchema,
+      },
     );
     const allowed = this.corpus(
       verified,

@@ -11,6 +11,8 @@ import { createHash } from 'crypto';
 import { ZodType } from 'zod';
 import { loadEnv } from '../config/env';
 import { AiLimitsService } from './ai-limits.service';
+import { AiProvidersService, AiStep } from './ai-providers.service';
+import { CustomAiClient } from './custom-client';
 import {
   IMAGE_PROVIDERS,
   ImageProvider,
@@ -27,6 +29,8 @@ export interface AiContext {
   userId: string;
 }
 export interface TextOptions {
+  /** The part of the workflow asking, so the organization's own model for it is used. */
+  step?: AiStep;
   system?: string;
   prompt: string;
   json?: boolean;
@@ -53,7 +57,48 @@ export class AiService {
     @Inject(TEXT_PROVIDERS) private readonly texts: TextProvider[],
     @Inject(IMAGE_PROVIDERS) private readonly images: ImageProvider[],
     private readonly limits: AiLimitsService,
+    private readonly own?: AiProvidersService,
+    private readonly custom?: CustomAiClient,
   ) {}
+
+  private ownChoice(orgId: string, step?: AiStep) {
+    return step && this.own ? this.own.choice(orgId, step) : null;
+  }
+
+  /** One call on the organization's own platform. A failure is reported, never hidden behind a free model. */
+  private async onOwn<
+    T extends { model: string; promptTokens?: number; completionTokens?: number },
+  >(
+    ctx: AiContext,
+    kind: AiKind,
+    mine: { name: string; model: string },
+    call: () => Promise<T>,
+  ): Promise<T & { provider: string }> {
+    await this.limits.assertAllowed(ctx.orgId, kind);
+    const started = Date.now();
+    const base = { orgId: ctx.orgId, userId: ctx.userId, provider: mine.name, kind };
+    try {
+      const result = await call();
+      await this.limits.record({
+        ...base,
+        model: result.model,
+        status: AiStatus.SUCCESS,
+        promptTokens: result.promptTokens,
+        completionTokens: result.completionTokens,
+        latencyMs: Date.now() - started,
+      });
+      return { ...result, provider: mine.name };
+    } catch (e) {
+      await this.limits.record({
+        ...base,
+        model: mine.model,
+        status: AiStatus.FAILED,
+        errorKind: 'own',
+        latencyMs: Date.now() - started,
+      });
+      throw this.toHttp(e);
+    }
+  }
 
   providerStatus() {
     return {
@@ -89,6 +134,13 @@ export class AiService {
     if (!opts.prompt?.trim()) throw new BadRequestException('A prompt is required');
     if (opts.prompt.length + (opts.system?.length ?? 0) > MAX_PROMPT_CHARS) {
       throw new BadRequestException('Prompt is too long');
+    }
+    const mine = await this.ownChoice(ctx.orgId, opts.step);
+    if (mine) {
+      const result = await this.onOwn(ctx, AiKind.TEXT, mine, () =>
+        this.custom!.text(mine.connection, { ...opts, model: mine.model }),
+      );
+      return { ...result, cached: false };
     }
     const model = opts.model ?? (await this.effectiveTextModel(ctx.orgId));
 
@@ -197,6 +249,12 @@ export class AiService {
     const steps = opts.steps ?? 4;
     if (!Number.isInteger(steps) || steps < 1 || steps > 8)
       throw new BadRequestException('Steps must be 1 to 8');
+
+    const mine = await this.ownChoice(ctx.orgId, 'image');
+    if (mine)
+      return this.onOwn(ctx, AiKind.IMAGE, mine, () =>
+        this.custom!.image(mine.connection, { model: mine.model, prompt }),
+      );
 
     await this.limits.assertAllowed(ctx.orgId, AiKind.IMAGE);
     const configured = this.images.filter((p) => p.isConfigured());

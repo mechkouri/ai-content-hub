@@ -189,6 +189,7 @@ export class SourcesService {
       const out = await this.ai.generateJson(
         { orgId, userId },
         {
+          step: 'read',
           system: EXTRACTION_SYSTEM,
           prompt,
           temperature: 0,
