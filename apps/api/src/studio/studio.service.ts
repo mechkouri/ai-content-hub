@@ -232,12 +232,20 @@ export class StudioService {
     return warnings;
   }
 
-  private present(piece: any) {
+  private async websiteOf(orgId: string) {
+    const brand = await this.prisma.brandKit.findFirst({
+      where: { organizationId: orgId, isActive: true },
+    });
+    return brand?.websiteUrl;
+  }
+
+  private async present(piece: any) {
     const opts = (piece.options ?? {}) as Partial<GenerationOptions>;
     if (piece.kind !== ContentKind.ARTICLE) return { piece };
     const checks = seoChecks(piece.content as ArticleContent, {
       primaryKeyword: opts.primaryKeyword,
       length: opts.length ?? 'medium',
+      websiteUrl: await this.websiteOf(piece.organizationId),
     });
     return { piece, seoChecks: checks, seoScore: seoScore(checks) };
   }
@@ -347,7 +355,7 @@ export class StudioService {
       },
     });
     return {
-      ...this.present(piece),
+      ...(await this.present(piece)),
       factsAvailable: verified.length,
       excludedUnverified: unverifiedCount,
     };
@@ -498,7 +506,7 @@ export class StudioService {
       where: { id: piece.sourceId, organizationId: orgId },
       select: { id: true, title: true },
     });
-    return { ...this.present(piece), source };
+    return { ...(await this.present(piece)), source };
   }
 
   /** Replaces the content with a human-edited version, re-validating it and re-checking its claims. */
@@ -524,7 +532,7 @@ export class StudioService {
     const { kind, content, warnings } = await this.evaluate(orgId, piece, rawContent);
     const seo =
       kind === ContentKind.ARTICLE
-        ? this.seoFor(content as ArticleContent, piece.options, keyword)
+        ? await this.seoFor(orgId, content as ArticleContent, piece.options, keyword)
         : {};
     return {
       warnings,
@@ -534,11 +542,17 @@ export class StudioService {
   }
 
   /** The SEO checks for a text, with the focus keyword given now or, failing that, the one saved earlier. */
-  private seoFor(content: ArticleContent, options: unknown, keyword?: string | null) {
+  private async seoFor(
+    orgId: string,
+    content: ArticleContent,
+    options: unknown,
+    keyword?: string | null,
+  ) {
     const opts = (options ?? {}) as Partial<GenerationOptions>;
     const checks = seoChecks(content, {
       primaryKeyword: keyword === undefined ? opts.primaryKeyword : (keyword ?? undefined),
       length: opts.length ?? 'medium',
+      websiteUrl: await this.websiteOf(orgId),
     });
     return { seoChecks: checks, seoScore: seoScore(checks) };
   }

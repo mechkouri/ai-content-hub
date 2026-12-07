@@ -29,6 +29,7 @@ const GROUPS: { id: 'basic' | 'additional' | 'title' | 'content' | 'geo'; ids: s
       'keyword-subheading',
       'alt-text',
       'internal-links',
+      'site-links',
       'structured-data',
       'images',
       'images-alt',
@@ -40,7 +41,17 @@ const GROUPS: { id: 'basic' | 'additional' | 'title' | 'content' | 'geo'; ids: s
   { id: 'title', ids: ['title-length', 'heading-length', 'heading-unique'] },
   { id: 'content', ids: ['sentence-length', 'paragraph-length'] },
   // Being found and quoted by AI answer engines.
-  { id: 'geo', ids: ['geo-answer', 'geo-questions', 'geo-faq-concise', 'geo-citations'] },
+  {
+    id: 'geo',
+    ids: [
+      'geo-answer',
+      'geo-boxes',
+      'geo-scannable',
+      'geo-questions',
+      'geo-faq-concise',
+      'geo-citations',
+    ],
+  },
 ];
 
 const tone = (score: number) =>

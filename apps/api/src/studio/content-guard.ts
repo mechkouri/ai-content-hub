@@ -155,7 +155,12 @@ function keywordUse(blocks: string[], kw: string) {
 /** Deterministic on-page SEO checks (no AI involved). */
 export function seoChecks(
   a: ArticleContent,
-  opts: { primaryKeyword?: string; length: 'short' | 'medium' | 'long' },
+  opts: {
+    primaryKeyword?: string;
+    length: 'short' | 'medium' | 'long';
+    /** The organization's website: with it, links really in the text are counted instead of link ideas. */
+    websiteUrl?: string | null;
+  },
 ): SeoCheck[] {
   const checks: SeoCheck[] = [];
   const t = a.seoTitle.length;
@@ -302,13 +307,23 @@ export function seoChecks(
   );
 
   // ----- links, address and markup
+  const host = hostOf(opts.websiteUrl);
+  const linked = linkHosts(a);
+  const own = host ? linked.filter((h) => h === host).length : 0;
   checks.push(
-    make(
-      'internal-links',
-      a.internalLinkSuggestions.length >= 2,
-      `${a.internalLinkSuggestions.length} internal link idea(s) (aim for at least 2).`,
-      { n: a.internalLinkSuggestions.length },
-    ),
+    host
+      ? make(
+          'site-links',
+          own >= 2,
+          `${own} link(s) to your own website in the text (aim for at least 2).`,
+          { n: own },
+        )
+      : make(
+          'internal-links',
+          a.internalLinkSuggestions.length >= 2,
+          `${a.internalLinkSuggestions.length} internal link idea(s) (aim for at least 2).`,
+          { n: a.internalLinkSuggestions.length },
+        ),
   );
   checks.push(
     make(
@@ -326,7 +341,7 @@ export function seoChecks(
       { type: a.structuredData.type },
     ),
   );
-  checks.push(...pictureAndGeoChecks(a));
+  checks.push(...pictureAndGeoChecks(a, host));
   return checks;
 }
 
@@ -342,14 +357,27 @@ function rawBlocks(a: ArticleContent): string[] {
 const QUESTION =
   /[?؟]\s*$|^\s*(what|how|why|when|where|who|which|can|do|does|is|are|should|will|comment|pourquoi|quand|où|qui|quel|quelle|quels|quelles|que|quoi|est-ce|ما|ماذا|كيف|لماذا|متى|أين|من|هل)(?=\s|$|['’])/i;
 
-const MD_LINK = /\[[^\]\n]{1,200}\]\(https?:\/\/[^\s)]{1,500}\)/g;
+const MD_LINK = /(?<!!)\[[^\]\n]{1,200}\]\((https?:\/\/[^\s)]{1,500})\)/g;
+
+/** The website's name without "www.", or null when the address is not a web address. */
+function hostOf(url: string | null | undefined): string | null {
+  try {
+    return new URL(url ?? '').host.replace(/^www\./, '') || null;
+  } catch {
+    return null;
+  }
+}
+
+/** The website each link in the text leads to. */
+const linkHosts = (a: ArticleContent) =>
+  [...rawBlocks(a).join('\n').matchAll(MD_LINK)].map((m) => hostOf(m[1]));
 
 /**
  * Checks for being found and quoted by AI search (Generative Engine Optimization) and for pictures. AI answer engines
  * favour pages that answer first and briefly, use questions people really ask, give short complete answers
  * and cite their sources. Pictures need a description (alt text) so they count for search and for screen readers.
  */
-function pictureAndGeoChecks(a: ArticleContent): SeoCheck[] {
+function pictureAndGeoChecks(a: ArticleContent, ownHost: string | null): SeoCheck[] {
   const checks: SeoCheck[] = [];
   const raw = rawBlocks(a);
 
@@ -421,13 +449,41 @@ function pictureAndGeoChecks(a: ArticleContent): SeoCheck[] {
     );
   }
 
-  const links = raw.join('\n').match(MD_LINK)?.length ?? 0;
+  // A link to your own website is not a source.
+  const links = linkHosts(a).filter((h) => !ownHost || h !== ownHost).length;
   checks.push(
     make(
       'geo-citations',
       links >= 1,
       `${links} link(s) to a source in the text (cite at least one, answer engines trust cited pages).`,
       { n: links },
+    ),
+  );
+
+  // Answer boxes: "> " blocks short enough to be quoted whole.
+  const blocks = raw.flatMap((b) => b.split(/\n{2,}/)).map((b) => b.trim().split('\n'));
+  const boxes = blocks.filter(
+    (lines) =>
+      lines.every((l) => l.trim().startsWith('>')) && words(lines.map(stripInline).join(' ')) <= 60,
+  ).length;
+  checks.push(
+    make(
+      'geo-boxes',
+      boxes >= Math.max(1, Math.min(2, a.sections.length)),
+      `${boxes} short answer box(es) (aim for at least 2: a line starting with ">", 60 words or fewer).`,
+      { n: boxes },
+    ),
+  );
+
+  const scannable = blocks.filter((lines) =>
+    lines.some((l) => /^\s*([-•]\s|\d{1,2}[.)]\s|\|.*\|\s*$)/.test(l)),
+  ).length;
+  checks.push(
+    make(
+      'geo-scannable',
+      scannable > 0 || text < 300,
+      `${scannable} list(s) or table(s) (an article of 300 words or more should have at least one).`,
+      { n: scannable },
     ),
   );
   return checks;
