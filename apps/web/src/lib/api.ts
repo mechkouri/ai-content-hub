@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api';
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api';
 
 export class ApiError extends Error {
   constructor(
@@ -347,6 +347,7 @@ export interface ContentSummary {
   primaryKeyword?: string | null;
 }
 export interface ContentPiece extends Omit<ContentSummary, 'warnings'> {
+  shareToken?: string | null;
   warnings: ClaimWarning[];
   content: AnyContent;
   options: Record<string, unknown>;
