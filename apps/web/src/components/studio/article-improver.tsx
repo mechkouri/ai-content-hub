@@ -5,12 +5,14 @@ import { apiFetch, ArticleContent } from '@/lib/api';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
 
-/** One click puts links to your own pages on words already in the article. The person still saves. */
-export function SiteLinks({
+/** A one-click improvement of the article (links to your pages, answer boxes). The person still saves. */
+export function ArticleImprover({
+  kind,
   url,
   article,
   onChange,
 }: {
+  kind: 'sitelinks' | 'boxes';
   url: string;
   article: ArticleContent;
   onChange: (next: ArticleContent) => void;
@@ -28,7 +30,7 @@ export function SiteLinks({
         body: JSON.stringify({ content: article }),
       });
       if (r.added) onChange(r.content);
-      setMessage(r.added ? t('sitelinks.added', { n: r.added }) : t('sitelinks.none'));
+      setMessage(r.added ? t(`${kind}.added`, { n: r.added }) : t(`${kind}.none`));
     } catch (e) {
       setMessage(describeError(e));
     }
@@ -37,9 +39,9 @@ export function SiteLinks({
 
   return (
     <section className="card space-y-2 p-4">
-      <p className="text-xs text-muted">{t('sitelinks.hint')}</p>
+      <p className="text-xs text-muted">{t(`${kind}.hint`)}</p>
       <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={add}>
-        {busy ? t('common.loading') : t('sitelinks.add')}
+        {busy ? t('common.loading') : t(`${kind}.add`)}
       </button>
       {message && (
         <p role="status" className="text-xs text-slate-700">

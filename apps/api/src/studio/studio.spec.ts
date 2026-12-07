@@ -526,6 +526,27 @@ describe('content studio API', () => {
   const generate = (body: object, user = U_EDITOR) =>
     request(app.getHttpServer()).post(`${base}/generate`).set('Authorization', as(user)).send(body);
 
+  describe('answer boxes', () => {
+    it('writes the missing ones into the text being edited, without saving', async () => {
+      const made = await generate({ sourceId: SRC, kind: 'ARTICLE' }).expect(201);
+      nextRaw = { answers: [{ section: 1, answer: Array(20).fill('campus').join(' ') }] };
+      const content = article({ sections: [{ heading: 'A', body: 'Visit the campus.' }] });
+      const url = `${base}/${made.body.piece.id}/answer-boxes`;
+      const res = await request(app.getHttpServer())
+        .post(url)
+        .set('Authorization', as(U_EDITOR))
+        .send({ content })
+        .expect(201);
+      expect(res.body.added).toBe(1);
+      expect(res.body.content.sections[0].body).toContain('\n\n> campus');
+      await request(app.getHttpServer())
+        .post(url)
+        .set('Authorization', as(U_VIEWER))
+        .send({ content })
+        .expect(403);
+    });
+  });
+
   describe('links to your own website', () => {
     it('adds them to the text being edited without saving or calling the AI', async () => {
       const made = await generate({ sourceId: SRC, kind: 'ARTICLE' }).expect(201);

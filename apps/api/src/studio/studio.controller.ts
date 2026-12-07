@@ -79,6 +79,18 @@ export class StudioController {
     return this.studio.siteLinks(orgId, uuid(id), parseBody(updateSchema, body).content);
   }
 
+  @Post(':id/answer-boxes')
+  @RequirePermission('ai:use')
+  answerBoxes(
+    @Param('orgId') orgId: string,
+    @Param('id') id: string,
+    @Req() req: AuthenticatedRequest,
+    @Body() body: unknown,
+  ) {
+    const { content } = parseBody(updateSchema, body);
+    return this.studio.answerBoxes(orgId, req.user.id, uuid(id), content);
+  }
+
   @Post(':id/share')
   @RequirePermission('content:write')
   share(@Param('orgId') orgId: string, @Param('id') id: string) {
