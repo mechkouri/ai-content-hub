@@ -16,7 +16,7 @@ import { ArticleDocument } from '@/components/studio/article-document';
 import { ArticlePictures } from '@/components/studio/article-pictures';
 import { SharePost } from '@/components/studio/share-post';
 import { SeoSidebar } from '@/components/studio/seo-sidebar';
-import { SiteLinks } from '@/components/studio/site-links';
+import { ArticleImprover } from '@/components/studio/article-improver';
 import { LinkChecker } from '@/components/studio/link-checker';
 import { PipelineSteps } from '@/components/studio/pipeline-steps';
 import { StatusBadge } from '@/components/studio/status-badge';
@@ -470,9 +470,16 @@ export default function ContentDetailPage() {
               ).map((m) => m.piece)}
             />
             {canWrite && (
-              <div className="mt-4">
-                <SiteLinks
+              <div className="mt-4 space-y-4">
+                <ArticleImprover
+                  kind="sitelinks"
                   url={`${base}/site-links`}
+                  article={draft as ArticleContent}
+                  onChange={setDraft}
+                />
+                <ArticleImprover
+                  kind="boxes"
+                  url={`${base}/answer-boxes`}
                   article={draft as ArticleContent}
                   onChange={setDraft}
                 />

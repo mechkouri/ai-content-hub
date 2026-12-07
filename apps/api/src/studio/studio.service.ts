@@ -23,6 +23,12 @@ import {
   TextFetch,
 } from './site-pages';
 import { safeFetchText } from '../sources/safe-fetch';
+import {
+  addAnswerBoxes,
+  answerBoxPrompt,
+  answerBoxSchema,
+  sectionsWithoutBox,
+} from './answer-boxes';
 import { briefOf, buildSeoPrompt, SeoField, seoSuggestionSchema, usable } from './seo-assist';
 import { protectPictures, restorePictures } from './translation-pictures';
 import {
@@ -619,6 +625,33 @@ export class StudioService {
    * Anything that mentions a date, number, link or email the article and its verified facts do not support is
    * dropped, and so is anything too short or too long to pass the SEO checks. Nothing is saved: the person chooses.
    */
+  /** Writes the missing answer boxes of a text being edited. Saves nothing: the person checks and saves. */
+  async answerBoxes(orgId: string, userId: string, id: string, rawContent: unknown) {
+    const piece = await this.find(orgId, id);
+    if (piece.kind !== ContentKind.ARTICLE)
+      throw new BadRequestException('Answer boxes are for articles.');
+    const parsed = schemaFor('ARTICLE').safeParse(rawContent);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    const article = parsed.data as ArticleContent;
+    const wanted = sectionsWithoutBox(article);
+    if (!wanted.length) return { content: article, added: 0 };
+    const { system, prompt, maxTokens } = answerBoxPrompt(article, wanted, piece.language);
+    const out = await this.ai.generateJson(
+      { orgId, userId },
+      { step: 'write', system, prompt, maxTokens, temperature: 0.3, schema: answerBoxSchema },
+    );
+    const { org, brand, verified } = await this.context(orgId, piece.sourceId);
+    const known = this.corpus(verified, org, brand, {});
+    const result = addAnswerBoxes(
+      article,
+      wanted,
+      out.data.answers as { section: number; answer: string }[],
+      (text, i) =>
+        findUnsupportedClaims({ text }, [...known, article.sections[i].body]).length === 0,
+    );
+    return { content: result.article, added: result.added };
+  }
+
   async seoSuggest(
     orgId: string,
     userId: string,

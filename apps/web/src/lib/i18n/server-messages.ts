@@ -27,6 +27,11 @@ const ENTRIES: readonly Entry[] = [
     'Le sitemap de votre site n’a pas pu être lu.',
     'تعذرت قراءة خريطة موقعك.',
   ],
+  [
+    'Answer boxes are for articles.',
+    'Les encadrés réponse sont réservés aux articles.',
+    'مربعات الإجابة للمقالات فقط.',
+  ],
   // ---- AI
   [
     'The server cannot store keys yet (missing ENCRYPTION_KEY).',

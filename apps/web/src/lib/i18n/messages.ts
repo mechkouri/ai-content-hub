@@ -812,6 +812,11 @@ export const en = {
   'sitelinks.add': 'Add links to my website',
   'sitelinks.added': 'Links added: {n}. Check them, then save.',
   'sitelinks.none': 'No new link found: the text names no other page of your website.',
+  'boxes.hint':
+    'Short answers under each section, which AI search engines can quote. Written from the section itself.',
+  'boxes.add': 'Add answer boxes',
+  'boxes.added': 'Answer boxes added: {n}. Check them, then save.',
+  'boxes.none': 'No box added: each section already has one, or the AI gave no usable answer.',
   'view.back': 'Back to the editor',
   'view.toc': 'Table of contents',
   'view.print': 'Print or save as PDF',
@@ -2330,6 +2335,12 @@ export const fr: Messages = {
   'sitelinks.add': 'Ajouter des liens vers mon site',
   'sitelinks.added': 'Liens ajoutés : {n}. Vérifiez-les puis enregistrez.',
   'sitelinks.none': 'Aucun nouveau lien : le texte ne nomme aucune autre page de votre site.',
+  'boxes.hint':
+    'De courtes réponses sous chaque section, que les moteurs d’IA peuvent citer. Rédigées à partir de la section.',
+  'boxes.add': 'Ajouter des encadrés réponse',
+  'boxes.added': 'Encadrés ajoutés : {n}. Vérifiez-les puis enregistrez.',
+  'boxes.none':
+    'Aucun encadré ajouté : chaque section en a déjà un, ou l’IA n’a rien donné d’exploitable.',
   'view.back': 'Retour à l’éditeur',
   'view.toc': 'Sommaire',
   'view.print': 'Imprimer ou enregistrer en PDF',
@@ -3825,6 +3836,11 @@ export const ar: Messages = {
   'sitelinks.add': 'إضافة روابط إلى موقعي',
   'sitelinks.added': 'الروابط المضافة: {n}. راجعها ثم احفظ.',
   'sitelinks.none': 'لا يوجد رابط جديد: النص لا يذكر صفحة أخرى من موقعك.',
+  'boxes.hint':
+    'إجابات قصيرة تحت كل قسم يمكن لمحركات الذكاء الاصطناعي اقتباسها، مكتوبة من القسم نفسه.',
+  'boxes.add': 'إضافة مربعات الإجابة',
+  'boxes.added': 'المربعات المضافة: {n}. راجعها ثم احفظ.',
+  'boxes.none': 'لم يُضف أي مربع: لكل قسم مربع بالفعل، أو لم يقدّم الذكاء الاصطناعي إجابة صالحة.',
   'view.back': 'العودة إلى المحرر',
   'view.toc': 'المحتويات',
   'view.print': 'اطبع أو احفظ بصيغة PDF',
