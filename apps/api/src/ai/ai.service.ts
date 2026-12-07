@@ -1,4 +1,11 @@
-import { BadRequestException, HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  HttpException,
+  HttpStatus,
+  Inject,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
 import { AiKind, AiStatus } from '@prisma/client';
 import { createHash } from 'crypto';
 import { ZodType } from 'zod';
@@ -33,9 +40,11 @@ export interface TextOptions {
 
 const MAX_PROMPT_CHARS = 30_000;
 const CACHE_MAX = 200;
+const JSON_ATTEMPTS = 3;
 
 @Injectable()
 export class AiService {
+  private readonly logger = new Logger(AiService.name);
   private readonly cache = new Map<string, { value: TextResult; expires: number }>();
   /** Tests can replace this to avoid real waiting during retries. */
   sleep?: (ms: number) => Promise<void>;
@@ -140,7 +149,10 @@ export class AiService {
     throw this.toHttp(lastError);
   }
 
-  /** Generates JSON validated by a Zod schema, with one repair attempt if the model returns bad JSON. */
+  /**
+   * Generates JSON validated by a Zod schema, with two more tries if a model returns bad JSON. Each retry names the
+   * problem and, in automatic mode, goes to a different model.
+   */
   async generateJson<T>(
     ctx: AiContext,
     opts: Omit<TextOptions, 'json'> & { schema: ZodType<T, any, any> },
@@ -148,7 +160,7 @@ export class AiService {
     const { schema, ...rest } = opts;
     let prompt = rest.prompt;
     let lastProblem = '';
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let attempt = 0; attempt < JSON_ATTEMPTS; attempt++) {
       const res = await this.generateText(ctx, { ...rest, prompt, json: true });
       try {
         const parsed = schema.safeParse(extractJson(res.text));
@@ -160,6 +172,10 @@ export class AiService {
       } catch {
         lastProblem = 'The reply was not valid JSON';
       }
+      // The model and the reason, never the text: the log is how a failure is traced.
+      this.logger.warn(`Unusable answer from ${res.model}: ${lastProblem}`);
+      if (res.candidate)
+        this.texts.find((p) => p.id === res.provider)?.reportBadAnswer?.(res.candidate);
       prompt = `${rest.prompt}\n\nYour previous reply was invalid (${lastProblem}). Reply again with ONLY a valid JSON object matching the requested structure.`;
     }
     throw new HttpException(
