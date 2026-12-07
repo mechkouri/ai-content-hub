@@ -1,4 +1,10 @@
-import { insertInternalLinks, parseInternalLinks, sitePages, slugLinks } from './site-pages';
+import {
+  addSiteLinks,
+  insertInternalLinks,
+  parseInternalLinks,
+  sitePages,
+  slugLinks,
+} from './site-pages';
 
 const urlset = (...urls: string[]) =>
   `<?xml version="1.0"?><urlset>${urls.map((u) => `<url><loc>${u}</loc></url>`).join('')}</urlset>`;
@@ -139,5 +145,26 @@ describe('links to the website’s own pages', () => {
       { url: `${S}/3/`, anchorText: 'three' },
     ]);
     expect(out.sections[0].body).toBe(`[one](${S}/1/) [two](${S}/2/) three`);
+  });
+});
+
+describe('adding links to an article that already exists', () => {
+  const pages = [`${S}/temperature/`, `${S}/tracabilite/`, `${S}/boulangerie/`];
+  const article = (body: string) => ({ sections: [{ heading: 'A', body }] });
+
+  it('links pages named in the text and counts what it added', () => {
+    const out = addSiteLinks(article('La température en boulangerie.'), pages);
+    expect(out.added).toBe(2);
+    expect(out.article.sections[0].body).toBe(
+      `La [température](${S}/temperature/) en [boulangerie](${S}/boulangerie/).`,
+    );
+  });
+
+  it('never links a page twice, and keeps to two links per section counting those there', () => {
+    const body = `Voir [ici](${S}/temperature/). Température, traçabilité, boulangerie.`;
+    const out = addSiteLinks(article(body), pages);
+    expect(out.added).toBe(1);
+    expect(out.article.sections[0].body).toContain(`[traçabilité](${S}/tracabilite/)`);
+    expect(addSiteLinks(out.article, pages).added).toBe(0);
   });
 });
