@@ -1,4 +1,5 @@
 import { inlineToHtml, parseImageBlock, stripInline } from '../common/inline';
+import { Chart, chartOf } from './table-chart';
 
 const esc = (s: unknown) =>
   String(s ?? '')
@@ -35,6 +36,15 @@ const cells = (line: string) =>
     .split('|')
     .map((c) => c.trim());
 
+/** Inline styles only, so it works in any website theme. An editor that drops them still shows names and values. */
+const chartHtml = (c: Chart) =>
+  `<figure><figcaption><strong>${esc(c.title)}</strong></figcaption>${c.bars
+    .map(
+      (b) =>
+        `<div style="margin:8px 0"><div>${esc(b.name)}: <strong>${esc(b.value)}</strong></div><div style="height:10px;width:${b.percent}%;background:#4f46e5;border-radius:5px"></div></div>`,
+    )
+    .join('')}</figure>`;
+
 function tableHtml(lines: string[]): string | null {
   if (
     lines.length < 3 ||
@@ -46,7 +56,12 @@ function tableHtml(lines: string[]): string | null {
   const rows = lines.slice(2).map(cells);
   const row = (tag: 'th' | 'td', r: string[]) =>
     `<tr>${head.map((_, i) => `<${tag}>${inlineToHtml(r[i] ?? '')}</${tag}>`).join('')}</tr>`;
-  return `<table><thead>${row('th', head)}</thead><tbody>${rows.map((r) => row('td', r)).join('')}</tbody></table>`;
+  const table = `<table><thead>${row('th', head)}</thead><tbody>${rows.map((r) => row('td', r)).join('')}</tbody></table>`;
+  const chart = chartOf(head, rows);
+  return chart
+    ? `${table}
+${chartHtml(chart)}`
+    : table;
 }
 
 function blockHtml(block: string): string {

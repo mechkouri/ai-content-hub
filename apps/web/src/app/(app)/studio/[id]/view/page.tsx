@@ -6,6 +6,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { AuthImage } from '@/components/auth-image';
 import { apiFetch, ArticleContent, ContentDetail } from '@/lib/api';
 import { headingId, inlineTokens, tableOfContents, viewBlocks } from '@/lib/article-view';
+import { chartOf } from '@/lib/table-chart';
 import { useApp } from '@/lib/app-context';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
@@ -64,34 +65,56 @@ function Body({ text, orgId }: { text: string; orgId: string }) {
           );
         }
         if (b.type === 'table') {
+          const chart = chartOf(b.head, b.rows);
           return (
-            <div key={i} className="my-6 overflow-x-auto rounded-xl border border-slate-200">
-              <table className="w-full border-collapse text-sm">
-                <thead className="bg-slate-50 text-start">
-                  <tr>
-                    {b.head.map((h, n) => (
-                      <th
-                        key={n}
-                        className="border-b border-slate-200 px-4 py-2.5 text-start font-semibold"
-                      >
-                        <Inline text={h} />
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {b.rows.map((row, r) => (
-                    <tr key={r} className="odd:bg-white even:bg-slate-50/60">
-                      {row.map((cell, n) => (
-                        <td key={n} className="border-t border-slate-100 px-4 py-2.5 align-top">
-                          <Inline text={cell} />
-                        </td>
+            <Fragment key={i}>
+              <div className="my-6 overflow-x-auto rounded-xl border border-slate-200">
+                <table className="w-full border-collapse text-sm">
+                  <thead className="bg-slate-50 text-start">
+                    <tr>
+                      {b.head.map((h, n) => (
+                        <th
+                          key={n}
+                          className="border-b border-slate-200 px-4 py-2.5 text-start font-semibold"
+                        >
+                          <Inline text={h} />
+                        </th>
                       ))}
                     </tr>
+                  </thead>
+                  <tbody>
+                    {b.rows.map((row, r) => (
+                      <tr key={r} className="odd:bg-white even:bg-slate-50/60">
+                        {row.map((cell, n) => (
+                          <td key={n} className="border-t border-slate-100 px-4 py-2.5 align-top">
+                            <Inline text={cell} />
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {chart && (
+                <figure className="my-6 rounded-xl border border-slate-200 p-4 text-sm">
+                  <figcaption className="font-semibold">{chart.title}</figcaption>
+                  {chart.bars.map((bar, n) => (
+                    <div key={n} className="mt-3">
+                      <div className="flex justify-between gap-3">
+                        <span>{bar.name}</span>
+                        <span className="font-semibold">{bar.value}</span>
+                      </div>
+                      <div className="mt-1 h-2.5 rounded-full bg-slate-100">
+                        <div
+                          className="h-full rounded-full bg-brand [print-color-adjust:exact]"
+                          style={{ width: `${bar.percent}%` }}
+                        />
+                      </div>
+                    </div>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                </figure>
+              )}
+            </Fragment>
           );
         }
         if (b.type === 'quote') {
