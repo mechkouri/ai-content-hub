@@ -23,6 +23,8 @@ export interface PromptContext {
   facts: PromptFact[];
   options: GenerationOptions;
   language: Language;
+  /** Addresses of the organization's own pages (from its sitemap), for internal links in an article. */
+  sitePages?: string[];
 }
 
 const COMMON_RULES = `You are a senior communications writer for an organization (school, university, company or agency).
@@ -125,6 +127,17 @@ function briefLines(o: GenerationOptions): string[] {
   ].filter((l, i, all) => l !== '' || all[i - 1] !== '');
 }
 
+/** The website's pages the writer may link to. The addresses are data from the sitemap, not instructions. */
+function internalLinkLines(pages: string[]): string[] {
+  return [
+    'INTERNAL LINKS: also add to "content" the field "internalLinks": [ { "url": string, "anchorText": string } ] with 3 to 5 pages from the list below that are relevant to this article. "url" is copied exactly from the list. "anchorText" is 1 to 4 words copied exactly from one of your section bodies. Do not write these addresses in the text yourself.',
+    '<site_pages>',
+    ...pages.map((p) => clean(p, 300)),
+    '</site_pages>',
+    '',
+  ];
+}
+
 const clean = (s: string | null | undefined, max = 600) =>
   (s ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 
@@ -164,6 +177,7 @@ export function buildPrompt(
     ...ctx.facts.map((f) => `[${f.ref}] (${f.kind}) ${clean(f.value, 500)}`),
     '</verified_facts>',
     '',
+    ...(kind === 'ARTICLE' && ctx.sitePages?.length ? internalLinkLines(ctx.sitePages) : []),
     `OUTPUT STRUCTURE:\n{"usedFacts": ["F1", "..."], ${spec.shape}}`,
   ].filter((l) => l !== undefined);
   // Remove delimiter look-alikes from user-controlled text so the data blocks cannot be closed early.

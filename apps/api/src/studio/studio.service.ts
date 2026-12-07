@@ -14,6 +14,8 @@ import { ApprovalsService } from './approvals.service';
 import { fitMeta } from './fit-meta';
 import { insertExternalLinks, parseExternalLinks } from './article-sources';
 import { checkLinks, linksIn } from './link-check';
+import { insertInternalLinks, parseInternalLinks, sitePages, TextFetch } from './site-pages';
+import { safeFetchText } from '../sources/safe-fetch';
 import { briefOf, buildSeoPrompt, SeoField, seoSuggestionSchema, usable } from './seo-assist';
 import { protectPictures, restorePictures } from './translation-pictures';
 import {
@@ -64,6 +66,15 @@ export class StudioService {
 
   /** Replaceable in tests so no real network is used. */
   linkDeps: import('./link-check').LinkCheckDeps = {};
+
+  /** Reads a sitemap of the organization's website; null when it cannot be read. Replaced in tests. */
+  sitemapFetch: TextFetch = async (url) => {
+    try {
+      return (await safeFetchText(url, { allowedTypes: null, timeoutMs: 5000 })).body;
+    } catch {
+      return null;
+    }
+  };
 
   // ---------- helpers ----------
 
@@ -253,7 +264,10 @@ export class StudioService {
       kind: f.kind,
       value: f.value,
     }));
+    const pages =
+      dto.kind === 'ARTICLE' ? await sitePages(brand?.websiteUrl, this.sitemapFetch) : [];
     const ctx: PromptContext = {
+      sitePages: pages,
       orgName: org?.name ?? 'The organization',
       brand,
       source: {
@@ -280,10 +294,19 @@ export class StudioService {
       out = await this.lengthenIfShort(orgId, userId, request, out, options);
 
     let content = this.postProcess(dto.kind, out.data.content as any);
+    let internalUrls: string[] = [];
+    if (dto.kind === 'ARTICLE') {
+      // Own pages first: the authority links added next never replace an existing link.
+      const raw = content as any;
+      const links = parseInternalLinks(raw.internalLinks, pages);
+      delete raw.internalLinks;
+      content = insertInternalLinks(raw, links);
+      internalUrls = links.map((l) => l.url);
+    }
     let sourceUrls: string[] = [];
     if (dto.kind === 'ARTICLE')
       ({ content, urls: sourceUrls } = await this.addSources(content, language));
-    const allowed = this.corpus(verified, org, brand, options, sourceUrls);
+    const allowed = this.corpus(verified, org, brand, options, [...sourceUrls, ...internalUrls]);
     const warnings = this.assess(dto.kind, content, allowed);
     const usedFactIds = [
       ...new Set(

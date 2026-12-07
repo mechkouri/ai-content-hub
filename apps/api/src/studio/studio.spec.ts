@@ -519,6 +519,7 @@ describe('content studio API', () => {
       { userId: U_OTHER, organizationId: ORG_B, role: Role.OWNER },
     ];
     aiMock.generateJson.mockClear();
+    app.get(StudioService).sitemapFetch = async () => null;
     nextRaw = { usedFacts: ['F1', 'F2'], content: article() };
   });
 
@@ -733,6 +734,44 @@ describe('content studio API', () => {
       expect(res.body.piece.warnings.map((w: any) => w.value)).toContain(
         'https://sneaky.example/page',
       );
+    });
+  });
+
+  describe('internal links', () => {
+    const service = () => app.get(StudioService);
+    const page = 'https://atlas.example/campus-visits/';
+    afterEach(() => {
+      service().sitemapFetch = async () => null;
+    });
+
+    it('offers the website’s pages to the writer and links only real ones, without flagging them', async () => {
+      service().sitemapFetch = async (u) =>
+        u.endsWith('/sitemap.xml') ? `<urlset><url><loc>${page}</loc></url></urlset>` : null;
+      nextRaw = {
+        usedFacts: ['F1'],
+        content: article({
+          sections: [{ heading: 'Visit', body: 'Our campus visits help you choose.' }],
+          internalLinks: [
+            { url: page, anchorText: 'campus visits' },
+            { url: 'https://atlas.example/made-up/', anchorText: 'choose' },
+          ],
+        }),
+      };
+      const res = await generate({ sourceId: SRC, kind: 'ARTICLE' }).expect(201);
+      const [, opts] = aiMock.generateJson.mock.calls[0] as any[];
+      expect(opts.prompt).toContain(page);
+      expect(opts.prompt).toContain('internalLinks');
+      expect(res.body.piece.content.sections[0].body).toBe(
+        `Our [campus visits](${page}) help you choose.`,
+      );
+      expect(res.body.piece.content.internalLinks).toBeUndefined();
+      expect(res.body.piece.warnings.map((w: any) => w.value)).not.toContain(page);
+    });
+
+    it('says nothing about internal links when the website has no sitemap', async () => {
+      await generate({ sourceId: SRC, kind: 'ARTICLE' }).expect(201);
+      const [, opts] = aiMock.generateJson.mock.calls[0] as any[];
+      expect(opts.prompt).not.toContain('internalLinks');
     });
   });
 

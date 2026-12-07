@@ -108,6 +108,11 @@ export const articleSchema = z.object({
       .max(5)
       .optional(),
   ),
+  // Links to the website's own pages, chosen by the writer. Used when the article is written, never stored.
+  internalLinks: z.preprocess(
+    (v) => (Array.isArray(v) && v.length ? v.slice(0, 10) : undefined),
+    z.array(z.unknown()).optional(),
+  ),
   structuredData: z.object({
     type: z.enum(STRUCTURED_DATA_TYPES).catch('Article'),
     notes: z.string().trim().max(500).optional(),

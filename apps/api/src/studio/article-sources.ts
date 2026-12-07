@@ -52,7 +52,7 @@ const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const MARKDOWN_LINK = /!?\[[^\]\n]*\]\([^)\n]*\)/g;
 
 /** Links the first mention of `anchor` that is not already inside a link. Returns null when there is none. */
-function linkMention(text: string, anchor: string, url: string): string | null {
+export function linkMention(text: string, anchor: string, url: string): string | null {
   const spans: [number, number][] = [];
   for (const m of text.matchAll(MARKDOWN_LINK))
     spans.push([m.index ?? 0, (m.index ?? 0) + m[0].length]);
