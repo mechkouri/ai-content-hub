@@ -6,6 +6,12 @@ import type { Locale } from './messages';
 type Entry = readonly [en: string, fr: string, ar: string];
 
 const ENTRIES: readonly Entry[] = [
+  [
+    'Only articles can be shared with a link.',
+    'Seuls les articles peuvent être partagés par lien.',
+    'يمكن مشاركة المقالات فقط عبر رابط.',
+  ],
+  ['This link no longer works.', 'Ce lien ne fonctionne plus.', 'هذا الرابط لم يعد يعمل.'],
   // ---- AI
   [
     'The server cannot store keys yet (missing ENCRYPTION_KEY).',

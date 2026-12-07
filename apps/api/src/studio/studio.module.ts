@@ -8,12 +8,21 @@ import { AutomationController } from './automation.controller';
 import { AutomationService } from './automation.service';
 import { ImagesService } from './images.service';
 import { ScheduleService } from './schedule.service';
+import { ShareService } from './share.service';
+import { SharedController } from './shared.controller';
 import { StudioController } from './studio.controller';
 import { StudioService } from './studio.service';
 
 @Module({
   imports: [OrganizationsModule, AiModule, ChannelsModule, BrandModule],
-  controllers: [StudioController, AutomationController],
-  providers: [StudioService, ApprovalsService, ScheduleService, ImagesService, AutomationService],
+  controllers: [StudioController, AutomationController, SharedController],
+  providers: [
+    StudioService,
+    ApprovalsService,
+    ScheduleService,
+    ImagesService,
+    AutomationService,
+    ShareService,
+  ],
 })
 export class StudioModule {}

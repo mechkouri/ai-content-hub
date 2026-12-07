@@ -21,6 +21,7 @@ import { KINDS, LANGUAGES, optionsSchema } from './content-schemas';
 import { ImagesService } from './images.service';
 import { SEO_FIELDS } from './seo-assist';
 import { ScheduleService } from './schedule.service';
+import { ShareService } from './share.service';
 import { StudioService } from './studio.service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -69,7 +70,20 @@ export class StudioController {
     private readonly approvals: ApprovalsService,
     private readonly schedule: ScheduleService,
     private readonly images: ImagesService,
+    private readonly shares: ShareService,
   ) {}
+
+  @Post(':id/share')
+  @RequirePermission('content:write')
+  share(@Param('orgId') orgId: string, @Param('id') id: string) {
+    return this.shares.enable(orgId, uuid(id));
+  }
+
+  @Delete(':id/share')
+  @RequirePermission('content:write')
+  unshare(@Param('orgId') orgId: string, @Param('id') id: string) {
+    return this.shares.disable(orgId, uuid(id));
+  }
 
   @Post('generate')
   @RequirePermission('content:write')

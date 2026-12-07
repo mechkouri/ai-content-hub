@@ -438,6 +438,8 @@ model ContentPiece {
   usedFactIds      Json            @default("[]")
   translatedFromId String?         @db.Uuid
   edited           Boolean         @default(false)
+  /// Set while the article can be read through a public link; null switches the link off.
+  shareToken       String?        @unique
   model            String?
   provider         String?
   createdById      String          @db.Uuid
