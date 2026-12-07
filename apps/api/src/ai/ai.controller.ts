@@ -74,6 +74,13 @@ export class AiController {
     return { ok: true };
   }
 
+  @Get('providers/:id/models')
+  @RequirePermission('ai:admin')
+  async providerModels(@Param('orgId') orgId: string, @Param('id') id: string) {
+    const { connection } = await this.own.connection(orgId, id);
+    return { models: await this.custom.models(connection) };
+  }
+
   /** Asks the model for one word, so a wrong key or model name shows at once. */
   @Post('providers/:id/test')
   @RequirePermission('ai:admin')

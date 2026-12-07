@@ -67,16 +67,25 @@ export class CustomAiClient {
     }
   }
 
-  private async post(url: string, headers: Record<string, string>, body: object) {
+  private post(url: string, headers: Record<string, string>, body: object) {
+    return this.send('POST', url, headers, body);
+  }
+
+  private async send(
+    method: 'GET' | 'POST',
+    url: string,
+    headers: Record<string, string>,
+    body?: object,
+  ) {
     const target = await this.checkAddress(url);
     let res: Response;
     let raw: string;
     try {
       res = await this.transport({
         ...target,
-        method: 'POST',
+        method,
         headers: { 'Content-Type': 'application/json', ...headers },
-        body: JSON.stringify(body),
+        body: body && JSON.stringify(body),
         timeoutMs: TIMEOUT_MS,
       });
       raw = await res.text();
@@ -95,6 +104,24 @@ export class CustomAiClient {
       /* an error page */
     }
     return { status: res.status, ok: res.ok, data, raw };
+  }
+
+  /** The model names the platform says this key can use. */
+  async models(conn: Connection): Promise<string[]> {
+    const base = conn.baseUrl.replace(/\/+$/, '');
+    const r =
+      conn.protocol === 'anthropic'
+        ? await this.send('GET', `${base.replace(/\/v1$/, '')}/v1/models?limit=1000`, {
+            'x-api-key': conn.apiKey,
+            'anthropic-version': '2023-06-01',
+          })
+        : await this.send('GET', `${base}/models`, { Authorization: `Bearer ${conn.apiKey}` });
+    if (!r.ok) throw failure(r.status);
+    const ids: string[] = (Array.isArray(r.data?.data) ? r.data.data : [])
+      .map((m: any) => m?.id)
+      .filter((id: unknown) => typeof id === 'string' && id.length <= 200)
+      .map((id: string) => id.replace(/^models\//, ''));
+    return [...new Set(ids)].sort().slice(0, 1000);
   }
 
   async text(conn: Connection, req: TextRequest): Promise<TextResult> {

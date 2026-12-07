@@ -120,6 +120,41 @@ describe('talking to your own AI platform', () => {
   });
 });
 
+describe('the models a platform offers', () => {
+  const listing = (reply: Response) => {
+    const seen: { url: string; method?: string; headers: Record<string, string> }[] = [];
+    const c = new CustomAiClient();
+    c.resolver = async () => ['93.184.216.34'];
+    c.transport = async (req) => {
+      seen.push({ url: req.url.toString(), method: req.method, headers: req.headers });
+      return reply;
+    };
+    return { c, seen };
+  };
+
+  it('lists them by name, sorted, without the "models/" prefix Gemini adds', async () => {
+    const { c, seen } = listing(
+      json(200, { data: [{ id: 'models/b' }, { id: 'a' }, { id: 'a' }, { id: 5 }, null] }),
+    );
+    expect(await c.models(openai)).toEqual(['a', 'b']);
+    expect(seen[0]).toMatchObject({ url: 'https://api.example.com/v1/models', method: 'GET' });
+    expect(seen[0].headers.Authorization).toBe('Bearer k1');
+  });
+
+  it('asks Anthropic its own way', async () => {
+    const { c, seen } = listing(json(200, { data: [{ id: 'c1' }] }));
+    expect(await c.models(anthropic)).toEqual(['c1']);
+    expect(seen[0].url).toBe('https://claude.example.com/v1/models?limit=1000');
+    expect(seen[0].headers['x-api-key']).toBe('k2');
+  });
+
+  it('says why when the key is refused', async () => {
+    const { c } = listing(json(401, {}));
+    const err = await c.models(openai).catch((e) => e);
+    expect(codeOf(err).message).toMatch(/refused the key/);
+  });
+});
+
 function database() {
   const providers: any[] = [];
   const settings: Record<string, any> = {};

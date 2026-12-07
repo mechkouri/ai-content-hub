@@ -41,6 +41,7 @@ export function OwnProviders({ base }: { base: string }) {
   const [providers, setProviders] = useState<Provider[] | null>(null);
   const [steps, setSteps] = useState<Choices>({});
   const [form, setForm] = useState(EMPTY);
+  const [models, setModels] = useState<Record<string, string[]>>({});
   const [tries, setTries] = useState<Record<string, string>>({});
   const [results, setResults] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState('');
@@ -52,6 +53,12 @@ export function OwnProviders({ base }: { base: string }) {
       const r = await apiFetch<{ providers: Provider[]; steps: Choices }>(`${base}/providers`);
       setProviders(r.providers);
       setSteps(r.steps);
+      // Suggestions only: a platform that cannot list its models still accepts a typed name.
+      for (const p of r.providers) {
+        apiFetch<{ models: string[] }>(`${base}/providers/${p.id}/models`)
+          .then((m) => setModels((all) => ({ ...all, [p.id]: m.models })))
+          .catch(() => undefined);
+      }
     } catch (e) {
       setError(describeError(e));
     }
@@ -152,6 +159,7 @@ export function OwnProviders({ base }: { base: string }) {
                 <div className="flex flex-wrap items-center gap-2">
                   <input
                     className="input !w-44"
+                    list={`models-${p.id}`}
                     dir="ltr"
                     aria-label={t('own.model')}
                     placeholder={t('own.model')}
@@ -176,6 +184,14 @@ export function OwnProviders({ base }: { base: string }) {
           ))}
         </ul>
       )}
+
+      {providers.map((p) => (
+        <datalist key={p.id} id={`models-${p.id}`}>
+          {(models[p.id] ?? []).map((m) => (
+            <option key={m} value={m} />
+          ))}
+        </datalist>
+      ))}
 
       <form onSubmit={add} className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm">
@@ -278,6 +294,7 @@ export function OwnProviders({ base }: { base: string }) {
                   required
                   maxLength={200}
                   dir="ltr"
+                  list={`models-${choice.providerId}`}
                   aria-label={`${t(`own.step.${step}` as MessageKey)}: ${t('own.model')}`}
                   placeholder={t('own.model')}
                   value={choice.model}
