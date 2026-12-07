@@ -1344,6 +1344,11 @@ export const en = {
   'seo.heading-length': '{n} heading(s) over 70 characters (aim for none).',
   'seo.heading-unique': '{n} heading(s) repeat another heading (aim for none).',
   'seo.internal-links': '{n} internal link idea(s) (aim for at least 2).',
+  'seo.site-links': '{n} link(s) to your own website in the text (aim for at least 2).',
+  'seo.geo-boxes':
+    '{n} short answer box(es) (aim for at least 2: a line starting with ">", 60 words or fewer).',
+  'seo.geo-scannable':
+    '{n} list(s) or table(s) (an article of 300 words or more should have at least one).',
   'seo.slug-length': 'The URL slug is {n} characters (aim for 75 or fewer).',
   'seo.structured-data': 'Structured data type: {type}.',
   'wp.titlePh': 'Add title',
@@ -2831,6 +2836,11 @@ export const fr: Messages = {
   'seo.heading-length': '{n} intertitre(s) de plus de 70 caractères (visez zéro).',
   'seo.heading-unique': '{n} intertitre(s) répètent un autre intertitre (visez zéro).',
   'seo.internal-links': '{n} idée(s) de lien interne (visez au moins 2).',
+  'seo.site-links': '{n} lien(s) vers votre propre site dans le texte (visez au moins 2).',
+  'seo.geo-boxes':
+    '{n} encadré(s) de réponse courte (visez au moins 2 : une ligne commençant par « > », 60 mots au maximum).',
+  'seo.geo-scannable':
+    '{n} liste(s) ou tableau(x) (un article de 300 mots ou plus devrait en avoir au moins un).',
   'seo.slug-length': 'Le slug de l’URL fait {n} caractères (visez 75 au maximum).',
   'seo.structured-data': 'Type de données structurées : {type}.',
   'wp.titlePh': 'Ajouter un titre',
@@ -4259,6 +4269,10 @@ export const ar: Messages = {
   'seo.heading-length': '{n} عنوان يتجاوز 70 حرفًا (الأفضل ألا يوجد أي منها).',
   'seo.heading-unique': '{n} عنوان يكرر عنوانًا آخر (الأفضل ألا يوجد أي منها).',
   'seo.internal-links': '{n} فكرة رابط داخلي (الأفضل اثنتان على الأقل).',
+  'seo.site-links': '{n} رابط إلى موقعك داخل النص (الأفضل اثنان على الأقل).',
+  'seo.geo-boxes':
+    '{n} مربع إجابة قصيرة (الأفضل اثنان على الأقل: سطر يبدأ بالعلامة ">" بطول 60 كلمة أو أقل).',
+  'seo.geo-scannable': '{n} قائمة أو جدول (المقال من 300 كلمة فأكثر يحتاج إلى واحد على الأقل).',
   'seo.slug-length': 'مُعرّف الرابط طوله {n} حرفًا (الأفضل 75 أو أقل).',
   'seo.structured-data': 'نوع البيانات المنظمة: {type}.',
   'wp.titlePh': 'أضف العنوان',
