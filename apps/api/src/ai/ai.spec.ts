@@ -256,6 +256,19 @@ describe('OpenRouterProvider automatic model selection', () => {
     ]);
   });
 
+  it('sits out a model whose answer could not be used, so the next try goes elsewhere', async () => {
+    process.env.OPENROUTER_API_KEY = 'k';
+    fetchMock.mockImplementation(async (url: string) =>
+      String(url).endsWith('/models') ? json(200, CATALOG) : ok('not json'),
+    );
+    const p = new OpenRouterProvider();
+    const first = await p.generate({ model: 'openrouter/free', prompt: 'x', json: true });
+    expect(first.candidate).toBe('google/quiet-big:free');
+    p.reportBadAnswer(first.candidate!);
+    const second = await p.generate({ model: 'openrouter/free', prompt: 'x', json: true });
+    expect(second.candidate).toBe('google/quiet-small:free');
+  });
+
   it('does not switch models for credential or quota problems', async () => {
     process.env.OPENROUTER_API_KEY = 'k';
     const used: string[] = [];
@@ -752,6 +765,24 @@ describe('AiService', () => {
       .generateJson(ctx, { prompt: 'x', schema: z.object({ title: z.string() }) })
       .catch((e) => e);
     expect(bodyOf(err)).toMatchObject({ code: 'INVALID_AI_OUTPUT' });
+  });
+
+  it('tries a third time and tells the provider which answers could not be used', async () => {
+    const replies = ['nope', '{"title":1}', '{"title":"Third"}'];
+    let n = 0;
+    const p = {
+      ...fakeText('a', async (req) => ({
+        ...(await okText(replies.shift()!)(req)),
+        candidate: `m${++n}`,
+      })),
+      reportBadAnswer: jest.fn(),
+    };
+    const out = await make([p]).generateJson(ctx, {
+      prompt: 'x',
+      schema: z.object({ title: z.string() }),
+    });
+    expect(out.data).toEqual({ title: 'Third' });
+    expect(p.reportBadAnswer.mock.calls).toEqual([['m1'], ['m2']]);
   });
 
   it('validates image prompts and counts image usage separately', async () => {
