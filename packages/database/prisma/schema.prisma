@@ -49,6 +49,7 @@ model Organization {
   publishJobs     PublishJob[]
   designTemplates DesignTemplate[]
   automationRules AutomationRule[]
+  articlePlan     ArticlePlan?
 }
 
 enum ChannelProvider {
@@ -354,6 +355,7 @@ model Source {
   organization    Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   facts           SourceFact[]
   contentPieces   ContentPiece[]
+  articlePlans    ArticlePlan[]
 
   @@index([organizationId, createdAt])
 }
@@ -474,4 +476,23 @@ model ContentImage {
 
   @@unique([contentId, assetId])
   @@index([contentId, position])
+}
+
+/// One per organization: writes a draft article a week from the titles of a strategy.
+model ArticlePlan {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @unique @db.Uuid
+  sourceId       String       @db.Uuid
+  language       String
+  items          Json
+  enabled        Boolean      @default(true)
+  nextRunAt      DateTime
+  lastError      String?
+  createdById    String       @db.Uuid
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  source         Source       @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@index([enabled, nextRunAt])
 }

@@ -1,0 +1,149 @@
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { Language, optionsSchema } from './content-schemas';
+import { StudioService } from './studio.service';
+
+export const EVERY_DAYS = 7;
+const MAX_TRIES = 3;
+const DAY = 86_400_000;
+
+export interface PlanItem {
+  title: string;
+  instructions: string;
+  status: 'pending' | 'done' | 'failed';
+  tries?: number;
+  contentId?: string;
+}
+
+export interface ArticlePlanInput {
+  sourceId: string;
+  language: Language;
+  items: { title: string; instructions: string }[];
+}
+
+/**
+ * Writes one article a week from the titles of a strategy. It only ever writes drafts, through the same code as the
+ * button (facts check included): a person still reviews, approves and publishes.
+ */
+@Injectable()
+export class ArticlePlanService {
+  private readonly log = new Logger(ArticlePlanService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly studio: StudioService,
+  ) {}
+
+  get(orgId: string) {
+    return this.prisma.articlePlan.findUnique({ where: { organizationId: orgId } });
+  }
+
+  /** One plan per organization: saving a new one replaces it. */
+  async save(orgId: string, userId: string, input: ArticlePlanInput, now = new Date()) {
+    const source = await this.prisma.source.findFirst({
+      where: { id: input.sourceId, organizationId: orgId },
+      select: { id: true },
+    });
+    if (!source) throw new NotFoundException('Document not found');
+    const data = {
+      sourceId: input.sourceId,
+      language: input.language,
+      items: input.items.map((i) => ({ ...i, status: 'pending' })) as Prisma.InputJsonValue,
+      enabled: true,
+      nextRunAt: now,
+      lastError: null,
+      createdById: userId,
+    };
+    return this.prisma.articlePlan.upsert({
+      where: { organizationId: orgId },
+      create: { ...data, organizationId: orgId },
+      update: data,
+    });
+  }
+
+  async setEnabled(orgId: string, enabled: boolean) {
+    const { count } = await this.prisma.articlePlan.updateMany({
+      where: { organizationId: orgId },
+      data: { enabled },
+    });
+    if (!count) throw new NotFoundException('Not found');
+    return this.get(orgId);
+  }
+
+  async remove(orgId: string) {
+    await this.prisma.articlePlan.deleteMany({ where: { organizationId: orgId } });
+    return { ok: true };
+  }
+
+  async runDue(now = new Date()) {
+    const due = await this.prisma.articlePlan.findMany({
+      where: { enabled: true, nextRunAt: { lte: now } },
+      take: 5,
+    });
+    for (const plan of due) {
+      // Claimed first, so two runs at the same moment never write the same article twice.
+      const claim = await this.prisma.articlePlan.updateMany({
+        where: { id: plan.id, enabled: true, nextRunAt: { lte: now } },
+        data: { nextRunAt: new Date(now.getTime() + EVERY_DAYS * DAY) },
+      });
+      if (claim.count) {
+        await this.write(plan, now).catch((e) =>
+          this.log.error(`Article plan ${plan.id} failed: ${e instanceof Error ? e.message : e}`),
+        );
+      }
+    }
+  }
+
+  private async write(
+    plan: {
+      id: string;
+      organizationId: string;
+      createdById: string;
+      sourceId: string;
+      language: string;
+      items: unknown;
+    },
+    now: Date,
+  ) {
+    const stop = (data: Prisma.ArticlePlanUpdateInput) =>
+      this.prisma.articlePlan.update({ where: { id: plan.id }, data });
+    const member = await this.prisma.membership.findFirst({
+      where: { organizationId: plan.organizationId, userId: plan.createdById },
+    });
+    if (!member) return stop({ enabled: false });
+    const items = (plan.items as PlanItem[]).map((i) => ({ ...i }));
+    const item = items.find((i) => i.status === 'pending');
+    if (!item) return stop({ enabled: false });
+
+    let lastError: string | null = null;
+    try {
+      const noFigures = (s: string) =>
+        s
+          .replace(/\p{Nd}+/gu, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+      const made = await this.studio.generate(plan.organizationId, plan.createdById, {
+        sourceId: plan.sourceId,
+        kind: 'ARTICLE',
+        options: optionsSchema.parse({
+          language: plan.language,
+          primaryKeyword: item.title.slice(0, 80),
+          instructions: noFigures(`${item.title}. ${item.instructions}`).slice(0, 500),
+        }),
+      });
+      item.status = 'done';
+      item.contentId = made.piece.id;
+    } catch (e) {
+      lastError = e instanceof Error ? e.message : 'The article could not be written.';
+      item.tries = (item.tries ?? 0) + 1;
+      if (item.tries >= MAX_TRIES) item.status = 'failed';
+    }
+    return stop({
+      items: items as unknown as Prisma.InputJsonValue,
+      lastError,
+      enabled: items.some((i) => i.status === 'pending'),
+      ...(lastError ? { nextRunAt: new Date(now.getTime() + DAY) } : {}),
+    });
+  }
+}

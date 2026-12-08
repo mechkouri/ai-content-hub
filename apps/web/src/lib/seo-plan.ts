@@ -192,12 +192,35 @@ export function reportToCsv(
  * "Write this article" from a strategy: the article follows its goal and steps. Figures are removed, because what
  * is typed as instructions counts as confirmed when the article is checked, and the AI wrote this text.
  */
-export function strategyArticleLink(title: string, s: { goal: string; steps: string[] }): string {
-  const instructions = [s.goal, ...s.steps]
+export function strategyInstructions(s: { goal: string; steps: string[] }): string {
+  return [s.goal, ...s.steps]
     .join(' ')
     .replace(/\p{Nd}+/gu, '')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 500);
+}
+
+export function strategyArticleLink(title: string, s: { goal: string; steps: string[] }): string {
+  const instructions = strategyInstructions(s);
   return `${writeArticleLink(title, title)}&${new URLSearchParams({ instructions }).toString()}`;
+}
+
+/** What to write week by week: the strategies' titles taken in turn, or else the planned articles. */
+export function weeklyItems(plan: {
+  strategies?: { goal: string; steps: string[]; content: string[] }[];
+  articles: { title: string }[];
+}): { title: string; instructions: string }[] {
+  const strategies = plan.strategies ?? [];
+  const items: { title: string; instructions: string }[] = [];
+  const longest = Math.max(0, ...strategies.map((s) => s.content.length));
+  for (let i = 0; i < longest; i++)
+    for (const s of strategies)
+      if (s.content[i]) items.push({ title: s.content[i], instructions: strategyInstructions(s) });
+  if (!items.length)
+    items.push(...plan.articles.map((a) => ({ title: a.title, instructions: '' })));
+  return items
+    .map((i) => ({ ...i, title: i.title.trim().slice(0, 150) }))
+    .filter((i) => i.title.length >= 3)
+    .slice(0, 30);
 }

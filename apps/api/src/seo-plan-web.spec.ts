@@ -191,3 +191,16 @@ describe('writing an article from a strategy', () => {
     expect(instructions.length).toBeLessThanOrEqual(500);
   });
 });
+
+describe('the weekly list', () => {
+  const { weeklyItems } = require('../../web/src/lib/seo-plan') as {
+    weeklyItems: (plan: unknown) => { title: string }[];
+  };
+  const s = (content: string[]) => ({ goal: 'g', steps: ['x'], content });
+
+  it('takes the strategies in turn, and falls back to the planned articles', () => {
+    const plan = { strategies: [s(['A one', 'A two']), s(['B one'])], articles: [] };
+    expect(weeklyItems(plan).map((i) => i.title)).toEqual(['A one', 'B one', 'A two']);
+    expect(weeklyItems({ articles: [{ title: 'Planned' }] })[0].title).toBe('Planned');
+  });
+});
