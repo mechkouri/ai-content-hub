@@ -39,6 +39,9 @@ export interface PlanInput {
   siteName: string;
   /** What the client's own website says, when they gave one. */
   website?: { title: string; headings: string[] };
+  /** A document the client chose from their library. */
+  document?: { title: string; summary: string; facts: string[]; excerpt: string };
+  competitors?: { title: string; headings: string[] }[];
 }
 
 export function buildPlanPrompt(input: PlanInput): {
@@ -67,6 +70,8 @@ Give 4 keyword clusters of 6 keywords, 8 blog articles (priority 1 = write first
     customers: input.audience || null,
     websiteTitle: input.website?.title || null,
     websiteHeadings: input.website?.headings ?? [],
+    document: input.document ?? null,
+    competitorPages: input.competitors ?? [],
   }).replace(/<\/?business_data>/gi, '');
   return {
     system,

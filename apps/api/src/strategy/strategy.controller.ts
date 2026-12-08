@@ -13,6 +13,8 @@ const planInput = z.object({
   location: z.string().trim().max(100).optional(),
   audience: z.string().trim().max(150).optional(),
   website: website.optional(),
+  sourceId: z.string().uuid().optional(),
+  competitors: z.array(website).max(3).optional(),
   language: z.enum(LANGUAGES),
 });
 const auditInput = z.object({ website });

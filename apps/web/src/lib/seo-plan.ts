@@ -24,6 +24,23 @@ export interface SeoPlan {
   quickWins: string[];
   site: { url: string; score: number; checks: SiteCheck[] } | null;
   siteError: string | null;
+  // Plans kept in the browser from before these existed do not have them.
+  competitors?: { url: string; title: string; headings: string[]; error: string | null }[];
+  strategies?: Strategy[];
+  gaps?: string[];
+  strategiesError?: string | null;
+}
+
+export interface Strategy {
+  name: string;
+  type: 'seo' | 'aeo' | 'geo' | 'local';
+  goal: string;
+  why: string;
+  steps: string[];
+  content: string[];
+  measure: string;
+  effort: 'low' | 'medium' | 'high';
+  when: 'week' | 'month' | 'quarter';
 }
 
 /** One spreadsheet cell. A leading = + - @ would be run as a formula by a spreadsheet, so it is made plain text. */
