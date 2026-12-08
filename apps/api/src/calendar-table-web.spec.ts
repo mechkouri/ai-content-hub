@@ -71,3 +71,44 @@ describe('calendar counts', () => {
     expect(en['cal.importedOne']).toBe('{n} row added. Check it, then confirm.');
   });
 });
+
+describe('the calendar outside its table', () => {
+  const more = require('../../web/src/lib/calendar-table') as {
+    calendarCsv: (headers: string[], rows: any[], sep: ',' | ';') => string;
+    plannedByDay: (plan: { enabled: boolean; items: any[] } | null) => Map<string, string[]>;
+    parseCsv: (s: string) => string[][];
+    rowsFromSheet: (s: unknown[][]) => any[] | null;
+  };
+  const row = {
+    date: '2027-03-01',
+    keyword: 'relevé',
+    title: 'Comment relever; les "températures"',
+    metaTitle: 'Relevé',
+    metaDescription: 'Le guide.',
+    instructions: '',
+  };
+
+  it('downloads the table as a file that uploads back the same', () => {
+    const csv = more.calendarCsv(
+      ['Date', 'Focus keyword', 'Article title', 'Meta title', 'Meta description'],
+      [row],
+      ';',
+    );
+    expect(more.rowsFromSheet(more.parseCsv(csv))).toEqual([row]);
+  });
+
+  it('lists the articles still to write, by day, while the schedule runs', () => {
+    const plan = {
+      enabled: true,
+      items: [
+        { ...row, status: 'pending' },
+        { ...row, title: 'Déjà écrit', status: 'done' },
+        { ...row, title: 'Sans date', date: undefined, status: 'pending' },
+        { ...row, title: 'Le même jour', status: 'pending' },
+      ],
+    };
+    expect([...more.plannedByDay(plan)]).toEqual([['2027-03-01', [row.title, 'Le même jour']]]);
+    expect(more.plannedByDay({ ...plan, enabled: false }).size).toBe(0);
+    expect(more.plannedByDay(null).size).toBe(0);
+  });
+});

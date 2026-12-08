@@ -2,6 +2,15 @@
 
 import { useEffect, useState } from 'react';
 import { apiBlob } from '@/lib/api';
+import { useI18n } from '@/lib/i18n';
+import { createMediaCache } from '@/lib/media-cache';
+
+// One copy of each picture for the whole app: going back to a page shows it at once.
+const pictures = createMediaCache(
+  apiBlob,
+  (blob) => URL.createObjectURL(blob),
+  (url) => URL.revokeObjectURL(url),
+);
 
 /** Loads a protected image with the auth header (plain <img> cannot send Bearer tokens). */
 export function AuthImage({
@@ -15,24 +24,20 @@ export function AuthImage({
   alt: string;
   className?: string;
 }) {
+  const { t } = useI18n();
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    let revoked = false;
-    let objectUrl: string | null = null;
+    let gone = false;
     setUrl(null);
     setFailed(false);
-    apiBlob(`/organizations/${orgId}/media/${assetId}/content`)
-      .then((blob) => {
-        if (revoked) return;
-        objectUrl = URL.createObjectURL(blob);
-        setUrl(objectUrl);
-      })
-      .catch(() => !revoked && setFailed(true));
+    pictures
+      .get(`/organizations/${orgId}/media/${assetId}/content`)
+      .then((u) => !gone && setUrl(u))
+      .catch(() => !gone && setFailed(true));
     return () => {
-      revoked = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      gone = true;
     };
   }, [orgId, assetId]);
 
@@ -41,7 +46,7 @@ export function AuthImage({
       <div
         className={`flex items-center justify-center bg-slate-100 text-xs text-slate-400 ${className}`}
       >
-        Unavailable
+        {t('common.unavailable')}
       </div>
     );
   }

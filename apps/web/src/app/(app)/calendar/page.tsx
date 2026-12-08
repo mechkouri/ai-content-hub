@@ -7,6 +7,7 @@ import { ScheduleBox } from '@/components/studio/schedule-box';
 import { apiFetch, canScheduleContent, CONTENT_KINDS, ContentSummary } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
 import { addMonths, dayKey, monthGrid, startOfMonth } from '@/lib/calendar';
+import { plannedByDay } from '@/lib/calendar-table';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
 
@@ -32,6 +33,24 @@ function Item({ p }: { p: ContentSummary }) {
   );
 }
 
+/** An article the content calendar will write as a draft that day. */
+function Planned({ title }: { title: string }) {
+  const { t } = useI18n();
+  return (
+    <Link
+      href="/seo"
+      className="flex items-center gap-1.5 rounded-md border border-dashed border-brand-line px-1.5 py-1 text-[11px] text-slate-600 hover:bg-brand-soft"
+      title={`${t('cal.planned')}: ${title}`}
+    >
+      <span aria-hidden>📝</span>
+      <span className="sr-only">{t('cal.planned')}:</span>
+      <span className="truncate" dir="auto">
+        {title}
+      </span>
+    </Link>
+  );
+}
+
 export default function CalendarPage() {
   const { currentOrgId, currentRole } = useApp();
   const { t, dateLocale } = useI18n();
@@ -41,6 +60,7 @@ export default function CalendarPage() {
   const [unscheduled, setUnscheduled] = useState<ContentSummary[]>([]);
   const [picked, setPicked] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [planned, setPlanned] = useState<Map<string, string[]>>(new Map());
 
   const days = useMemo(() => monthGrid(month), [month]);
 
@@ -57,6 +77,12 @@ export default function CalendarPage() {
         apiFetch<ContentSummary[]>(`${base}?approvalStatus=APPROVED`),
       ]);
       setScheduled(inRange);
+      // Planned articles are extra: the calendar still works if they cannot be read.
+      apiFetch<{ plan: Parameters<typeof plannedByDay>[0] }>(
+        `/organizations/${currentOrgId}/article-plan`,
+      )
+        .then((r) => setPlanned(plannedByDay(r.plan)))
+        .catch(() => setPlanned(new Map()));
       setUnscheduled(approved.filter((p) => !p.scheduledFor));
       setError('');
     } catch (e) {
@@ -84,7 +110,9 @@ export default function CalendarPage() {
   const weekdays = Array.from({ length: 7 }, (_, i) =>
     new Date(2026, 10, 2 + i).toLocaleDateString(dateLocale, { weekday: 'short' }),
   );
-  const agenda = days.filter((d) => d.getMonth() === month.getMonth() && byDay.has(dayKey(d)));
+  const agenda = days.filter(
+    (d) => d.getMonth() === month.getMonth() && (byDay.has(dayKey(d)) || planned.has(dayKey(d))),
+  );
 
   return (
     <div className="space-y-4">
@@ -159,6 +187,9 @@ export default function CalendarPage() {
                     {items.map((p) => (
                       <Item key={p.id} p={p} />
                     ))}
+                    {(planned.get(dayKey(d)) ?? []).map((title, i) => (
+                      <Planned key={i} title={title} />
+                    ))}
                   </div>
                 );
               })}
@@ -181,8 +212,11 @@ export default function CalendarPage() {
                       month: 'long',
                     })}
                   </p>
-                  {byDay.get(dayKey(d))!.map((p) => (
+                  {(byDay.get(dayKey(d)) ?? []).map((p) => (
                     <Item key={p.id} p={p} />
+                  ))}
+                  {(planned.get(dayKey(d)) ?? []).map((title, i) => (
+                    <Planned key={i} title={title} />
                   ))}
                 </div>
               ))

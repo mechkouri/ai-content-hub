@@ -13,7 +13,9 @@ import {
   rowsFromSheet,
   spreadDates,
   templateCsv,
+  calendarCsv,
   countKey,
+  localIsoDate,
 } from '@/lib/calendar-table';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
@@ -57,7 +59,7 @@ export function ContentCalendar({
   const [saved, setSaved] = useState<Saved | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [chosen, setChosen] = useState('');
-  const [start, setStart] = useState(() => new Date().toISOString().slice(0, 10));
+  const [start, setStart] = useState(() => localIsoDate(new Date()));
   const [rhythm, setRhythm] = useState<Rhythm>('three');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -133,12 +135,15 @@ export function ContentCalendar({
     });
   }
 
-  function template() {
-    const csv = templateCsv(COLUMNS.map(column), locale === 'en' ? ',' : ';');
+  /** Our own template, or the table as it is now. */
+  function download(withRows: boolean) {
+    const headers = COLUMNS.map(column);
+    const separator = locale === 'en' ? ',' : ';';
+    const csv = withRows ? calendarCsv(headers, rows, separator) : templateCsv(headers, separator);
     const href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = href;
-    a.download = 'content-calendar.csv';
+    a.download = withRows ? 'my-content-calendar.csv' : 'content-calendar.csv';
     a.click();
     setTimeout(() => URL.revokeObjectURL(href), 1000);
   }
@@ -240,9 +245,14 @@ export function ContentCalendar({
             {t('cal.upload')}
             <input type="file" accept=".xlsx,.csv" className="sr-only" onChange={upload} />
           </label>
-          <button type="button" className="btn-ghost btn-sm" onClick={template}>
+          <button type="button" className="btn-ghost btn-sm" onClick={() => download(false)}>
             {t('cal.template')}
           </button>
+          {rows.length > 0 && (
+            <button type="button" className="btn-ghost btn-sm" onClick={() => download(true)}>
+              {t('cal.export')}
+            </button>
+          )}
           <button
             type="button"
             className="btn-ghost btn-sm"
