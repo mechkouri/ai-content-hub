@@ -15,7 +15,7 @@ import { AuthGuard } from '../auth/auth.guard';
 import { AuthenticatedRequest } from '../auth/auth.types';
 import { parseBody } from '../common/parse';
 import { OrgAccessGuard, RequirePermission } from '../organizations/org-access.guard';
-import { ArticlePlanService } from './article-plan.service';
+import { ArticlePlanService, SOCIAL_KINDS } from './article-plan.service';
 import { ArticlePlanWorker } from './article-plan.worker';
 import { LANGUAGES } from './content-schemas';
 
@@ -32,6 +32,8 @@ export const planInput = z.object({
         metaDescription: z.string().trim().max(200).optional(),
         /** This row's own facts; without it, the calendar's document. */
         sourceId: z.string().uuid().optional(),
+        /** Posts announcing the article, written right after it. */
+        social: z.array(z.enum(SOCIAL_KINDS)).max(3).optional(),
         date: z
           .string()
           .regex(/^\d{4}-\d{2}-\d{2}$/)

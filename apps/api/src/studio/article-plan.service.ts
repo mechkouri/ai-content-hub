@@ -22,12 +22,19 @@ export interface PlanRow {
   date?: string;
   /** This row's own facts; without it, the plan's document. */
   sourceId?: string;
+  /** Posts announcing the article, written right after it. */
+  social?: SocialKind[];
 }
+
+export const SOCIAL_KINDS = ['INSTAGRAM', 'FACEBOOK', 'LINKEDIN'] as const;
+export type SocialKind = (typeof SOCIAL_KINDS)[number];
 
 export interface PlanItem extends PlanRow {
   status: 'pending' | 'done' | 'failed';
   tries?: number;
   contentId?: string;
+  posts?: { kind: SocialKind; id: string }[];
+  postsFailed?: SocialKind[];
 }
 
 export interface ArticlePlanInput {
@@ -73,7 +80,13 @@ export class ArticlePlanService {
     const items: PlanItem[] = input.items.map((row) => {
       const done = before.find((i) => i.status === 'done' && i.title === row.title);
       return done
-        ? { ...row, status: 'done', contentId: done.contentId }
+        ? {
+            ...row,
+            status: 'done',
+            contentId: done.contentId,
+            posts: done.posts,
+            postsFailed: done.postsFailed,
+          }
         : { ...row, status: 'pending' };
     });
     items.sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999'));
@@ -181,6 +194,7 @@ export class ArticlePlanService {
       });
       item.status = 'done';
       item.contentId = made.piece.id;
+      lastError = await this.writePosts(plan, item, noFigures);
     } catch (e) {
       lastError = e instanceof Error ? e.message : 'The article could not be written.';
       item.tries = (item.tries ?? 0) + 1;
@@ -193,11 +207,47 @@ export class ArticlePlanService {
       items: items as unknown as Prisma.InputJsonValue,
       lastError,
       enabled: items.some((i) => i.status === 'pending'),
-      ...(lastError
+      ...(lastError && item.status !== 'done'
         ? { nextRunAt: new Date(now.getTime() + DAY) }
         : next?.date
           ? { nextRunAt: later(dayOf(next.date), tomorrow) }
           : { nextRunAt: new Date(now.getTime() + EVERY_DAYS * DAY) }),
     });
+  }
+
+  /**
+   * The posts announcing a written article. One that fails does not undo the article; it is named so the person
+   * can write it by hand. Returns the first error, if any.
+   */
+  private async writePosts(
+    plan: { organizationId: string; createdById: string; sourceId: string; language: string },
+    item: PlanItem,
+    noFigures: (s: string) => string,
+  ): Promise<string | null> {
+    let error: string | null = null;
+    item.posts = [];
+    item.postsFailed = [];
+    for (const kind of item.social ?? []) {
+      try {
+        const made = await this.studio.generate(plan.organizationId, plan.createdById, {
+          sourceId: item.sourceId || plan.sourceId,
+          kind,
+          options: optionsSchema.parse({
+            language: plan.language,
+            style: 'informative',
+            tone: 'friendly',
+            length: 'short',
+            instructions: noFigures(
+              `The post announces our new article titled "${item.title}". Invite people to read it.`,
+            ).slice(0, 500),
+          }),
+        });
+        item.posts.push({ kind, id: made.piece.id });
+      } catch (e) {
+        item.postsFailed.push(kind);
+        error ??= e instanceof Error ? e.message : 'A post could not be written.';
+      }
+    }
+    return error;
   }
 }

@@ -184,3 +184,87 @@ describe('a draft cut off by a restart', () => {
     expect(row().items[0].status).toBe('done');
   });
 });
+
+describe('posts announcing each article', () => {
+  const withPosts = {
+    ...input,
+    items: [
+      {
+        title: 'Premier guide',
+        instructions: '',
+        social: ['FACEBOOK' as const, 'LINKEDIN' as const],
+      },
+      { title: 'Second guide', instructions: '' },
+    ],
+  };
+
+  it('writes the chosen posts after the article, from the same document and language', async () => {
+    const { service, studio, row } = make();
+    studio.generate.mockImplementation(async (_o: string, _u: string, dto: any) => ({
+      piece: { id: `id-${dto.kind}` },
+    }));
+    await service.save('org1', 'u1', withPosts, NOW);
+    await service.runDue(NOW);
+    const calls = studio.generate.mock.calls.map((c: any[]) => c[2]);
+    expect(calls.map((d: any) => d.kind)).toEqual(['ARTICLE', 'FACEBOOK', 'LINKEDIN']);
+    for (const d of calls.slice(1)) {
+      expect(d.sourceId).toBe('s1');
+      expect(d.options.language).toBe('fr');
+      expect(d.options.instructions).toContain('Premier guide');
+    }
+    expect(row().items[0]).toMatchObject({
+      status: 'done',
+      contentId: 'id-ARTICLE',
+      posts: [
+        { kind: 'FACEBOOK', id: 'id-FACEBOOK' },
+        { kind: 'LINKEDIN', id: 'id-LINKEDIN' },
+      ],
+    });
+  });
+
+  it('keeps the article when a post fails, and says which one', async () => {
+    const { service, studio, row } = make();
+    studio.generate.mockImplementation(async (_o: string, _u: string, dto: any) => {
+      if (dto.kind === 'FACEBOOK') throw new Error('Daily limit reached');
+      return { piece: { id: `id-${dto.kind}` } };
+    });
+    await service.save('org1', 'u1', withPosts, NOW);
+    await service.runDue(NOW);
+    expect(row().items[0]).toMatchObject({
+      status: 'done',
+      posts: [{ kind: 'LINKEDIN', id: 'id-LINKEDIN' }],
+      postsFailed: ['FACEBOOK'],
+    });
+    expect(row().lastError).toBe('Daily limit reached');
+    // The article is written: the next one still waits a week, not a day.
+    expect(row().nextRunAt).toEqual(days(7));
+  });
+
+  it('writes no post when the article fails', async () => {
+    const { service, studio } = make();
+    studio.generate.mockRejectedValue(new Error('No confirmed details'));
+    await service.save('org1', 'u1', withPosts, NOW);
+    await service.runDue(NOW);
+    expect(studio.generate).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the posts already written when the table is saved again', async () => {
+    const { service, studio, row } = make();
+    studio.generate.mockImplementation(async (_o: string, _u: string, dto: any) => ({
+      piece: { id: `id-${dto.kind}` },
+    }));
+    await service.save('org1', 'u1', withPosts, NOW);
+    await service.runDue(NOW);
+    await service.save('org1', 'u1', withPosts, NOW);
+    expect(row().items[0].posts).toHaveLength(2);
+  });
+
+  it('accepts only the three networks', () => {
+    const id = '3f2b8c1e-9a4d-4e7b-8c2a-1d5e6f7a8b9c';
+    const ok = { sourceId: id, language: 'fr', items: [{ title: 'Guide', social: ['INSTAGRAM'] }] };
+    expect(planInput.parse(ok).items[0].social).toEqual(['INSTAGRAM']);
+    expect(() =>
+      planInput.parse({ ...ok, items: [{ title: 'Guide', social: ['ARTICLE'] }] }),
+    ).toThrow();
+  });
+});
