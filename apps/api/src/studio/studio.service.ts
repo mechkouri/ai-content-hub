@@ -60,6 +60,27 @@ const SHORT_ARTICLE_RATIO = 0.8;
 
 const isLanguage = (v: unknown): v is Language => LANGUAGES.includes(v as Language);
 
+/**
+ * Links the saved text may keep: those checked when it was written, and (for older articles) any saved link that was
+ * not flagged. A link the person adds is flagged on its first save, so it never becomes trusted this way.
+ */
+function trustedUrls(piece: {
+  options?: unknown;
+  content?: unknown;
+  warnings?: unknown;
+}): string[] {
+  const flagged = new Set(
+    ((piece.warnings ?? []) as ClaimWarning[]).map((w) => w.value.toLowerCase()),
+  );
+  const saved = flattenStrings(piece.content)
+    .join('\n')
+    .match(/https?:\/\/[^\s)>"'\]]+/gi);
+  return [
+    ...((piece.options as { verifiedUrls?: string[] } | null)?.verifiedUrls ?? []),
+    ...(saved ?? []).filter((u) => !flagged.has(u.replace(/[.,;:!?]+$/, '').toLowerCase())),
+  ];
+}
+
 /** The main body text of a piece, used to notice when a "translation" came back unchanged. */
 function mainText(kind: Kind, c: any): string {
   const raw =
@@ -355,7 +376,11 @@ export class StudioService {
         language,
         title: titleOf(dto.kind, content),
         content: content as Prisma.InputJsonValue,
-        options: options as unknown as Prisma.InputJsonValue,
+        // The addresses the system itself checked or found, so later edits do not flag them.
+        options: {
+          ...options,
+          verifiedUrls: [...sourceUrls, ...internalUrls],
+        } as unknown as Prisma.InputJsonValue,
         warnings: warnings as unknown as Prisma.InputJsonValue,
         usedFactIds,
         model: out.model,
@@ -538,6 +563,7 @@ export class StudioService {
     const extra = piece.translatedFromId
       ? await this.originalText(orgId, piece.translatedFromId)
       : [];
+    extra.push(...trustedUrls(piece));
     const warnings = this.assess(kind, content, this.corpus(verified, org, brand, options, extra));
     return { kind, content, warnings };
   }
