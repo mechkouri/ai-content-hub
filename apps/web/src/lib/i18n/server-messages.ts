@@ -34,6 +34,7 @@ const ENTRIES: readonly Entry[] = [
   ],
   ['Tables are for articles.', 'Les tableaux sont réservés aux articles.', 'الجداول للمقالات فقط.'],
   ['That is not a web link.', 'Ce n’est pas un lien web.', 'هذا ليس رابط ويب.'],
+  ['Document not found', 'Document introuvable', 'المستند غير موجود'],
   // ---- AI
   [
     'The server cannot store keys yet (missing ENCRYPTION_KEY).',

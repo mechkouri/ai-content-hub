@@ -9,6 +9,7 @@ import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
 import { SiteReport } from '@/components/seo/site-report';
+import { Strategies } from '@/components/seo/strategies';
 import { briefLink } from '@/lib/seo-brief';
 import { StatusBadge } from '@/components/studio/status-badge';
 import {
@@ -29,6 +30,23 @@ export default function SeoPlanPage() {
   const [audience, setAudience] = useState('');
   const [website, setWebsite] = useState('');
   const [language, setLanguage] = useState<Lang>(locale as Lang);
+  const [sourceId, setSourceId] = useState('');
+  const [competitors, setCompetitors] = useState('');
+  const [sources, setSources] = useState<{ id: string; title: string }[]>([]);
+  useEffect(() => {
+    setSources([]);
+    setSourceId('');
+    if (!currentOrgId) return;
+    let stale = false;
+    apiFetch<{ id: string; title: string }[]>(`/organizations/${currentOrgId}/sources`)
+      .then((list) => !stale && setSources(list))
+      .catch(() => {
+        /* the plan works without a document */
+      });
+    return () => {
+      stale = true;
+    };
+  }, [currentOrgId]);
   const [plan, setPlan] = useState<SeoPlan | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -68,6 +86,8 @@ export default function SeoPlanPage() {
         setLocation(saved.input.location ?? '');
         setAudience(saved.input.audience ?? '');
         setWebsite(saved.input.website ?? '');
+        setSourceId(saved.input.sourceId ?? '');
+        setCompetitors((saved.input.competitors ?? []).join('\n'));
         if (saved.input.language) setLanguage(saved.input.language);
       }
     } catch {
@@ -80,7 +100,10 @@ export default function SeoPlanPage() {
     setError('');
     setBusy(true);
     const site = website.trim();
+    const rivals = competitors.split(/\s+/).filter(Boolean).slice(0, 3).map(fullAddress);
     const input = {
+      ...(sourceId ? { sourceId } : {}),
+      ...(rivals.length ? { competitors: rivals } : {}),
       business: business.trim(),
       language,
       ...(location.trim() ? { location: location.trim() } : {}),
@@ -235,6 +258,40 @@ export default function SeoPlanPage() {
               </select>
             </label>
           </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block text-sm">
+              <span className="font-semibold">{t('play.document')}</span>
+              <select
+                className="input mt-1"
+                value={sourceId}
+                onChange={(e) => setSourceId(e.target.value)}
+                disabled={busy}
+              >
+                <option value="">{t('play.noDocument')}</option>
+                {sources.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.title}
+                  </option>
+                ))}
+              </select>
+              <Link href="/sources" className="mt-1 inline-block text-xs text-brand underline">
+                {t('play.addDocument')}
+              </Link>
+            </label>
+            <label className="block text-sm">
+              <span className="font-semibold">{t('play.competitors')}</span>
+              <textarea
+                className="input mt-1"
+                rows={3}
+                dir="ltr"
+                maxLength={2000}
+                placeholder="www.competitor.com"
+                value={competitors}
+                onChange={(e) => setCompetitors(e.target.value)}
+                disabled={busy}
+              />
+            </label>
+          </div>
           <div className="flex flex-wrap items-center gap-3">
             <button className="btn-primary" disabled={busy || business.trim().length < 10}>
               <Search size={15} aria-hidden /> {busy ? t('strat.working') : t('strat.go')}
@@ -329,6 +386,8 @@ export default function SeoPlanPage() {
               </p>
             </section>
           )}
+
+          <Strategies plan={plan} canWrite={canWrite} />
 
           <section className="card p-6">
             <h2 className="font-display text-lg font-semibold">{t('strat.articles')}</h2>

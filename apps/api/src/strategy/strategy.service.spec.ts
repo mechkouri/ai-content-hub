@@ -8,14 +8,35 @@ const answer = {
   quickWins: [],
 };
 
+const play = {
+  name: 'Answer real questions',
+  type: 'aeo',
+  goal: 'Be quoted',
+  why: 'Customers ask first',
+  steps: ['List ten questions', 'Grow traffic by 300%'],
+  content: ['How to keep bread fresh'],
+  measure: 'Search Console',
+  effort: 'low',
+  when: 'month',
+};
+const plays = { strategies: [play, play, { ...play, name: '' }], gaps: ['Delivery'] };
+
 function make(fetch: (url: string) => Promise<any>, sitemap: string | null = null) {
   const prisma = {
     organization: { findUnique: jest.fn().mockResolvedValue({ name: 'Atlas' }) },
     contentPiece: { findMany: jest.fn().mockResolvedValue([]) },
+    source: {
+      findFirst: jest.fn().mockResolvedValue({
+        title: 'Menu',
+        summary: 'Sourdough every morning',
+        originalText: 'We bake sourdough.',
+        facts: [{ value: 'Open since sunrise' }],
+      }),
+    },
   };
   const ai = {
     generateJson: jest.fn(async (_ctx: unknown, o: any) => ({
-      data: o.schema.parse(answer),
+      data: o.schema.parse(o.system.includes('STRATEGIES') ? plays : answer),
       model: 'fake',
       provider: 'fake',
     })),
@@ -53,6 +74,51 @@ describe('StrategyService', () => {
     expect(out.site).toBeNull();
     expect(out.siteError).toMatch(/not allowed/);
     expect(out.articles).toHaveLength(1);
+  });
+
+  it('uses the chosen document and competitors, and returns detailed strategies', async () => {
+    const { service, prisma, ai } = make(async (url) => {
+      if (url.includes('hidden')) throw new UnsafeUrlError('private');
+      return {
+        finalUrl: url,
+        contentType: 'text/html',
+        body: '<html><head><title>Rival Bakery</title></head><body><h1>Delivery</h1></body></html>',
+      };
+    });
+    const out = await service.plan('org1', 'u1', {
+      ...input,
+      sourceId: 's1',
+      competitors: ['https://rival.example/', 'https://hidden.example/'],
+    });
+    expect(prisma.source.findFirst.mock.calls[0][0].where).toEqual({
+      id: 's1',
+      organizationId: 'org1',
+    });
+    for (const call of ai.generateJson.mock.calls) {
+      expect(call[1].prompt).toContain('Sourdough every morning');
+      expect(call[1].prompt).toContain('Rival Bakery');
+    }
+    expect(out.competitors.map((c) => [c.title, !!c.error])).toEqual([
+      ['Rival Bakery', false],
+      ['', true],
+    ]);
+    expect(out.strategies).toHaveLength(1);
+    expect(out.strategies[0].steps).toEqual(['List ten questions']);
+    expect(out.gaps).toEqual(['Delivery']);
+    expect(out.strategiesError).toBeNull();
+  });
+
+  it('keeps the plan when the strategies cannot be written', async () => {
+    const { service, ai } = make(async () => ({}));
+    const real = ai.generateJson.getMockImplementation()!;
+    ai.generateJson.mockImplementation(async (ctx, o: any) => {
+      if (o.system.includes('STRATEGIES')) throw new Error('busy');
+      return real(ctx, o);
+    });
+    const out = await service.plan('org1', 'u1', input);
+    expect(out.articles).toHaveLength(1);
+    expect(out.strategies).toEqual([]);
+    expect(out.strategiesError).toBe('busy');
   });
 
   it('checks several pages of the site and lists the ones it cannot read', async () => {

@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Inject,
   Injectable,
+  NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { ContentKind } from '@prisma/client';
@@ -29,7 +30,8 @@ import {
   competitorBrief,
 } from './brief';
 import { fitMeta } from '../studio/fit-meta';
-import { buildPlanPrompt, cleanPlan, planSchema } from './plan';
+import { buildStrategiesPrompt, cleanStrategies, strategiesSchema } from './strategies';
+import { buildPlanPrompt, cleanPlan, PlanInput, planSchema } from './plan';
 import { buildSnippetPrompt, cleanSnippet, pageBrief, snippetSchema, snippetTags } from './snippet';
 import { auditPage, auditScore } from './site-audit';
 import { CheckedPage, combine, pickPages } from './site-crawl';
@@ -59,6 +61,8 @@ export interface PlanRequest {
   location?: string;
   audience?: string;
   website?: string;
+  sourceId?: string;
+  competitors?: string[];
   language: Language;
 }
 
@@ -180,6 +184,46 @@ export class StrategyService {
     return page;
   }
 
+  /** What each competitor page is about, read from the page itself. One that cannot be read is reported. */
+  private async readCompetitors(urls: string[]) {
+    return Promise.all(
+      urls.map(async (url) => {
+        try {
+          const page = await this.audit(url);
+          return {
+            url: page.url,
+            title: page.title,
+            headings: page.headings.slice(0, 15),
+            error: null,
+          };
+        } catch (e) {
+          if (!(e instanceof BadRequestException || e instanceof UnprocessableEntityException))
+            throw e;
+          return { url, title: '', headings: [] as string[], error: e.message as string | null };
+        }
+      }),
+    );
+  }
+
+  private async document(orgId: string, id: string) {
+    const source = await this.prisma.source.findFirst({
+      where: { id, organizationId: orgId },
+      select: {
+        title: true,
+        summary: true,
+        originalText: true,
+        facts: { where: { verified: true }, select: { value: true }, take: 30 },
+      },
+    });
+    if (!source) throw new NotFoundException('Document not found');
+    return {
+      title: source.title,
+      summary: source.summary ?? '',
+      facts: source.facts.map((f) => f.value),
+      excerpt: source.originalText.slice(0, 3000),
+    };
+  }
+
   /** A keyword and blog plan. The website check is optional: if it fails, the plan is still made. */
   async plan(orgId: string, userId: string, input: PlanRequest) {
     let site: Awaited<ReturnType<StrategyService['audit']>> | null = null;
@@ -193,6 +237,8 @@ export class StrategyService {
         siteError = e.message;
       }
     }
+    const competitors = await this.readCompetitors(input.competitors ?? []);
+    const document = input.sourceId ? await this.document(orgId, input.sourceId) : undefined;
     const [org, written] = await Promise.all([
       this.prisma.organization.findUnique({ where: { id: orgId }, select: { name: true } }),
       this.prisma.contentPiece.findMany({
@@ -202,16 +248,44 @@ export class StrategyService {
         take: 200,
       }),
     ]);
-    const { system, prompt, maxTokens } = buildPlanPrompt({
-      ...input,
+    const data: PlanInput = {
+      business: input.business,
+      location: input.location,
+      audience: input.audience,
+      language: input.language,
+      document,
+      competitors: competitors
+        .filter((c) => !c.error)
+        .map((c) => ({ title: c.title, headings: c.headings })),
       siteName: org?.name ?? '',
       website: site ? { title: site.title, headings: site.headings } : undefined,
-    });
+    };
+    const { system, prompt, maxTokens } = buildPlanPrompt(data);
     const out = await this.ai.generateJson(
       { orgId, userId },
       { step: 'write', system, prompt, maxTokens, temperature: 0.4, schema: planSchema },
     );
+    // A second answer, so a long reply that fails does not lose the plan.
+    let strategies: ReturnType<typeof cleanStrategies> = { strategies: [], gaps: [] };
+    let strategiesError: string | null = null;
+    try {
+      const more = await this.ai.generateJson(
+        { orgId, userId },
+        {
+          step: 'write',
+          ...buildStrategiesPrompt(data, input.language),
+          temperature: 0.5,
+          schema: strategiesSchema,
+        },
+      );
+      strategies = cleanStrategies(more.data);
+    } catch (e) {
+      strategiesError = (e as Error).message;
+    }
     return {
+      ...strategies,
+      strategiesError,
+      competitors,
       ...cleanPlan(
         out.data,
         written.map((w) => w.title),
