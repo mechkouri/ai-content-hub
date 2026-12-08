@@ -822,6 +822,12 @@ export const en = {
   'table.add': 'Add a summary table',
   'table.added': 'Table added. Check it, then save.',
   'table.none': 'No table added: the article already has one, or the AI gave no usable table.',
+  'improve.hint':
+    'Adds links to your pages, a summary table and answer boxes, in one go. Nothing is saved until you press Save.',
+  'improve.all': 'Improve for search and AI',
+  'improve.one': 'One at a time',
+  'improve.edited':
+    'You changed the text while this was running, so nothing was applied. Try again.',
   'view.back': 'Back to the editor',
   'view.toc': 'Table of contents',
   'view.print': 'Print or save as PDF',
@@ -2352,6 +2358,12 @@ export const fr: Messages = {
   'table.added': 'Tableau ajouté. Vérifiez-le puis enregistrez.',
   'table.none':
     'Aucun tableau ajouté : l’article en a déjà un, ou l’IA n’a rien donné d’exploitable.',
+  'improve.hint':
+    'Ajoute en une fois des liens vers vos pages, un tableau récapitulatif et des encadrés réponse. Rien n’est enregistré avant « Enregistrer ».',
+  'improve.all': 'Optimiser pour la recherche et l’IA',
+  'improve.one': 'Une par une',
+  'improve.edited':
+    'Vous avez modifié le texte pendant le traitement : rien n’a été appliqué. Réessayez.',
   'view.back': 'Retour à l’éditeur',
   'view.toc': 'Sommaire',
   'view.print': 'Imprimer ou enregistrer en PDF',
@@ -3858,6 +3870,11 @@ export const ar: Messages = {
   'table.added': 'أُضيف الجدول. راجعه ثم احفظ.',
   'table.none':
     'لم يُضف أي جدول: المقال يحتوي على جدول بالفعل، أو لم يقدّم الذكاء الاصطناعي جدولاً صالحاً.',
+  'improve.hint':
+    'يضيف دفعة واحدة روابط إلى صفحاتك وجدولاً ملخصاً ومربعات إجابة. لا يُحفظ شيء قبل الضغط على حفظ.',
+  'improve.all': 'تحسين للبحث والذكاء الاصطناعي',
+  'improve.one': 'واحدة تلو الأخرى',
+  'improve.edited': 'غيّرت النص أثناء المعالجة، فلم يُطبق أي شيء. أعد المحاولة.',
   'view.back': 'العودة إلى المحرر',
   'view.toc': 'المحتويات',
   'view.print': 'اطبع أو احفظ بصيغة PDF',
