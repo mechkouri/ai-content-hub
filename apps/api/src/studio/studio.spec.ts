@@ -806,6 +806,23 @@ describe('content studio API', () => {
       expect(checked.warnings.filter((w) => w.type === 'url')).toEqual([]);
     });
 
+    it('lets a person confirm a flagged link, which then stays trusted', async () => {
+      nextRaw = {
+        usedFacts: ['F1'],
+        content: article({ introduction: 'See https://mine.example/page for details.' }),
+      };
+      const { piece } = (await generate({ sourceId: SRC, kind: 'ARTICLE' }).expect(201)).body;
+      const url = `${base}/${piece.id}/confirm-link`;
+      const post = (who: string, body: object) =>
+        request(app.getHttpServer()).post(url).set('Authorization', as(who)).send(body);
+      await post(U_VIEWER, { url: 'https://mine.example/page' }).expect(403);
+      await post(U_EDITOR, { url: 'not a link' }).expect(400);
+      const res = await post(U_EDITOR, { url: 'https://mine.example/page' }).expect(201);
+      expect(res.body.piece.warnings.filter((w: any) => w.type === 'url')).toEqual([]);
+      const checked = await service().check(piece.organizationId, piece.id, piece.content);
+      expect(checked.warnings.filter((w) => w.type === 'url')).toEqual([]);
+    });
+
     it('writes the article without links when none can be confirmed', async () => {
       service().linkDeps = answering([]);
       nextRaw = { usedFacts: ['F1'], content: proposed() };

@@ -780,6 +780,7 @@ export const en = {
   'det.step.ready': 'Ready to submit',
   'det.check1': '1 detail to check',
   'det.checkN': '{n} details to check',
+  'det.linkOk': 'This link is correct',
   'det.factsMatch': 'Details match',
   'det.factsMatchHint': 'Every number, date, link and email matches your confirmed details.',
   'det.flagHint':
@@ -2311,6 +2312,7 @@ export const fr: Messages = {
   'det.step.ready': 'Prêt à soumettre',
   'det.check1': '1 détail à vérifier',
   'det.checkN': '{n} détails à vérifier',
+  'det.linkOk': 'Ce lien est correct',
   'det.factsMatch': 'Les informations concordent',
   'det.factsMatchHint':
     'Chaque nombre, date, lien et e-mail correspond à vos informations confirmées.',
@@ -3828,6 +3830,7 @@ export const ar: Messages = {
   'det.step.ready': 'جاهز للإرسال',
   'det.check1': 'تفصيل واحد للتحقق',
   'det.checkN': '{n} تفاصيل للتحقق',
+  'det.linkOk': 'هذا الرابط صحيح',
   'det.factsMatch': 'المعلومات مطابقة',
   'det.factsMatchHint': 'كل رقم وتاريخ ورابط وبريد إلكتروني يطابق معلوماتك المؤكدة.',
   'det.flagHint':
