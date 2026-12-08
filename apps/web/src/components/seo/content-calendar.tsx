@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { ChangeEvent, useCallback, useEffect, useState } from 'react';
-import { apiFetch, Lang } from '@/lib/api';
+import { apiFetch, CONTENT_KINDS, Lang } from '@/lib/api';
 import {
   CalendarRow,
   emptyRow,
@@ -22,14 +22,24 @@ import { useI18n } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
 import { SeoPlan, weeklyItems } from '@/lib/seo-plan';
 
-type Row = CalendarRow & { status?: 'pending' | 'done' | 'failed'; contentId?: string };
+type Social = 'INSTAGRAM' | 'FACEBOOK' | 'LINKEDIN';
+const SOCIAL: Social[] = ['FACEBOOK', 'LINKEDIN', 'INSTAGRAM'];
+const ICON = Object.fromEntries(CONTENT_KINDS.map((k) => [k.id, k.icon]));
+
+type Row = CalendarRow & {
+  status?: 'pending' | 'done' | 'failed';
+  contentId?: string;
+  social?: Social[];
+  posts?: { kind: Social; id: string }[];
+  postsFailed?: Social[];
+};
 
 interface Saved {
   enabled: boolean;
   nextRunAt: string;
   lastError: string | null;
   sourceId: string;
-  items: (Partial<CalendarRow> & { title: string; status: Row['status']; contentId?: string })[];
+  items: (Partial<Row> & { title: string })[];
 }
 
 const COLUMNS = ['date', 'keyword', 'title', 'metaTitle', 'metaDescription'] as const;
@@ -61,6 +71,7 @@ export function ContentCalendar({
   const [chosen, setChosen] = useState('');
   const [start, setStart] = useState(() => localIsoDate(new Date()));
   const [rhythm, setRhythm] = useState<Rhythm>('three');
+  const [social, setSocial] = useState<Social[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -71,7 +82,11 @@ export function ContentCalendar({
     apiFetch<{ plan: Saved | null }>(url)
       .then((r) => {
         setSaved(r.plan);
-        if (r.plan) setRows(r.plan.items.map((i) => ({ ...emptyRow(), ...i })));
+        if (!r.plan) return;
+        setRows(r.plan.items.map((i) => ({ ...emptyRow(), ...i })));
+        // The posts chosen last time, as saved on the rows still to write.
+        const next = r.plan.items.find((i) => i.status === 'pending') ?? r.plan.items[0];
+        setSocial(next?.social ?? []);
       })
       .catch((e) => setError(describeError(e)));
   }, [url]);
@@ -197,6 +212,7 @@ export function ContentCalendar({
             date: r.date || undefined,
             // A document deleted since then falls back to the calendar's one.
             sourceId: documents.find((d) => d.id === r.sourceId)?.id,
+            social: social.length ? social : undefined,
           })),
         }),
       });
@@ -321,9 +337,31 @@ export function ContentCalendar({
                   </td>
                   <td className="whitespace-nowrap p-1">
                     {r.contentId ? (
-                      <Link href={`/studio/${r.contentId}`} className="text-brand underline">
-                        {t('weekly.open')}
-                      </Link>
+                      <>
+                        <Link href={`/studio/${r.contentId}`} className="text-brand underline">
+                          {t('weekly.open')}
+                        </Link>
+                        {r.posts?.map((p) => (
+                          <Link
+                            key={p.id}
+                            href={`/studio/${p.id}`}
+                            className="ms-2"
+                            title={t(`kind.${p.kind}` as MessageKey)}
+                            aria-label={t(`kind.${p.kind}` as MessageKey)}
+                          >
+                            {ICON[p.kind]}
+                          </Link>
+                        ))}
+                        {!!r.postsFailed?.length && (
+                          <span className="ms-2 text-amber-800">
+                            {t('cal.postFailed', {
+                              kinds: r.postsFailed
+                                .map((k) => t(`kind.${k}` as MessageKey))
+                                .join(', '),
+                            })}
+                          </span>
+                        )}
+                      </>
                     ) : (
                       r.status === 'failed' && (
                         <span className="text-amber-800">{t('weekly.failed')}</span>
@@ -394,6 +432,29 @@ export function ContentCalendar({
               ))}
             </select>
           </label>
+          <fieldset className="text-sm">
+            <legend className="font-semibold">{t('cal.posts')}</legend>
+            <div className="mt-1 flex flex-wrap gap-2">
+              {SOCIAL.map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={social.includes(k)}
+                  className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${
+                    social.includes(k)
+                      ? 'border-brand bg-brand-soft text-brand-dark'
+                      : 'border-line text-slate-600'
+                  }`}
+                  onClick={() =>
+                    setSocial((cur) => (cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]))
+                  }
+                >
+                  {ICON[k]} {t(`kind.${k}` as MessageKey)}
+                </button>
+              ))}
+            </div>
+            {social.length > 0 && <p className="mt-1 text-xs text-muted">{t('cal.postsHint')}</p>}
+          </fieldset>
           <button
             type="button"
             className="btn-primary"
