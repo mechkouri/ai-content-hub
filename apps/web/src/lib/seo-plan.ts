@@ -187,3 +187,17 @@ export function reportToCsv(
     ),
   ]);
 }
+
+/**
+ * "Write this article" from a strategy: the article follows its goal and steps. Figures are removed, because what
+ * is typed as instructions counts as confirmed when the article is checked, and the AI wrote this text.
+ */
+export function strategyArticleLink(title: string, s: { goal: string; steps: string[] }): string {
+  const instructions = [s.goal, ...s.steps]
+    .join(' ')
+    .replace(/\p{Nd}+/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 500);
+  return `${writeArticleLink(title, title)}&${new URLSearchParams({ instructions }).toString()}`;
+}
