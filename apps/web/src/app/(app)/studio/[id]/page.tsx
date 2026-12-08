@@ -470,22 +470,9 @@ export default function ContentDetailPage() {
               ).map((m) => m.piece)}
             />
             {canWrite && (
-              <div className="mt-4 space-y-4">
+              <div className="mt-4">
                 <ArticleImprover
-                  kind="sitelinks"
-                  url={`${base}/site-links`}
-                  article={draft as ArticleContent}
-                  onChange={setDraft}
-                />
-                <ArticleImprover
-                  kind="boxes"
-                  url={`${base}/answer-boxes`}
-                  article={draft as ArticleContent}
-                  onChange={setDraft}
-                />
-                <ArticleImprover
-                  kind="table"
-                  url={`${base}/summary-table`}
+                  base={base}
                   article={draft as ArticleContent}
                   onChange={setDraft}
                 />
