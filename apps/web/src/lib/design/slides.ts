@@ -168,3 +168,69 @@ export const slideTheme = (filename: string): Theme =>
 export function swapPlan(assetIds: string[], at: number, next: string) {
   return { detach: assetIds.slice(at), attach: [next, ...assetIds.slice(at + 1)] };
 }
+
+/** A Facebook or LinkedIn post shows at most four pictures before "+N" hides the rest. */
+const MAX_POST_PICTURES = 4;
+
+/** The first sentence of a paragraph, short enough to read on a picture. */
+function keyLine(paragraph: string): string {
+  const sentence = paragraph
+    .trim()
+    .split(/(?<=[.!?؟])\s+/u)[0]
+    .trim();
+  if (sentence.length <= 90) return sentence;
+  const cut = sentence.slice(0, 89);
+  return `${cut.slice(0, cut.lastIndexOf(' ') > 40 ? cut.lastIndexOf(' ') : 89).trim()}…`;
+}
+
+/** What the slide pictures are made from: an Instagram post, or a Facebook or LinkedIn one turned into one. */
+export interface SlidePost {
+  caption: string;
+  carousel: Slide[];
+  cta: string;
+  imageBrief: string;
+  altText: string;
+}
+
+interface PostWithPictures {
+  postText: string;
+  cta: string;
+  images?: { brief: string; altText: string }[];
+  imageMode?: string;
+}
+
+/**
+ * Any social post as slides, so Facebook and LinkedIn get the same branded pictures as Instagram: one picture per
+ * picture idea (up to four), each with a key line of the post, the call to action on the last.
+ */
+export function slidePost(kind: string, content: unknown): SlidePost {
+  if (kind === 'INSTAGRAM') return content as SlidePost;
+  const c = content as PostWithPictures;
+  const lines = (c.postText ?? '')
+    .split(/\n\s*\n|\n/)
+    .map((p) => p.trim())
+    // Hashtag-only lines are not worth a picture.
+    .filter((p) => p && !/^(#\S+\s*)+$/u.test(p))
+    .map(keyLine);
+  const ideas = c.images ?? [];
+  const count = Math.max(1, Math.min(ideas.length, MAX_POST_PICTURES, lines.length || 1));
+  const carousel = Array.from({ length: count }, (_, i) => ({
+    headline: lines[i] ?? '',
+    body: i === count - 1 ? (c.cta ?? '').trim() : '',
+  }));
+  return {
+    caption: c.postText ?? '',
+    carousel,
+    cta: c.cta ?? '',
+    imageBrief: ideas[0]?.brief ?? '',
+    altText: ideas[0]?.altText ?? '',
+  };
+}
+
+/** LinkedIn may decide a post works better as text only; then no picture is made without asking. */
+export const picturesWanted = (kind: string, content: unknown) =>
+  !(kind === 'LINKEDIN' && (content as PostWithPictures).imageMode === 'text');
+
+/** Right after writing, social posts make their pictures and articles draw theirs, as soon as they open. */
+export const pageAfterWriting = (m: { kind: string; id: string }) =>
+  `/studio/${m.id}${m.kind === 'ARTICLE' ? '?pictures=1' : '?slides=1'}`;

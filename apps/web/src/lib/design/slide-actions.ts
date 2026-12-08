@@ -1,13 +1,5 @@
 /** Browser-side work for carousel slides: loading pictures, drawing a slide to a file and attaching it. */
-import {
-  apiBlob,
-  apiFetch,
-  ApiError,
-  BrandKit,
-  ContentImage,
-  InstagramContent,
-  MediaAsset,
-} from '@/lib/api';
+import { apiBlob, apiFetch, ApiError, BrandKit, ContentImage, MediaAsset } from '@/lib/api';
 import { Brand, DEFAULT_BRAND, Doc } from './doc';
 import { ensureDocFonts, renderDoc, textHeight } from './render';
 import {
@@ -17,6 +9,7 @@ import {
   Slide,
   slideFileName,
   slideNumber,
+  SlidePost,
   slidesOf,
   slideTheme,
   swapPlan,
@@ -150,7 +143,7 @@ async function earlierPhoto(orgId: string, contentId: string): Promise<string | 
 export async function makeSlides(
   orgId: string,
   contentId: string,
-  content: InstagramContent,
+  content: SlidePost,
   theme: Theme,
   onStep: (step: 'photo' | number, total: number) => void,
 ): Promise<{ photoError: unknown }> {
@@ -206,7 +199,7 @@ export async function designOfPicture(
   orgId: string,
   contentId: string,
   image: ContentImage,
-  content: InstagramContent,
+  content: SlidePost,
   brand: Brand,
 ): Promise<Doc> {
   const known = recallDesign(image.assetId);

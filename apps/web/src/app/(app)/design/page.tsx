@@ -26,7 +26,6 @@ import {
   canUploadMedia,
   ContentDetail,
   ContentImage,
-  InstagramContent,
   ContentSummary,
   MediaAsset,
 } from '@/lib/api';
@@ -64,6 +63,7 @@ import {
 } from '@/lib/design/templates';
 import { PostWords, templateTexts, wordsFor } from '@/lib/design/start';
 import { brandOf, designOfPicture, loadImage, replacePicture } from '@/lib/design/slide-actions';
+import { slidePost } from '@/lib/design/slides';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
@@ -223,7 +223,7 @@ export default function DesignStudioPage() {
         currentOrgId,
         slide.postId,
         picture,
-        detail.piece.content as InstagramContent,
+        slidePost(detail.piece.kind, detail.piece.content),
         brandOf(activeKit),
       );
       if (!live) return;
