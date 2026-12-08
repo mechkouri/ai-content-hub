@@ -19,7 +19,7 @@ import { ArticlePlanService } from './article-plan.service';
 import { ArticlePlanWorker } from './article-plan.worker';
 import { LANGUAGES } from './content-schemas';
 
-const planInput = z.object({
+export const planInput = z.object({
   sourceId: z.string().uuid(),
   language: z.enum(LANGUAGES),
   items: z
@@ -30,6 +30,8 @@ const planInput = z.object({
         keyword: z.string().trim().max(80).optional(),
         metaTitle: z.string().trim().max(90).optional(),
         metaDescription: z.string().trim().max(200).optional(),
+        /** This row's own facts; without it, the calendar's document. */
+        sourceId: z.string().uuid().optional(),
         date: z
           .string()
           .regex(/^\d{4}-\d{2}-\d{2}$/)

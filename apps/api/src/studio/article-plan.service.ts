@@ -18,6 +18,8 @@ export interface PlanRow {
   metaDescription?: string;
   /** YYYY-MM-DD. Rows without one are written a week apart. */
   date?: string;
+  /** This row's own facts; without it, the plan's document. */
+  sourceId?: string;
 }
 
 export interface PlanItem extends PlanRow {
@@ -56,11 +58,14 @@ export class ArticlePlanService {
 
   /** One plan per organization: saving a new one replaces it. */
   async save(orgId: string, userId: string, input: ArticlePlanInput, now = new Date()) {
-    const source = await this.prisma.source.findFirst({
-      where: { id: input.sourceId, organizationId: orgId },
-      select: { id: true },
-    });
-    if (!source) throw new NotFoundException('Document not found');
+    const wanted = new Set([input.sourceId, ...input.items.flatMap((i) => i.sourceId ?? [])]);
+    for (const id of wanted) {
+      const source = await this.prisma.source.findFirst({
+        where: { id, organizationId: orgId },
+        select: { id: true },
+      });
+      if (!source) throw new NotFoundException('Document not found');
+    }
     // Saving the table again keeps what was already written.
     const before = ((await this.get(orgId))?.items ?? []) as unknown as PlanItem[];
     const items: PlanItem[] = input.items.map((row) => {
@@ -162,7 +167,7 @@ export class ArticlePlanService {
           .replace(/\s+/g, ' ')
           .trim();
       const made = await this.studio.generate(plan.organizationId, plan.createdById, {
-        sourceId: plan.sourceId,
+        sourceId: item.sourceId || plan.sourceId,
         kind: 'ARTICLE',
         options: optionsSchema.parse({
           language: plan.language,
