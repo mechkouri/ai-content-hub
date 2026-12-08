@@ -103,6 +103,13 @@ export class StudioController {
     return this.studio.summaryTable(orgId, req.user.id, uuid(id), content);
   }
 
+  @Post(':id/confirm-link')
+  @RequirePermission('content:write')
+  confirmLink(@Param('orgId') orgId: string, @Param('id') id: string, @Body() body: unknown) {
+    const url = (body as { url?: unknown } | null)?.url;
+    return this.studio.confirmLink(orgId, uuid(id), typeof url === 'string' ? url : '');
+  }
+
   @Post(':id/share')
   @RequirePermission('content:write')
   share(@Param('orgId') orgId: string, @Param('id') id: string) {

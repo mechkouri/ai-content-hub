@@ -568,6 +568,31 @@ export class StudioService {
     return { kind, content, warnings };
   }
 
+  /** A person vouches for a flagged link: it is remembered and no longer flagged. The text is not changed. */
+  async confirmLink(orgId: string, id: string, url: string) {
+    const piece = await this.find(orgId, id);
+    if (!/^(https?:\/\/|www\.)[^\s)>"'\]]+$/i.test(url) || url.length > 500)
+      throw new BadRequestException('That is not a web link.');
+    const options = (piece.options ?? {}) as { verifiedUrls?: string[] };
+    const warnings = ((piece.warnings ?? []) as unknown as ClaimWarning[]).filter(
+      (w) => w.value.toLowerCase() !== url.toLowerCase(),
+    );
+    const updated = await this.prisma.contentPiece.update({
+      where: { id: piece.id },
+      data: {
+        options: {
+          ...options,
+          verifiedUrls: [...new Set([...(options.verifiedUrls ?? []), url])].slice(-100),
+        } as Prisma.InputJsonValue,
+        warnings: warnings as unknown as Prisma.InputJsonValue,
+        ...(piece.status === ContentStatus.NEEDS_REVIEW && !warnings.length
+          ? { status: ContentStatus.DRAFT }
+          : {}),
+      },
+    });
+    return this.present(updated);
+  }
+
   /** Adds links to the organization's own pages in a text being edited. Saves nothing and asks no AI. */
   async siteLinks(orgId: string, id: string, rawContent: unknown) {
     const piece = await this.find(orgId, id);

@@ -183,7 +183,16 @@ export default function ContentDetailPage() {
       current = false;
       clearTimeout(timer);
     };
-  }, [dirty, draft, keyword, isArticle, currentOrgId, base]);
+  }, [dirty, draft, keyword, isArticle, currentOrgId, base, reloads]);
+
+  async function confirmLink(url: string) {
+    try {
+      await apiFetch(`${base}/confirm-link`, { method: 'POST', body: JSON.stringify({ url }) });
+      await load();
+    } catch (e) {
+      setError(describeError(e));
+    }
+  }
 
   // Warn before leaving with unsaved edits.
   useEffect(() => {
@@ -547,6 +556,15 @@ export default function ContentDetailPage() {
                   {warnings.map((w, i) => (
                     <li key={i} className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
                       {w.message}
+                      {canWrite && w.type === 'url' && /^(https?:|www.)/i.test(w.value) && (
+                        <button
+                          type="button"
+                          className="mt-1 block font-semibold underline"
+                          onClick={() => confirmLink(w.value)}
+                        >
+                          {t('det.linkOk')}
+                        </button>
+                      )}
                     </li>
                   ))}
                 </ul>
