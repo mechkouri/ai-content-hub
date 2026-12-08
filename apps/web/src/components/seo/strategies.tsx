@@ -93,7 +93,7 @@ export function Strategies({ plan, canWrite }: { plan: SeoPlan; canWrite: boolea
                     {c.title}
                   </p>
                   <p className="text-slate-600" dir="auto">
-                    {c.headings.join(' · ')}
+                    {[...new Set(c.headings)].join(' · ')}
                   </p>
                 </>
               )}
