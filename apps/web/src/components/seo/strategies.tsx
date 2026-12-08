@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useI18n } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
-import { SeoPlan, writeArticleLink } from '@/lib/seo-plan';
+import { SeoPlan, strategyArticleLink } from '@/lib/seo-plan';
 
 /** The detailed strategies, what competitors cover, and the topics still unanswered. */
 export function Strategies({ plan, canWrite }: { plan: SeoPlan; canWrite: boolean }) {
@@ -56,7 +56,7 @@ export function Strategies({ plan, canWrite }: { plan: SeoPlan; canWrite: boolea
                           <span dir="auto">{x}</span>
                           {canWrite && (
                             <Link
-                              href={writeArticleLink(x, x)}
+                              href={strategyArticleLink(x, s)}
                               className="text-xs font-semibold text-brand underline"
                             >
                               {t('strat.write')}

@@ -98,6 +98,7 @@ export function CreateFlow({
     if (topic) {
       setKinds(['ARTICLE']);
       set('keyword')(params.get('keyword')?.slice(0, 80) ?? '');
+      set('instructions')(params.get('instructions')?.slice(0, 500) ?? '');
       setTopicTitle(topic.slice(0, 150));
       setText(t('qc.topicTemplate', { topic: topic.replace(/[[\]]/g, '') }));
       // "Write this article" from the prepared brief: the article follows it.

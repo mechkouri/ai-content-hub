@@ -169,3 +169,25 @@ describe('articles worth linking to', () => {
     expect(lib.linkableArticles({ ...me, title: 'Un', keyword: '' }, many)).toEqual([]);
   });
 });
+
+describe('writing an article from a strategy', () => {
+  const { strategyArticleLink } = require('../../web/src/lib/seo-plan') as {
+    strategyArticleLink: (title: string, s: unknown) => string;
+  };
+  const strategy = {
+    type: 'aeo',
+    goal: 'Be quoted for 7 questions',
+    steps: ['Open with a short answer', 'x'.repeat(600)],
+  };
+
+  it('carries the goal and steps as writing instructions, without figures', () => {
+    const params = new URL(strategyArticleLink('Titre', strategy), 'https://a.example')
+      .searchParams;
+    expect(params.get('topic')).toBe('Titre');
+    const instructions = params.get('instructions')!;
+    expect(instructions).toContain('Be quoted for questions');
+    expect(instructions).toContain('Open with a short answer');
+    expect(instructions).not.toMatch(/\d/);
+    expect(instructions.length).toBeLessThanOrEqual(500);
+  });
+});
