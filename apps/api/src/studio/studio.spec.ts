@@ -787,6 +787,25 @@ describe('content studio API', () => {
       );
     });
 
+    it('keeps trusting a verified link when the article is checked and saved again', async () => {
+      service().linkDeps = answering(['good.example']);
+      nextRaw = { usedFacts: ['F1'], content: proposed() };
+      const { piece } = (await generate({ sourceId: SRC, kind: 'ARTICLE' }).expect(201)).body;
+      const added = { ...piece.content, conclusion: 'See https://new.example/page.' };
+      for (const expected of [['https://new.example/page'], ['https://new.example/page']]) {
+        const saved = await service().update(piece.organizationId, piece.id, added, U_EDITOR);
+        const flagged = (saved as any).piece.warnings.filter((w: any) => w.type === 'url');
+        expect(flagged.map((w: any) => w.value)).toEqual(expected);
+      }
+      // Articles written before the verified addresses were remembered.
+      const old = pieces.find((p) => p.id === piece.id);
+      delete old.options.verifiedUrls;
+      old.warnings = [];
+      old.content = piece.content;
+      const checked = await service().check(piece.organizationId, piece.id, piece.content);
+      expect(checked.warnings.filter((w) => w.type === 'url')).toEqual([]);
+    });
+
     it('writes the article without links when none can be confirmed', async () => {
       service().linkDeps = answering([]);
       nextRaw = { usedFacts: ['F1'], content: proposed() };
