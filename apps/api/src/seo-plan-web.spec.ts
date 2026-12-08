@@ -202,5 +202,6 @@ describe('the weekly list', () => {
     const plan = { strategies: [s(['A one', 'A two']), s(['B one'])], articles: [] };
     expect(weeklyItems(plan).map((i) => i.title)).toEqual(['A one', 'B one', 'A two']);
     expect(weeklyItems({ articles: [{ title: 'Planned' }] })[0].title).toBe('Planned');
+    expect(weeklyItems({ articles: [{ title: 'Bakery in [city]' }] })).toEqual([]);
   });
 });

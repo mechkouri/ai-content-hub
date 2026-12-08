@@ -219,8 +219,11 @@ export function weeklyItems(plan: {
       if (s.content[i]) items.push({ title: s.content[i], instructions: strategyInstructions(s) });
   if (!items.length)
     items.push(...plan.articles.map((a) => ({ title: a.title, instructions: '' })));
-  return items
-    .map((i) => ({ ...i, title: i.title.trim().slice(0, 150) }))
-    .filter((i) => i.title.length >= 3)
-    .slice(0, 30);
+  return (
+    items
+      .map((i) => ({ ...i, title: i.title.trim().slice(0, 150) }))
+      // A title with a blank to fill, such as "[city]", must not be written as it is.
+      .filter((i) => i.title.length >= 3 && !/[.*]/.test(i.title))
+      .slice(0, 30)
+  );
 }
