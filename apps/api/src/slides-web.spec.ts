@@ -386,3 +386,16 @@ describe('Facebook and LinkedIn pictures from the same templates', () => {
     expect(more.picturesWanted('FACEBOOK', post)).toBe(true);
   });
 });
+
+describe('one picture is not plural', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { en, fr } = require('../../web/src/lib/i18n/messages') as Record<
+    string,
+    Record<string, string>
+  >;
+  it('has a wording for exactly one', () => {
+    expect(en['sl.noneOne']).toBe('This post has 1 picture to make and none yet.');
+    expect(en['sl.downloadOne']).toBe('Download the picture');
+    expect(fr['sl.downloadOne']).toBe('Télécharger l’image');
+  });
+});
