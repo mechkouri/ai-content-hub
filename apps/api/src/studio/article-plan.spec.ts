@@ -32,7 +32,7 @@ function make() {
     },
   };
   const studio = { generate: jest.fn().mockResolvedValue({ piece: { id: 'c1' } }) };
-  const service = new ArticlePlanService(prisma as any, studio as any);
+  const service = new ArticlePlanService(prisma as any, studio as any, {} as any);
   return { service, studio, prisma, row: () => row };
 }
 
@@ -84,5 +84,52 @@ describe('weekly drafts from a strategy', () => {
     await service.runDue(NOW);
     expect(studio.generate).not.toHaveBeenCalled();
     expect(row().enabled).toBe(false);
+  });
+});
+
+describe('a calendar with dates', () => {
+  const dated = {
+    sourceId: 's1',
+    language: 'fr' as const,
+    items: [
+      {
+        title: 'Premier guide',
+        instructions: '',
+        keyword: 'guide haccp',
+        metaTitle: 'Guide HACCP',
+        metaDescription: 'Le guide.',
+        date: '2026-12-10',
+      },
+      { title: 'Second guide', instructions: '', date: '2026-12-11' },
+      { title: 'Troisième guide', instructions: '', date: '2026-12-11' },
+    ],
+  };
+  const at = (day: string) => new Date(`${day}T06:00:00Z`);
+
+  it('writes each article on its day, one a day at most, with its keyword and meta tags', async () => {
+    const { service, studio, row } = make();
+    await service.save('org1', 'u1', dated, NOW);
+    expect(row().nextRunAt).toEqual(at('2026-12-10'));
+    await service.runDue(NOW);
+    expect(studio.generate).not.toHaveBeenCalled();
+    await service.runDue(at('2026-12-10'));
+    expect(studio.generate.mock.calls[0][2].options).toMatchObject({
+      primaryKeyword: 'guide haccp',
+      seoTitle: 'Guide HACCP',
+      metaDescription: 'Le guide.',
+    });
+    expect(row().nextRunAt).toEqual(at('2026-12-11'));
+    await service.runDue(at('2026-12-11'));
+    expect(row().nextRunAt).toEqual(at('2026-12-12'));
+  });
+
+  it('keeps what was already written when the table is saved again', async () => {
+    const { service, row } = make();
+    await service.save('org1', 'u1', dated, NOW);
+    await service.runDue(at('2026-12-10'));
+    await service.save('org1', 'u1', dated, at('2026-12-10'));
+    expect(row().items[0]).toMatchObject({ status: 'done', contentId: 'c1' });
+    expect(row().items[1].status).toBe('pending');
+    expect(row().nextRunAt).toEqual(at('2026-12-11'));
   });
 });

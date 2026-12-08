@@ -1,4 +1,15 @@
-import { Body, Controller, Delete, Get, Param, Patch, Put, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { z } from 'zod';
 import { AuthGuard } from '../auth/auth.guard';
 import { AuthenticatedRequest } from '../auth/auth.types';
@@ -16,10 +27,22 @@ const planInput = z.object({
       z.object({
         title: z.string().trim().min(3).max(150),
         instructions: z.string().trim().max(500).default(''),
+        keyword: z.string().trim().max(80).optional(),
+        metaTitle: z.string().trim().max(90).optional(),
+        metaDescription: z.string().trim().max(200).optional(),
+        date: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .refine((d) => !Number.isNaN(Date.parse(d)))
+          .optional(),
       }),
     )
     .min(1)
-    .max(30),
+    .max(60),
+});
+const suggestInput = z.object({
+  language: z.enum(LANGUAGES),
+  titles: z.array(z.string().trim().min(3).max(150)).min(1).max(30),
 });
 
 @Controller('organizations/:orgId/article-plan')
@@ -34,6 +57,14 @@ export class ArticlePlanController {
   @RequirePermission('content:read')
   async get(@Param('orgId') orgId: string) {
     return { plan: await this.plans.get(orgId) };
+  }
+
+  /** Keyword and meta tags for titles, in one AI generation. Saves nothing. */
+  @Post('suggest')
+  @RequirePermission('ai:use')
+  suggest(@Param('orgId') orgId: string, @Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    const { titles, language } = parseBody(suggestInput, body);
+    return this.plans.suggest(orgId, req.user.id, titles, language);
   }
 
   @Put()

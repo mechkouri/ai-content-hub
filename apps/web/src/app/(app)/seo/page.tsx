@@ -10,7 +10,7 @@ import { useI18n } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
 import { SiteReport } from '@/components/seo/site-report';
 import { Strategies } from '@/components/seo/strategies';
-import { WeeklyDrafts } from '@/components/seo/weekly-drafts';
+import { ContentCalendar } from '@/components/seo/content-calendar';
 import { briefLink } from '@/lib/seo-brief';
 import { StatusBadge } from '@/components/studio/status-badge';
 import {
@@ -325,7 +325,7 @@ export default function SeoPlanPage() {
       {report && currentOrgId && <SiteReport report={report} orgId={currentOrgId} />}
 
       {currentOrgId && (
-        <WeeklyDrafts
+        <ContentCalendar
           key={currentOrgId}
           orgId={currentOrgId}
           plan={plan}
