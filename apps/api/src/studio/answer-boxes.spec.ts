@@ -54,3 +54,20 @@ describe('answer boxes for an article already written', () => {
     expect(out.article.sections[3].body).toContain('> Valable');
   });
 });
+
+describe('answer boxes are new wording, not a copy', () => {
+  const body =
+    'Avec la traçabilité regroupée au même endroit, vous ne reconstituez plus rien de mémoire, vous consultez simplement le registre numérique de la cuisine.';
+  const one = { sections: [{ heading: 'Traçabilité', body }] };
+
+  it('asks for the answer in other words', () => {
+    expect(answerBoxPrompt(one, [0], 'fr').prompt).toContain('your own words');
+  });
+
+  it('refuses a box that repeats the sentences of its section', () => {
+    expect(addAnswerBoxes(one, [0], [{ section: 1, answer: body }]).added).toBe(0);
+    const reworded =
+      'Un suivi centralisé permet de retrouver chaque information dans un seul outil, sans devoir se rappeler ce qui a été fait ni fouiller les papiers.';
+    expect(addAnswerBoxes(one, [0], [{ section: 1, answer: reworded }]).added).toBe(1);
+  });
+});

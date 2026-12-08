@@ -638,7 +638,7 @@ export class StudioService {
     const { system, prompt, maxTokens } = answerBoxPrompt(article, wanted, piece.language);
     const out = await this.ai.generateJson(
       { orgId, userId },
-      { step: 'write', system, prompt, maxTokens, temperature: 0.3, schema: answerBoxSchema },
+      { step: 'write', system, prompt, maxTokens, temperature: 0.7, schema: answerBoxSchema },
     );
     const { org, brand, verified } = await this.context(orgId, piece.sourceId);
     const known = this.corpus(verified, org, brand, {});
