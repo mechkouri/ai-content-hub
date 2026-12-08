@@ -170,3 +170,17 @@ describe('a document for each row', () => {
     expect(out.items[0].sourceId).toBe(id);
   });
 });
+
+describe('a draft cut off by a restart', () => {
+  it('is tried again within the hour, not a week later', async () => {
+    const { service, studio, prisma, row } = make();
+    await service.save('org1', 'u1', input, NOW);
+    // The server stops while the article is being written: nothing is saved after the claim.
+    prisma.membership.findFirst.mockRejectedValueOnce(new Error('restart'));
+    await service.runDue(NOW);
+    expect(row().nextRunAt.getTime()).toBeLessThanOrEqual(NOW.getTime() + 3_600_000);
+    await service.runDue(new Date(NOW.getTime() + 3_600_000));
+    expect(studio.generate).toHaveBeenCalledTimes(1);
+    expect(row().items[0].status).toBe('done');
+  });
+});

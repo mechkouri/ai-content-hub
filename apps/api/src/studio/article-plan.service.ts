@@ -9,6 +9,8 @@ import { StudioService } from './studio.service';
 export const EVERY_DAYS = 7;
 const MAX_TRIES = 3;
 const DAY = 86_400_000;
+/** How long a draft being written is held. A server that stops meanwhile only delays it this long. */
+const HOLD_MS = 3_600_000;
 
 export interface PlanRow {
   title: string;
@@ -128,7 +130,7 @@ export class ArticlePlanService {
       // Claimed first, so two runs at the same moment never write the same article twice.
       const claim = await this.prisma.articlePlan.updateMany({
         where: { id: plan.id, enabled: true, nextRunAt: { lte: now } },
-        data: { nextRunAt: new Date(now.getTime() + EVERY_DAYS * DAY) },
+        data: { nextRunAt: new Date(now.getTime() + HOLD_MS) },
       });
       if (claim.count) {
         await this.write(plan, now).catch((e) =>
@@ -195,7 +197,7 @@ export class ArticlePlanService {
         ? { nextRunAt: new Date(now.getTime() + DAY) }
         : next?.date
           ? { nextRunAt: later(dayOf(next.date), tomorrow) }
-          : {}),
+          : { nextRunAt: new Date(now.getTime() + EVERY_DAYS * DAY) }),
     });
   }
 }

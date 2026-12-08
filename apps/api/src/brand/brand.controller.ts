@@ -106,7 +106,8 @@ export class BrandController {
       'Content-Type': asset.mimeType,
       'Content-Length': String(data.length),
       'X-Content-Type-Options': 'nosniff',
-      'Cache-Control': 'private, max-age=300',
+      // An uploaded picture never changes.
+      'Cache-Control': 'private, max-age=31536000, immutable',
       'Content-Security-Policy': "default-src 'none'; sandbox",
     });
     res.send(data);

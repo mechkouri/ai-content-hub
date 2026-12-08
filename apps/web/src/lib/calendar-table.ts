@@ -130,6 +130,12 @@ export function spreadDates<T extends { date: string }>(
   });
 }
 
+/** Today (or any day) as the person sees it, not in UTC. */
+export function localIsoDate(d: Date): string {
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
 /** A file to fill in. French and Arabic spreadsheets expect semicolons. */
 export function templateCsv(headers: string[], separator: ',' | ';'): string {
   return `﻿${headers.map((h) => `"${h.replace(/"/g, '""')}"`).join(separator)}\r\n`;
@@ -138,4 +144,33 @@ export function templateCsv(headers: string[], separator: ',' | ';'): string {
 /** The message for a count: singular wording only for exactly one. */
 export function countKey<K extends 'cal.confirm' | 'cal.imported'>(base: K, n: number) {
   return `${base}${n === 1 ? 'One' : 'Many'}` as `${K}One` | `${K}Many`;
+}
+
+const csvCell = (v: string) => `"${v.replace(/"/g, '""')}"`;
+
+/** The table as a file the person can keep or edit, and upload again. */
+export function calendarCsv(
+  headers: string[],
+  rows: Pick<CalendarRow, 'date' | 'keyword' | 'title' | 'metaTitle' | 'metaDescription'>[],
+  separator: ',' | ';',
+): string {
+  const lines = rows.map((r) =>
+    [r.date, r.keyword, r.title, r.metaTitle, r.metaDescription]
+      .map((v) => csvCell(v ?? ''))
+      .join(separator),
+  );
+  return templateCsv(headers, separator) + lines.map((l) => `${l}\r\n`).join('');
+}
+
+/** Articles still to write, by day, while the schedule runs: shown on the main calendar. */
+export function plannedByDay(
+  plan: { enabled: boolean; items: { title: string; date?: string; status?: string }[] } | null,
+): Map<string, string[]> {
+  const days = new Map<string, string[]>();
+  if (!plan?.enabled) return days;
+  for (const i of plan.items) {
+    if (i.status !== 'pending' || !i.date) continue;
+    days.set(i.date, [...(days.get(i.date) ?? []), i.title]);
+  }
+  return days;
 }
