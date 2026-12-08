@@ -9,6 +9,7 @@ import { ApprovalBadge, ReviewHistory } from '@/components/studio/approval';
 import { PublishPanel } from '@/components/channels/publish-panel';
 import { ImagesPanel } from '@/components/studio/images-panel';
 import { SlideCarousel } from '@/components/studio/slide-carousel';
+import { picturesWanted, slidePost } from '@/lib/design/slides';
 import { SocialFromArticle } from '@/components/studio/social-from-article';
 import { WebsiteCopy } from '@/components/studio/website-copy';
 import { ScheduleBox } from '@/components/studio/schedule-box';
@@ -333,6 +334,22 @@ export default function ContentDetailPage() {
   );
   const languagesLeft = Object.keys(LANG_LABELS).filter((l) => l !== piece.language);
   const props = { warnings, disabled: !canWrite };
+  // Instagram, Facebook and LinkedIn all get pictures made from the brand template.
+  const carousel = currentOrgId && piece.kind !== 'ARTICLE' && (
+    <SlideCarousel
+      key={piece.id}
+      orgId={currentOrgId}
+      contentId={piece.id}
+      content={slidePost(piece.kind, draft)}
+      canMake={canWrite}
+      autoMake={autoSlides && picturesWanted(piece.kind, draft)}
+      version={reloads}
+      onChanged={async () => {
+        setSlidesMade((n) => n + 1);
+        await load();
+      }}
+    />
+  );
 
   return (
     <div className="space-y-4">
@@ -523,25 +540,7 @@ export default function ContentDetailPage() {
 
         <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
           {piece.kind === 'INSTAGRAM' && currentOrgId && (
-            <InstagramPreview
-              p={draft as InstagramContent}
-              org={orgName}
-              pictures={
-                <SlideCarousel
-                  key={piece.id}
-                  orgId={currentOrgId}
-                  contentId={piece.id}
-                  content={draft as InstagramContent}
-                  canMake={canWrite}
-                  autoMake={autoSlides}
-                  version={reloads}
-                  onChanged={async () => {
-                    setSlidesMade((n) => n + 1);
-                    await load();
-                  }}
-                />
-              }
-            />
+            <InstagramPreview p={draft as InstagramContent} org={orgName} pictures={carousel} />
           )}
           <section className={`card p-4 ${warnings.length ? 'ring-2 ring-amber-300' : ''}`}>
             <h2 className="text-sm font-display text-base font-semibold">
@@ -712,10 +711,10 @@ export default function ContentDetailPage() {
           )}
 
           {piece.kind === 'FACEBOOK' && (
-            <FacebookPreview p={draft as FacebookContent} org={orgName} />
+            <FacebookPreview p={draft as FacebookContent} org={orgName} pictures={carousel} />
           )}
           {piece.kind === 'LINKEDIN' && (
-            <LinkedinPreview p={draft as LinkedinContent} org={orgName} />
+            <LinkedinPreview p={draft as LinkedinContent} org={orgName} pictures={carousel} />
           )}
 
           {piece.kind === 'ARTICLE' && currentOrgId && (

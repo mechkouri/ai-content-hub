@@ -302,3 +302,87 @@ describe('the Warm theme', () => {
     expect(lib.slideNumber(name)).toBe(2);
   });
 });
+
+describe('Facebook and LinkedIn pictures from the same templates', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const more = require('../../web/src/lib/design/slides') as {
+    slidePost: (
+      kind: string,
+      c: any,
+    ) => {
+      caption: string;
+      carousel: Slide[];
+      cta: string;
+      imageBrief: string;
+      altText: string;
+    };
+    picturesWanted: (kind: string, c: any) => boolean;
+    pageAfterWriting: (m: { kind: string; id: string }) => string;
+  };
+  const post = {
+    postText:
+      'Nouvelle formation HACCP à Casablanca! Inscrivez-vous vite.\n\nLe programme couvre les sept principes.\n\nPlaces limitées.\n\n#haccp #formation',
+    cta: 'Réservez votre place',
+    images: [
+      { brief: 'a clean professional kitchen', altText: 'Une cuisine propre' },
+      { brief: 'a trainer', altText: 'Un formateur' },
+    ],
+    hashtags: ['#haccp'],
+  };
+
+  it('makes one picture per picture idea, with the key lines of the post on them', () => {
+    const s = more.slidePost('FACEBOOK', post);
+    expect(s.carousel).toEqual([
+      { headline: 'Nouvelle formation HACCP à Casablanca!', body: '' },
+      { headline: 'Le programme couvre les sept principes.', body: 'Réservez votre place' },
+    ]);
+    expect(s).toMatchObject({
+      caption: post.postText,
+      cta: post.cta,
+      imageBrief: 'a clean professional kitchen',
+      altText: 'Une cuisine propre',
+    });
+  });
+
+  it('always makes at least one picture and at most four', () => {
+    expect(more.slidePost('LINKEDIN', { ...post, images: [], imageMode: 'text' }).carousel).toEqual(
+      [{ headline: 'Nouvelle formation HACCP à Casablanca!', body: 'Réservez votre place' }],
+    );
+    const six = Array.from({ length: 6 }, () => post.images[0]);
+    const many = more.slidePost('FACEBOOK', {
+      ...post,
+      postText: 'Un. Deux.\n\nTrois.\n\nQuatre.\n\nCinq.\n\nSix.',
+      images: six,
+    }).carousel;
+    expect(many.map((s) => s.headline)).toEqual(['Un.', 'Trois.', 'Quatre.', 'Cinq.']);
+  });
+
+  it('keeps a long first line short enough for a picture', () => {
+    const long = `${'mot '.repeat(40)}fin.`;
+    const [cover] = more.slidePost('FACEBOOK', { ...post, postText: long }).carousel;
+    expect(cover.headline.length).toBeLessThanOrEqual(90);
+    expect(cover.headline.endsWith('…')).toBe(true);
+  });
+
+  it('leaves an Instagram post as it is', () => {
+    const ig = {
+      caption: 'c',
+      carousel: [{ headline: 'h', body: 'b' }],
+      cta: '',
+      imageBrief: 'x',
+      altText: 'y',
+      hashtags: [],
+    };
+    expect(more.slidePost('INSTAGRAM', ig)).toBe(ig);
+  });
+
+  it('makes the pictures right after writing, unless LinkedIn chose text only', () => {
+    expect(more.pageAfterWriting({ kind: 'FACEBOOK', id: 'p1' })).toBe('/studio/p1?slides=1');
+    expect(more.pageAfterWriting({ kind: 'LINKEDIN', id: 'p1' })).toBe('/studio/p1?slides=1');
+    expect(more.pageAfterWriting({ kind: 'INSTAGRAM', id: 'p1' })).toBe('/studio/p1?slides=1');
+    expect(more.pageAfterWriting({ kind: 'ARTICLE', id: 'p1' })).toBe('/studio/p1?pictures=1');
+    expect(more.picturesWanted('LINKEDIN', { ...post, imageMode: 'text' })).toBe(false);
+    expect(more.picturesWanted('LINKEDIN', { ...post, imageMode: 'image' })).toBe(true);
+    expect(more.picturesWanted('FACEBOOK', post)).toBe(true);
+  });
+});

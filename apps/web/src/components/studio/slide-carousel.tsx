@@ -4,15 +4,15 @@ import { ChevronLeft, ChevronRight, Download, Loader2, Pencil, Sparkles } from '
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AuthImage } from '@/components/auth-image';
-import { apiBlob, apiFetch, ContentImage, InstagramContent } from '@/lib/api';
+import { apiBlob, apiFetch, ContentImage } from '@/lib/api';
 import { makeSlides } from '@/lib/design/slide-actions';
-import { slideNumber, slidesOf, slideTheme, Theme, THEMES } from '@/lib/design/slides';
+import { SlidePost, slideNumber, slidesOf, slideTheme, Theme, THEMES } from '@/lib/design/slides';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
 import { slideEntryName, zipFiles, zipName } from '@/lib/zip';
 
-/** The pictures of an Instagram post, as people will swipe them, with a way to make and to edit them. */
+/** The pictures of a social post (Instagram, Facebook or LinkedIn), as people will swipe them, with a way to make and to edit them. */
 export function SlideCarousel({
   orgId,
   contentId,
@@ -24,7 +24,7 @@ export function SlideCarousel({
 }: {
   orgId: string;
   contentId: string;
-  content: InstagramContent;
+  content: SlidePost;
   canMake: boolean;
   /** True right after the post was written: the slides are made without being asked. */
   autoMake: boolean;

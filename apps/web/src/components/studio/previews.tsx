@@ -125,7 +125,16 @@ function ImageGrid({ images }: { images: ImageIdea[] }) {
   );
 }
 
-export function FacebookPreview({ p, org }: { p: FacebookContent; org: string }) {
+export function FacebookPreview({
+  p,
+  org,
+  pictures,
+}: {
+  p: FacebookContent;
+  org: string;
+  /** The real pictures, made from the brand template; without them, placeholders show the ideas. */
+  pictures?: ReactNode;
+}) {
   const t = useT();
   return (
     <Frame label={t('prev.facebook')}>
@@ -142,7 +151,7 @@ export function FacebookPreview({ p, org }: { p: FacebookContent; org: string })
         </p>
         {p.link && <p className="mt-2 truncate text-sm text-brand">{p.link}</p>}
         <Hash tags={p.hashtags} className="text-brand" />
-        <ImageGrid images={p.images} />
+        {pictures ?? <ImageGrid images={p.images} />}
         {p.cta && (
           <p className="mt-3 rounded-lg bg-slate-100 px-3 py-2 text-sm font-semibold" dir="auto">
             {p.cta}
@@ -153,7 +162,16 @@ export function FacebookPreview({ p, org }: { p: FacebookContent; org: string })
   );
 }
 
-export function LinkedinPreview({ p, org }: { p: LinkedinContent; org: string }) {
+export function LinkedinPreview({
+  p,
+  org,
+  pictures,
+}: {
+  p: LinkedinContent;
+  org: string;
+  /** The real pictures, made from the brand template; without them, placeholders show the ideas. */
+  pictures?: ReactNode;
+}) {
   const t = useT();
   return (
     <Frame label={t('prev.linkedin')}>
@@ -169,7 +187,7 @@ export function LinkedinPreview({ p, org }: { p: LinkedinContent; org: string })
           {p.postText}
         </p>
         <Hash tags={p.hashtags} className="text-[#0a66c2]" />
-        {p.imageMode !== 'text' && <ImageGrid images={p.images} />}
+        {pictures ?? (p.imageMode !== 'text' && <ImageGrid images={p.images} />)}
         {p.cta && (
           <p className="mt-3 text-sm font-semibold text-[#0a66c2]" dir="auto">
             {p.cta}

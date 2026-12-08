@@ -33,10 +33,10 @@ import { useI18n } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
 import { createDrafts } from '@/lib/quick-create';
 import { readBriefHandoff, SeoBrief } from '@/lib/seo-brief';
+import { pageAfterWriting } from '@/lib/design/slides';
 
-/** A new Instagram post makes its slides, and a new article its pictures, as soon as it opens. */
-const pageOf = (m: { kind: ContentKind; id: string }) =>
-  `/studio/${m.id}${m.kind === 'INSTAGRAM' ? '?slides=1' : m.kind === 'ARTICLE' ? '?pictures=1' : ''}`;
+/** A new social post makes its pictures, and a new article its own, as soon as it opens. */
+const pageOf = (m: { kind: ContentKind; id: string }) => pageAfterWriting(m);
 
 const FILE_TYPES =
   '.pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
