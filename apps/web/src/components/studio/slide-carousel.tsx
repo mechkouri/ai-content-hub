@@ -209,7 +209,11 @@ export function SlideCarousel({
             ) : (
               <Download size={15} aria-hidden />
             )}{' '}
-            {saving ? t('sl.downloading') : t('sl.downloadAll', { n: total })}
+            {saving
+              ? t('sl.downloading')
+              : total === 1
+                ? t('sl.downloadOne')
+                : t('sl.downloadAll', { n: total })}
           </button>
           {canMake && ours && (
             <div className="space-y-2 border-t border-slate-200 pt-2">
@@ -242,7 +246,9 @@ export function SlideCarousel({
           ) : (
             <>
               <p className="text-sm text-slate-600">
-                {t('sl.none', { n: slidesOf(content).length })}
+                {slidesOf(content).length === 1
+                  ? t('sl.noneOne')
+                  : t('sl.none', { n: slidesOf(content).length })}
               </p>
               {canMake && picker}
               {canMake && (
