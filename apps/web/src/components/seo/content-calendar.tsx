@@ -13,6 +13,7 @@ import {
   rowsFromSheet,
   spreadDates,
   templateCsv,
+  countKey,
 } from '@/lib/calendar-table';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
@@ -128,7 +129,7 @@ export function ContentCalendar({
       setRows((all) =>
         [...all, ...found.map((r, i) => (r.date ? r : dated[i]))].slice(0, MAX_ROWS),
       );
-      setMessage(t('cal.imported', { n: found.length }));
+      setMessage(t(countKey('cal.imported', found.length), { n: found.length }));
     });
   }
 
@@ -370,7 +371,7 @@ export function ContentCalendar({
             disabled={busy || !sourceId || !ready.length}
             onClick={confirm}
           >
-            {t('cal.confirm', { n: ready.length })}
+            {t(countKey('cal.confirm', ready.length), { n: ready.length })}
           </button>
         </div>
       )}

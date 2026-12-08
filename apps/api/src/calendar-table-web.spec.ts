@@ -57,3 +57,17 @@ describe('the content calendar file', () => {
     expect(lib.parseCsv(lib.templateCsv(['Date', 'Titre'], ';'))).toEqual([['Date', 'Titre']]);
   });
 });
+
+describe('calendar counts', () => {
+  const { en } = require('../../web/src/lib/i18n/messages') as {
+    en: Record<string, string>;
+  };
+
+  it('uses the singular wording for exactly one', () => {
+    const count = (lib as any).countKey;
+    expect(count('cal.confirm', 1)).toBe('cal.confirmOne');
+    expect(count('cal.imported', 2)).toBe('cal.importedMany');
+    expect(en['cal.confirmOne']).toBe('Confirm the calendar ({n} article)');
+    expect(en['cal.importedOne']).toBe('{n} row added. Check it, then confirm.');
+  });
+});

@@ -132,3 +132,8 @@ export function spreadDates<T extends { date: string }>(
 export function templateCsv(headers: string[], separator: ',' | ';'): string {
   return `﻿${headers.map((h) => `"${h.replace(/"/g, '""')}"`).join(separator)}\r\n`;
 }
+
+/** The message for a count: singular wording only for exactly one. */
+export function countKey<K extends 'cal.confirm' | 'cal.imported'>(base: K, n: number) {
+  return `${base}${n === 1 ? 'One' : 'Many'}` as `${K}One` | `${K}Many`;
+}
