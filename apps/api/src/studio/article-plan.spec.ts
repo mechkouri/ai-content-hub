@@ -1,3 +1,4 @@
+import { planInput } from './article-plan.controller';
 import { ArticlePlanService } from './article-plan.service';
 
 const NOW = new Date('2026-12-08T10:00:00Z');
@@ -13,7 +14,9 @@ function make() {
   const prisma = {
     source: {
       findFirst: jest.fn(async ({ where }: any) =>
-        where.organizationId === 'org1' && where.id === 's1' ? { id: 's1' } : null,
+        where.organizationId === 'org1' && ['s1', 's2'].includes(where.id)
+          ? { id: where.id }
+          : null,
       ),
     },
     membership: { findFirst: jest.fn().mockResolvedValue({ id: 'm' }) },
@@ -131,5 +134,39 @@ describe('a calendar with dates', () => {
     expect(row().items[0]).toMatchObject({ status: 'done', contentId: 'c1' });
     expect(row().items[1].status).toBe('pending');
     expect(row().nextRunAt).toEqual(at('2026-12-11'));
+  });
+});
+
+describe('a document for each row', () => {
+  const rows = {
+    ...input,
+    items: [
+      { title: 'Premier guide', instructions: '', sourceId: 's2' },
+      { title: 'Second guide', instructions: '' },
+    ],
+  };
+
+  it('writes a row from its own document, and the others from the calendar’s', async () => {
+    const { service, studio } = make();
+    await service.save('org1', 'u1', rows, NOW);
+    await service.runDue(NOW);
+    await service.runDue(days(7));
+    expect(studio.generate.mock.calls.map((c) => c[2].sourceId)).toEqual(['s2', 's1']);
+  });
+
+  it('refuses a row pointing at another organization’s document', async () => {
+    const { service } = make();
+    const bad = { ...input, items: [{ title: 'Guide', instructions: '', sourceId: 'other' }] };
+    await expect(service.save('org1', 'u1', bad, NOW)).rejects.toThrow('Document not found');
+  });
+
+  it('keeps the row’s document when the request is read', () => {
+    const id = '3f2b8c1e-9a4d-4e7b-8c2a-1d5e6f7a8b9c';
+    const out = planInput.parse({
+      sourceId: id,
+      language: 'fr',
+      items: [{ title: 'Guide', sourceId: id }],
+    });
+    expect(out.items[0].sourceId).toBe(id);
   });
 });

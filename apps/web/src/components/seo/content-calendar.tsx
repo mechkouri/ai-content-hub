@@ -190,6 +190,8 @@ export function ContentCalendar({
             metaTitle: r.metaTitle.trim() || undefined,
             metaDescription: r.metaDescription.trim() || undefined,
             date: r.date || undefined,
+            // A document deleted since then falls back to the calendar's one.
+            sourceId: documents.find((d) => d.id === r.sourceId)?.id,
           })),
         }),
       });
@@ -270,6 +272,7 @@ export function ContentCalendar({
                     {column(c)}
                   </th>
                 ))}
+                <th className="p-1 text-start font-semibold">{t('cal.rowDocument')}</th>
                 <th className="p-1 text-start font-semibold">{t('cal.status')}</th>
               </tr>
             </thead>
@@ -290,6 +293,22 @@ export function ContentCalendar({
                       />
                     </td>
                   ))}
+                  <td className="p-1">
+                    <select
+                      className="input w-48"
+                      aria-label={`${t('cal.rowDocument')} ${i + 1}`}
+                      value={r.sourceId ?? ''}
+                      disabled={!canWrite || r.status === 'done'}
+                      onChange={(e) => change(i, 'sourceId', e.target.value)}
+                    >
+                      <option value="">{t('cal.sameDocument')}</option>
+                      {documents.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.title}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
                   <td className="whitespace-nowrap p-1">
                     {r.contentId ? (
                       <Link href={`/studio/${r.contentId}`} className="text-brand underline">

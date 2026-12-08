@@ -6,6 +6,8 @@ export interface CalendarRow {
   metaTitle: string;
   metaDescription: string;
   instructions: string;
+  /** This row's own facts; empty means the calendar's document. */
+  sourceId?: string;
 }
 
 export const RHYTHMS = { daily: [1], three: [2, 2, 3], two: [3, 4], weekly: [7] } as const;
