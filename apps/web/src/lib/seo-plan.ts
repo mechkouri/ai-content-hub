@@ -223,7 +223,7 @@ export function weeklyItems(plan: {
     items
       .map((i) => ({ ...i, title: i.title.trim().slice(0, 150) }))
       // A title with a blank to fill, such as "[city]", must not be written as it is.
-      .filter((i) => i.title.length >= 3 && !/[.*]/.test(i.title))
+      .filter((i) => i.title.length >= 3 && !/\[.*\]/.test(i.title))
       .slice(0, 30)
   );
 }
