@@ -32,6 +32,7 @@ const ENTRIES: readonly Entry[] = [
     'Les encadrés réponse sont réservés aux articles.',
     'مربعات الإجابة للمقالات فقط.',
   ],
+  ['Tables are for articles.', 'Les tableaux sont réservés aux articles.', 'الجداول للمقالات فقط.'],
   // ---- AI
   [
     'The server cannot store keys yet (missing ENCRYPTION_KEY).',

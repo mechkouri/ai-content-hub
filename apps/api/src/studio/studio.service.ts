@@ -29,6 +29,7 @@ import {
   answerBoxSchema,
   sectionsWithoutBox,
 } from './answer-boxes';
+import { addTable, hasTable, tablePrompt, tableSchema } from './article-table';
 import { briefOf, buildSeoPrompt, SeoField, seoSuggestionSchema, usable } from './seo-assist';
 import { protectPictures, restorePictures } from './translation-pictures';
 import {
@@ -648,6 +649,33 @@ export class StudioService {
       out.data.answers as { section: number; answer: string }[],
       (text, i) =>
         findUnsupportedClaims({ text }, [...known, article.sections[i].body]).length === 0,
+    );
+    return { content: result.article, added: result.added };
+  }
+
+  /** One table summing up the text being edited, if it has none. Saves nothing. */
+  async summaryTable(orgId: string, userId: string, id: string, rawContent: unknown) {
+    const piece = await this.find(orgId, id);
+    if (piece.kind !== ContentKind.ARTICLE)
+      throw new BadRequestException('Tables are for articles.');
+    const parsed = schemaFor('ARTICLE').safeParse(rawContent);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    const article = parsed.data as ArticleContent;
+    if (hasTable(article)) return { content: article, added: 0 };
+    const { system, prompt, maxTokens } = tablePrompt(article, piece.language);
+    const out = await this.ai.generateJson(
+      { orgId, userId },
+      { step: 'write', system, prompt, maxTokens, temperature: 0.3, schema: tableSchema },
+    );
+    const { org, brand, verified } = await this.context(orgId, piece.sourceId);
+    const known = [
+      ...this.corpus(verified, org, brand, {}),
+      ...article.sections.map((s) => s.body),
+    ];
+    const result = addTable(
+      article,
+      out.data as Parameters<typeof addTable>[1],
+      (text) => findUnsupportedClaims({ text }, known).length === 0,
     );
     return { content: result.article, added: result.added };
   }

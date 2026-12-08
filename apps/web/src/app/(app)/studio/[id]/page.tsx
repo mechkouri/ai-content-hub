@@ -483,6 +483,12 @@ export default function ContentDetailPage() {
                   article={draft as ArticleContent}
                   onChange={setDraft}
                 />
+                <ArticleImprover
+                  kind="table"
+                  url={`${base}/summary-table`}
+                  article={draft as ArticleContent}
+                  onChange={setDraft}
+                />
               </div>
             )}
             <div className="mt-4">
