@@ -1,6 +1,8 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { AiService } from '../ai/ai.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { cleanMetaIdeas, metaIdeasPrompt, metaIdeasSchema } from './meta-ideas';
 import { Language, optionsSchema } from './content-schemas';
 import { StudioService } from './studio.service';
 
@@ -8,9 +10,17 @@ export const EVERY_DAYS = 7;
 const MAX_TRIES = 3;
 const DAY = 86_400_000;
 
-export interface PlanItem {
+export interface PlanRow {
   title: string;
   instructions: string;
+  keyword?: string;
+  metaTitle?: string;
+  metaDescription?: string;
+  /** YYYY-MM-DD. Rows without one are written a week apart. */
+  date?: string;
+}
+
+export interface PlanItem extends PlanRow {
   status: 'pending' | 'done' | 'failed';
   tries?: number;
   contentId?: string;
@@ -19,11 +29,15 @@ export interface PlanItem {
 export interface ArticlePlanInput {
   sourceId: string;
   language: Language;
-  items: { title: string; instructions: string }[];
+  items: PlanRow[];
 }
 
+/** The morning of the planned day. */
+const dayOf = (date: string) => new Date(`${date}T06:00:00Z`);
+const later = (a: Date, b: Date) => (a > b ? a : b);
+
 /**
- * Writes one article a week from the titles of a strategy. It only ever writes drafts, through the same code as the
+ * Writes one article on each planned day (or one a week) from the titles of a strategy. It only ever writes drafts, through the same code as the
  * button (facts check included): a person still reviews, approves and publishes.
  */
 @Injectable()
@@ -33,6 +47,7 @@ export class ArticlePlanService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly studio: StudioService,
+    private readonly ai: AiService,
   ) {}
 
   get(orgId: string) {
@@ -46,12 +61,22 @@ export class ArticlePlanService {
       select: { id: true },
     });
     if (!source) throw new NotFoundException('Document not found');
+    // Saving the table again keeps what was already written.
+    const before = ((await this.get(orgId))?.items ?? []) as unknown as PlanItem[];
+    const items: PlanItem[] = input.items.map((row) => {
+      const done = before.find((i) => i.status === 'done' && i.title === row.title);
+      return done
+        ? { ...row, status: 'done', contentId: done.contentId }
+        : { ...row, status: 'pending' };
+    });
+    items.sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999'));
+    const first = items.find((i) => i.status === 'pending');
     const data = {
       sourceId: input.sourceId,
       language: input.language,
-      items: input.items.map((i) => ({ ...i, status: 'pending' })) as Prisma.InputJsonValue,
-      enabled: true,
-      nextRunAt: now,
+      items: items as unknown as Prisma.InputJsonValue,
+      enabled: !!first,
+      nextRunAt: first?.date ? later(dayOf(first.date), now) : now,
       lastError: null,
       createdById: userId,
     };
@@ -60,6 +85,19 @@ export class ArticlePlanService {
       create: { ...data, organizationId: orgId },
       update: data,
     });
+  }
+
+  async suggest(orgId: string, userId: string, titles: string[], language: Language) {
+    const out = await this.ai.generateJson(
+      { orgId, userId },
+      {
+        step: 'write',
+        ...metaIdeasPrompt(titles, language),
+        temperature: 0.4,
+        schema: metaIdeasSchema,
+      },
+    );
+    return { rows: cleanMetaIdeas(titles, out.data as Parameters<typeof cleanMetaIdeas>[1]) };
   }
 
   async setEnabled(orgId: string, enabled: boolean) {
@@ -128,7 +166,9 @@ export class ArticlePlanService {
         kind: 'ARTICLE',
         options: optionsSchema.parse({
           language: plan.language,
-          primaryKeyword: item.title.slice(0, 80),
+          primaryKeyword: (item.keyword || item.title).slice(0, 80),
+          seoTitle: item.metaTitle?.slice(0, 90) || undefined,
+          metaDescription: item.metaDescription?.slice(0, 200) || undefined,
           instructions: noFigures(`${item.title}. ${item.instructions}`).slice(0, 500),
         }),
       });
@@ -139,11 +179,18 @@ export class ArticlePlanService {
       item.tries = (item.tries ?? 0) + 1;
       if (item.tries >= MAX_TRIES) item.status = 'failed';
     }
+    // A dated row waits for its day, never two on the same one.
+    const next = items.find((i) => i.status === 'pending');
+    const tomorrow = dayOf(new Date(now.getTime() + DAY).toISOString().slice(0, 10));
     return stop({
       items: items as unknown as Prisma.InputJsonValue,
       lastError,
       enabled: items.some((i) => i.status === 'pending'),
-      ...(lastError ? { nextRunAt: new Date(now.getTime() + DAY) } : {}),
+      ...(lastError
+        ? { nextRunAt: new Date(now.getTime() + DAY) }
+        : next?.date
+          ? { nextRunAt: later(dayOf(next.date), tomorrow) }
+          : {}),
     });
   }
 }
