@@ -817,6 +817,11 @@ export const en = {
   'boxes.add': 'Add answer boxes',
   'boxes.added': 'Answer boxes added: {n}. Check them, then save.',
   'boxes.none': 'No box added: each section already has one, or the AI gave no usable answer.',
+  'table.hint':
+    'A table summing up the article, which readers and AI search engines scan. Written from the article itself.',
+  'table.add': 'Add a summary table',
+  'table.added': 'Table added. Check it, then save.',
+  'table.none': 'No table added: the article already has one, or the AI gave no usable table.',
   'view.back': 'Back to the editor',
   'view.toc': 'Table of contents',
   'view.print': 'Print or save as PDF',
@@ -2341,6 +2346,12 @@ export const fr: Messages = {
   'boxes.added': 'Encadrés ajoutés : {n}. Vérifiez-les puis enregistrez.',
   'boxes.none':
     'Aucun encadré ajouté : chaque section en a déjà un, ou l’IA n’a rien donné d’exploitable.',
+  'table.hint':
+    'Un tableau qui résume l’article, que les lecteurs et les moteurs d’IA parcourent. Rédigé à partir de l’article.',
+  'table.add': 'Ajouter un tableau récapitulatif',
+  'table.added': 'Tableau ajouté. Vérifiez-le puis enregistrez.',
+  'table.none':
+    'Aucun tableau ajouté : l’article en a déjà un, ou l’IA n’a rien donné d’exploitable.',
   'view.back': 'Retour à l’éditeur',
   'view.toc': 'Sommaire',
   'view.print': 'Imprimer ou enregistrer en PDF',
@@ -3841,6 +3852,12 @@ export const ar: Messages = {
   'boxes.add': 'إضافة مربعات الإجابة',
   'boxes.added': 'المربعات المضافة: {n}. راجعها ثم احفظ.',
   'boxes.none': 'لم يُضف أي مربع: لكل قسم مربع بالفعل، أو لم يقدّم الذكاء الاصطناعي إجابة صالحة.',
+  'table.hint':
+    'جدول يلخص المقال ويسهل على القراء ومحركات الذكاء الاصطناعي تصفحه، مكتوب من المقال نفسه.',
+  'table.add': 'إضافة جدول ملخص',
+  'table.added': 'أُضيف الجدول. راجعه ثم احفظ.',
+  'table.none':
+    'لم يُضف أي جدول: المقال يحتوي على جدول بالفعل، أو لم يقدّم الذكاء الاصطناعي جدولاً صالحاً.',
   'view.back': 'العودة إلى المحرر',
   'view.toc': 'المحتويات',
   'view.print': 'اطبع أو احفظ بصيغة PDF',

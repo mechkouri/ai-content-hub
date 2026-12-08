@@ -5,14 +5,14 @@ import { apiFetch, ArticleContent } from '@/lib/api';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
 
-/** A one-click improvement of the article (links to your pages, answer boxes). The person still saves. */
+/** A one-click improvement of the article (links to your pages, answer boxes, a table). The person still saves. */
 export function ArticleImprover({
   kind,
   url,
   article,
   onChange,
 }: {
-  kind: 'sitelinks' | 'boxes';
+  kind: 'sitelinks' | 'boxes' | 'table';
   url: string;
   article: ArticleContent;
   onChange: (next: ArticleContent) => void;
