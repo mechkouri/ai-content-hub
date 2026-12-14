@@ -11,6 +11,7 @@ import {
   useState,
 } from 'react';
 import { apiFetch, MembershipWithOrg, Role } from './api';
+import { ORG_CACHE_KEY, readOrgCache, writeOrgCache } from './org-cache';
 import { isSupabaseConfigured, supabase } from './supabase';
 
 /** Whether the list of the user's organizations has been fetched. An empty list only means "new user" once it is ready. */
@@ -45,6 +46,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const list = await apiFetch<MembershipWithOrg[]>('/organizations');
       setMemberships(list);
       setStatus('ready');
+      try {
+        const user = loadedFor.current;
+        if (user) localStorage.setItem(ORG_CACHE_KEY, writeOrgCache(user, list));
+      } catch {}
       let saved: string | null = null;
       try {
         saved = localStorage.getItem(ORG_KEY);
@@ -74,7 +79,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setUser(data.session?.user ?? null);
       if (data.session) {
         loadedFor.current = data.session.user.id;
-        await loadMemberships();
+        let cached = null;
+        let saved: string | null = null;
+        try {
+          cached = readOrgCache(localStorage.getItem(ORG_CACHE_KEY), data.session.user.id);
+          saved = localStorage.getItem(ORG_KEY);
+        } catch {}
+        if (cached) {
+          // Show what we knew last time at once; the server's answer replaces it.
+          setMemberships(cached);
+          setStatus('ready');
+          const known = cached.some((m) => m.organizationId === saved);
+          setOrgId(known ? saved : cached[0]!.organizationId);
+          void loadMemberships();
+        } else await loadMemberships();
       }
       if (active) setLoading(false);
     });
@@ -82,6 +100,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setUser(session?.user ?? null);
       if (!session) {
         loadedFor.current = null;
+        try {
+          if (_event === 'SIGNED_OUT') localStorage.removeItem(ORG_CACHE_KEY);
+        } catch {}
         setMemberships([]);
         setOrgId(null);
         setStatus('idle');

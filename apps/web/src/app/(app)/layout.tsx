@@ -4,6 +4,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { ReactNode, useEffect, useState } from 'react';
 import { Sidebar } from '@/components/shell/sidebar';
 import { GuestTopbar, Topbar } from '@/components/shell/topbar';
+import { WakingNote } from '@/components/shell/waking-note';
 import { useApp } from '@/lib/app-context';
 import { useT } from '@/lib/i18n';
 import { useShellData } from '@/lib/use-shell-data';
@@ -58,12 +59,14 @@ export default function AppShell({ children }: { children: ReactNode }) {
     return (
       <div className="flex min-h-screen items-center justify-center text-muted">
         {t('common.loading')}
+        <WakingNote />
       </div>
     );
   }
 
   return (
     <div className="min-h-screen bg-surface">
+      <WakingNote />
       <Sidebar
         pathname={pathname}
         brandName={shell.brandName}

@@ -1,3 +1,4 @@
+import { watch } from './slow-requests';
 import { supabase } from './supabase';
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api';
@@ -19,7 +20,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   const { data } = await supabase().auth.getSession();
   const token = data.session?.access_token;
   const isForm = typeof FormData !== 'undefined' && init.body instanceof FormData;
-  const res = await fetch(`${API_URL}${path}`, {
+  const request = fetch(`${API_URL}${path}`, {
     ...init,
     headers: {
       // For FormData the browser sets the multipart boundary itself.
@@ -28,6 +29,8 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
       ...init.headers,
     },
   });
+  // Only reading: writing with AI is slow on purpose and says so itself.
+  const res = await (!init.method || init.method === 'GET' ? watch(request) : request);
   const body = await res.json().catch(() => null);
   if (!res.ok) {
     const b = body as { code?: string; retryAfterSeconds?: number } | null;
