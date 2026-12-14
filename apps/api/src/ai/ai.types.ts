@@ -28,6 +28,8 @@ export interface ModelInfo {
   reasoning?: 'off' | 'unknown' | 'on';
   /** Reasoning can be switched off for this model (OpenRouter: reasoning.mandatory is false). */
   reasoningOptional?: boolean;
+  /** Can the model look at a picture? */
+  vision?: boolean;
 }
 
 export interface TextRequest {
@@ -37,6 +39,8 @@ export interface TextRequest {
   json?: boolean;
   maxTokens?: number;
   temperature?: number;
+  /** A picture to look at, as a data: URL. Only models that can see are used. */
+  image?: string;
 }
 export interface TextResult {
   text: string;

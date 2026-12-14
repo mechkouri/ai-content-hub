@@ -36,6 +36,8 @@ export interface TextOptions {
   json?: boolean;
   maxTokens?: number;
   temperature?: number;
+  /** A picture to look at, as a data: URL. */
+  image?: string;
   /** Override the organization's model (must still be free). */
   model?: string;
   /** Opt-in response cache; hits do not count against quotas. */

@@ -21,7 +21,7 @@ export function MyPhotos({
   canUpload: boolean;
   canDelete: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const base = `/organizations/${orgId}/media`;
   const [photos, setPhotos] = useState<MyPhoto[] | null>(null);
   const [progress, setProgress] = useState('');
@@ -32,10 +32,13 @@ export function MyPhotos({
 
   const load = useCallback(async () => {
     try {
-      setPhotos(await apiFetch<MyPhoto[]>(`${base}?photos=1`));
+      const list = await apiFetch<MyPhoto[]>(`${base}?photos=1`);
+      setPhotos(list);
+      return list;
     } catch (e) {
       setNote(describeError(e));
       setPhotos([]);
+      return [];
     }
   }, [base]);
 
@@ -69,9 +72,30 @@ export function MyPhotos({
         reason = describeError(e);
       }
     }
+    const message = `${t('mine.added', { n: added, skipped })} ${reason}`;
+    const failed = await nameAll(await load());
+    setNote(`${message} ${failed}`);
+  }
+
+  /** Has the AI name the photos whose file name says nothing. Stops at the first refusal and says why. */
+  async function nameAll(list: MyPhoto[]) {
+    const unclear = list.filter((p) => !p.named);
+    let failed = '';
+    for (const [i, photo] of unclear.entries()) {
+      setProgress(t('mine.looking', { n: i + 1, total: unclear.length }));
+      try {
+        await apiFetch(`/organizations/${orgId}/stock-images/name-photo`, {
+          method: 'POST',
+          body: JSON.stringify({ assetId: photo.id, language: locale }),
+        });
+      } catch (e) {
+        failed = describeError(e);
+        break;
+      }
+    }
     setProgress('');
-    setNote(`${t('mine.added', { n: added, skipped })} ${reason}`);
-    await load();
+    if (unclear.length) await load();
+    return failed;
   }
 
   async function rename(photo: MyPhoto, words: string) {
@@ -167,11 +191,24 @@ export function MyPhotos({
           {progress || note}
         </p>
       )}
-      {unnamed > 0 && (
-        <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
-          {t('mine.unnamed', { n: unnamed })}
-        </p>
+      {unnamed > 0 && !progress && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+          <p>{t('mine.unnamed', { n: unnamed })}</p>
+          {canUpload && (
+            <button
+              type="button"
+              className="btn-ghost btn-sm"
+              onClick={async () => {
+                setNote('');
+                setNote(await nameAll(photos ?? []));
+              }}
+            >
+              {t('mine.nameThem')}
+            </button>
+          )}
+        </div>
       )}
+      {canUpload && <p className="text-xs text-muted">{t('mine.privacy')}</p>}
 
       {photos === null ? (
         <p className="text-sm text-muted">{t('common.loading')}</p>

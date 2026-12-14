@@ -18,6 +18,10 @@ const wordsSchema = z.object({
   ideas: z.array(z.string().trim().min(1).max(600)).min(1).max(MAX_IDEAS),
   language: z.enum(['en', 'fr', 'ar']).default('en'),
 });
+const nameSchema = z.object({
+  assetId: z.string().uuid(),
+  language: z.enum(['en', 'fr', 'ar']).default('en'),
+});
 const importSchema = z.object({
   imageUrl: z.string().trim().url().max(2000),
   title: z.string().trim().max(200).default(''),
@@ -63,6 +67,18 @@ export class StockImagesController {
   pickOwn(@Param('orgId') orgId: string, @Req() req: AuthenticatedRequest, @Body() body: unknown) {
     const b = parseBody(wordsSchema, body);
     return this.own.pick(orgId, req.user.id, b.ideas, b.language);
+  }
+
+  /** Names one of the client's photos after what it shows (one AI generation). */
+  @Post('name-photo')
+  @RequirePermission('media:write')
+  namePhoto(
+    @Param('orgId') orgId: string,
+    @Req() req: AuthenticatedRequest,
+    @Body() body: unknown,
+  ) {
+    const b = parseBody(nameSchema, body);
+    return this.own.describe(orgId, req.user.id, b.assetId, b.language);
   }
 
   @Post('import')

@@ -899,3 +899,35 @@ describe('AI endpoints', () => {
     await request(app.getHttpServer()).get(url('status')).expect(401);
   });
 });
+
+describe('OpenRouterProvider reading a picture', () => {
+  it('sends the picture, to a free model that can see', async () => {
+    process.env.OPENROUTER_API_KEY = 'k';
+    const free = (id: string, input: string[]) => ({
+      id,
+      context_length: 8000,
+      pricing: { prompt: '0', completion: '0' },
+      supported_parameters: ['response_format'],
+      architecture: { input_modalities: input, output_modalities: ['text'] },
+    });
+    fetchMock.mockImplementation(async (url: string) =>
+      String(url).includes('chat/completions')
+        ? completion('{"words":"x"}')
+        : json(200, {
+            data: [free('a/blind:free', ['text']), free('b/sees:free', ['text', 'image'])],
+          }),
+    );
+    await new OpenRouterProvider().generate({
+      model: 'openrouter/free',
+      prompt: 'What is this?',
+      image: 'data:image/jpeg;base64,AAAA',
+    });
+    const [, init] = fetchMock.mock.calls.find(([u]) => String(u).includes('chat/completions'))!;
+    const body = JSON.parse(init.body);
+    expect(body.model).toBe('b/sees:free');
+    expect(body.messages[0].content).toEqual([
+      { type: 'text', text: 'What is this?' },
+      { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,AAAA' } },
+    ]);
+  });
+});

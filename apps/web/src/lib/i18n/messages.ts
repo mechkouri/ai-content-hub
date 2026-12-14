@@ -880,6 +880,10 @@ export const en = {
     'Photos without a useful name: {n} (orange box). Say what they show so the app can choose them.',
   'mine.empty':
     'No photo yet. Add a folder, or drop photos here. Folder names help: a folder called "kitchen" tells the app what is inside.',
+  'mine.looking': 'The AI is looking at photo {n} of {total}…',
+  'mine.nameThem': 'Name them for me',
+  'mine.privacy':
+    'A photo with no useful name is sent to a free AI service, which says what it shows. Do not add private photos.',
   'mine.what': 'What does this photo show?',
   'ap.title': 'Pictures for this article',
   'ap.hint':
@@ -2589,6 +2593,10 @@ export const fr: Messages = {
     'Photos sans nom utile : {n} (cadre orange). Dites ce qu’elles montrent pour que l’application puisse les choisir.',
   'mine.empty':
     'Aucune photo pour l’instant. Ajoutez un dossier, ou déposez des photos ici. Le nom des dossiers aide : un dossier « cuisine » dit à l’application ce qu’il contient.',
+  'mine.looking': 'L’IA regarde la photo {n} sur {total}…',
+  'mine.nameThem': 'Les nommer pour moi',
+  'mine.privacy':
+    'Une photo sans nom utile est envoyée à un service d’IA gratuit, qui dit ce qu’elle montre. N’ajoutez pas de photos privées.',
   'mine.what': 'Que montre cette photo ?',
   'ap.title': 'Images de cet article',
   'ap.hint':
@@ -4278,6 +4286,10 @@ export const ar: Messages = {
   'mine.unnamed': 'صور بلا اسم مفيد: {n} (إطار برتقالي). اذكر ما تعرضه ليتمكن التطبيق من اختيارها.',
   'mine.empty':
     'لا توجد صور بعد. أضف مجلداً أو اسحب الصور إلى هنا. أسماء المجلدات تساعد: مجلد باسم «المطبخ» يخبر التطبيق بما فيه.',
+  'mine.looking': 'الذكاء الاصطناعي يفحص الصورة {n} من {total}…',
+  'mine.nameThem': 'سمّها لي',
+  'mine.privacy':
+    'كل صورة بلا اسم مفيد تُرسل إلى خدمة ذكاء اصطناعي مجانية تصف ما فيها. لا تضف صوراً خاصة.',
   'mine.what': 'ماذا تعرض هذه الصورة؟',
   'ap.title': 'صور هذا المقال',
   'ap.hint':
