@@ -32,6 +32,7 @@ import {
 import { DICTATE_EVENT } from '@/lib/dictation';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
+import { PictureSourceChoice, usePictureSource } from './picture-source';
 import type { MessageKey } from '@/lib/i18n/messages';
 import { createDrafts } from '@/lib/quick-create';
 import { readBriefHandoff, SeoBrief } from '@/lib/seo-brief';
@@ -81,6 +82,8 @@ export function CreateFlow({
   const textRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const fromAddress = useRef('');
+  // Read by the article page when it adds the pictures of a new article.
+  const [picturesFrom, setPicturesFrom] = usePictureSource();
 
   const set = (key: keyof DraftSettings) => (value: string) =>
     setSettings((s) => ({ ...s, [key]: value }));
@@ -498,6 +501,15 @@ export function CreateFlow({
           })}
         </div>
       </section>
+
+      {kinds.includes('ARTICLE') && (
+        <PictureSourceChoice
+          name="create-picture-source"
+          source={picturesFrom}
+          onChange={setPicturesFrom}
+          disabled={busy}
+        />
+      )}
 
       <details className="rounded-xl border border-line p-4">
         <summary className="cursor-pointer text-sm font-semibold">
