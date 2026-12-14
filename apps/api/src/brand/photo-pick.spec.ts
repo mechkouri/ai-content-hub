@@ -1,4 +1,4 @@
-import { hasName, pickByWords, readPicks } from './photo-pick';
+import { hasName, photoFileName, pickByWords, readPicks } from './photo-pick';
 
 const photos = [
   { id: 'a', filename: 'cuisine nettoyage IMG_0012.jpg' },
@@ -41,5 +41,18 @@ describe('choosing a photo of the client for an article', () => {
         photos,
       ),
     ).toEqual([{ assetId: 'a', alt: '' }, { assetId: 'b', alt: '' }, null]);
+  });
+});
+
+describe('the name the AI gives a photo', () => {
+  it('is a few plain words, kept as a file name', () => {
+    expect(photoFileName(' Cuisine  professionnelle, <b>nettoyage</b> du sol. ')).toBe(
+      'Cuisine professionnelle nettoyage du sol.jpg',
+    );
+  });
+
+  it('is refused when it says nothing', () => {
+    expect(photoFileName('photo')).toBeNull();
+    expect(photoFileName('')).toBeNull();
   });
 });

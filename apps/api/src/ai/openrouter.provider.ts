@@ -19,7 +19,7 @@ interface RawModel {
   context_length?: number;
   pricing?: { prompt?: string | number; completion?: string | number };
   supported_parameters?: string[];
-  architecture?: { output_modalities?: string[] };
+  architecture?: { output_modalities?: string[]; input_modalities?: string[] };
   reasoning?: { mandatory?: boolean; default_enabled?: boolean };
 }
 
@@ -79,6 +79,7 @@ export class OpenRouterProvider implements TextProvider {
         supportsJson: (m.supported_parameters ?? []).includes('response_format'),
         reasoning: reasoningMode(m),
         reasoningOptional: m.reasoning?.mandatory === false,
+        vision: Boolean(m.architecture?.input_modalities?.includes('image')),
       }));
     if (!models.some((m) => m.id === FREE_ROUTER)) {
       models.unshift({
@@ -113,7 +114,7 @@ export class OpenRouterProvider implements TextProvider {
    * slow and often run out of tokens), recently failed models sit out, models that were fast before go first, and
    * OpenRouter's own free router is the last resort.
    */
-  async pickAutoModels(needsJson: boolean): Promise<string[]> {
+  async pickAutoModels(needsJson: boolean, needsVision = false): Promise<string[]> {
     let free: ModelInfo[] = [];
     try {
       free = await this.listFreeModels();
@@ -122,7 +123,11 @@ export class OpenRouterProvider implements TextProvider {
     }
     const now = Date.now();
     const eligible = free.filter(
-      (m) => m.id !== FREE_ROUTER && m.reasoning !== 'on' && (!needsJson || m.supportsJson),
+      (m) =>
+        m.id !== FREE_ROUTER &&
+        // A model that must think is slow, but still better than none when only a few can see.
+        (needsVision ? m.vision : m.reasoning !== 'on') &&
+        (!needsJson || m.supportsJson),
     );
     const resting = (m: ModelInfo) => (this.cooldown.get(m.id) ?? 0) > now;
     const speedOf = (m: ModelInfo) => this.speed.get(m.id) ?? UNKNOWN_SPEED_MS;
@@ -144,7 +149,9 @@ export class OpenRouterProvider implements TextProvider {
 
     const auto = req.model === FREE_ROUTER;
     if (!auto) await this.assertFree(req.model);
-    const candidates = auto ? await this.pickAutoModels(Boolean(req.json)) : [req.model];
+    const candidates = auto
+      ? await this.pickAutoModels(Boolean(req.json), Boolean(req.image))
+      : [req.model];
 
     // Free models vary a lot in speed. Each attempt gets the normal timeout, but all attempts together
     // share one budget so slow fallbacks cannot add up to minutes.
@@ -199,7 +206,15 @@ export class OpenRouterProvider implements TextProvider {
 
     const messages = [
       ...(req.system ? [{ role: 'system', content: req.system }] : []),
-      { role: 'user', content: req.prompt },
+      {
+        role: 'user',
+        content: req.image
+          ? [
+              { type: 'text', text: req.prompt },
+              { type: 'image_url', image_url: { url: req.image } },
+            ]
+          : req.prompt,
+      },
     ];
     const res = await fetchWithTimeout(
       `${env.OPENROUTER_BASE_URL}/chat/completions`,

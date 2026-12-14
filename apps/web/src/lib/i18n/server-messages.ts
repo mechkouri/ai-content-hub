@@ -517,6 +517,11 @@ const ENTRIES: readonly Entry[] = [
     'لم يتم إعداد Pixabay على الخادم (PIXABAY_API_KEY مفقود)',
   ],
   [
+    'The AI could not say what this photo shows.',
+    'L’IA n’a pas pu dire ce que montre cette photo.',
+    'لم يتمكن الذكاء الاصطناعي من وصف هذه الصورة.',
+  ],
+  [
     'That picture could not be downloaded',
     'Impossible de télécharger cette image',
     'تعذّر تنزيل هذه الصورة',
