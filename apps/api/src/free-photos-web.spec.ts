@@ -81,16 +81,14 @@ describe('free photos for an article', () => {
   const big = (id: string, provider = 'openverse') => photo(id, 2000, 1000, provider);
   const keep = async (p: { id: string }) => `saved-${p.id}`;
 
-  it('tries shorter searches, dropping the first words', () => {
+  it('tries a shorter search, but never a single vague word', () => {
     expect(lib.shorterSearches('commercial kitchen cleaning')).toEqual([
       'commercial kitchen cleaning',
       'kitchen cleaning',
-      'cleaning',
     ]);
     expect(lib.shorterSearches('a big old bakery oven door')).toEqual([
       'a big old bakery oven door',
       'oven door',
-      'door',
     ]);
     expect(lib.shorterSearches('kitchen')).toEqual(['kitchen']);
   });
@@ -116,13 +114,13 @@ describe('free photos for an article', () => {
       'commercial kitchen cleaning',
       async (_p, q) => {
         asked.push(q);
-        return q === 'cleaning' ? [big('c')] : [];
+        return q === 'kitchen cleaning' ? [big('c')] : [];
       },
       keep,
       new Set(),
     );
     expect(found.saved).toBe('saved-c');
-    expect(asked).toEqual(['commercial kitchen cleaning', 'kitchen cleaning', 'cleaning']);
+    expect(asked).toEqual(['commercial kitchen cleaning', 'kitchen cleaning']);
   });
 
   it('takes the next photo when one cannot be saved, at most three times', async () => {
