@@ -12,6 +12,7 @@ import { pastableHtml } from '../channels/article-html';
 import { PrismaService } from '../prisma/prisma.service';
 import { ApprovalsService } from './approvals.service';
 import { fitMeta } from './fit-meta';
+import { repeatSpots, repeatsPrompt, repeatsSchema, replaceRepeats } from './keyword-repeats';
 import { insertExternalLinks, parseExternalLinks } from './article-sources';
 import { checkLinks, linksIn } from './link-check';
 import {
@@ -146,6 +147,32 @@ export class StudioService {
       return words(second) > firstWords ? second : first;
     } catch {
       return first;
+    }
+  }
+
+  /**
+   * The focus keyword used too often (free models put it in every heading and answer box) is said in other words
+   * where it is one use too many. One more AI generation, only when needed; on failure the article stays as written.
+   * Runs before the claim check, so the rewritten sentences are checked like the rest.
+   */
+  private async fewerRepeats(
+    orgId: string,
+    userId: string,
+    content: any,
+    keyword: string,
+    language: Language,
+  ) {
+    const spots = repeatSpots(content, keyword);
+    if (spots.length < 2) return content;
+    try {
+      const { system, prompt, maxTokens } = repeatsPrompt(spots, keyword, language);
+      const out = await this.ai.generateJson(
+        { orgId, userId },
+        { step: 'write', system, prompt, maxTokens, temperature: 0.4, schema: repeatsSchema },
+      );
+      return replaceRepeats(content, keyword, out.data.rewrites).article;
+    } catch {
+      return content;
     }
   }
 
@@ -357,6 +384,8 @@ export class StudioService {
     let sourceUrls: string[] = [];
     if (dto.kind === 'ARTICLE')
       ({ content, urls: sourceUrls } = await this.addSources(content, language));
+    if (dto.kind === 'ARTICLE' && options.primaryKeyword)
+      content = await this.fewerRepeats(orgId, userId, content, options.primaryKeyword, language);
     const allowed = this.corpus(verified, org, brand, options, [...sourceUrls, ...internalUrls]);
     const warnings = this.assess(dto.kind, content, allowed);
     const usedFactIds = [

@@ -963,6 +963,90 @@ describe('content studio API', () => {
     });
   });
 
+  describe('a keyword used too often', () => {
+    const KW = 'open day';
+    // The answers depend on the request here; every other test keeps the shared reply.
+    const shared = aiMock.generateJson.getMockImplementation()!;
+    afterEach(() => aiMock.generateJson.mockImplementation(shared));
+    const filler = Array.from({ length: 300 }, () => 'word').join(' ');
+    const stuffed = () =>
+      article({
+        introduction:
+          'Atlas University holds its open day on the Rabat campus. Come to the open day.',
+        sections: [
+          { heading: 'What to expect at the open day', body: `${filler}. The open day has tours.` },
+          { heading: 'How to register for the open day', body: 'The open day is free to join.' },
+        ],
+        conclusion: 'See you at the open day.',
+      });
+    const reply = (raw: any) => ({ data: raw, model: 'free-model', provider: 'openrouter' });
+    const gen = () =>
+      generate({
+        sourceId: SRC,
+        kind: 'ARTICLE',
+        options: { length: 'short', primaryKeyword: KW },
+      });
+
+    it('asks once to rewrite the extra uses in other words, and puts the rewrites in place', async () => {
+      const prompts: string[] = [];
+      aiMock.generateJson.mockImplementation(async (_c: any, o: any) => {
+        prompts.push(o.prompt);
+        if (o.prompt.includes('repeated too often'))
+          return reply(
+            o.schema.parse({
+              rewrites: [
+                { id: 1, text: 'Come and visit.' },
+                { id: 2, text: 'How to register' },
+                { id: 3, text: 'Joining is free.' },
+                { id: 4, text: 'See you there.' },
+              ],
+            }),
+          );
+        return reply(o.schema.parse({ usedFacts: ['F1'], content: stuffed() }));
+      });
+      const res = await gen().expect(201);
+      expect(aiMock.generateJson).toHaveBeenCalledTimes(2);
+      expect(prompts[1]).toContain('"open day"');
+      const c = res.body.piece.content;
+      expect(c.introduction).toBe(
+        'Atlas University holds its open day on the Rabat campus. Come and visit.',
+      );
+      expect(c.sections[0].heading).toBe('What to expect at the open day');
+      expect(c.sections[1].heading).toBe('How to register');
+      expect(c.sections[1].body).toBe('Joining is free.');
+      expect(c.conclusion).toBe('See you there.');
+    });
+
+    it('keeps the article as written when the rewrite fails', async () => {
+      aiMock.generateJson.mockImplementation(async (_c: any, o: any) => {
+        if (o.prompt.includes('repeated too often'))
+          throw new HttpException(
+            { code: 'QUOTA_EXHAUSTED', message: 'Limit reached' },
+            HttpStatus.TOO_MANY_REQUESTS,
+          );
+        return reply(o.schema.parse({ usedFacts: ['F1'], content: stuffed() }));
+      });
+      const res = await gen().expect(201);
+      expect(res.body.piece.content.conclusion).toBe('See you at the open day.');
+    });
+
+    it('does not ask when the keyword is used a normal number of times', async () => {
+      aiMock.generateJson.mockImplementation(async (_c: any, o: any) =>
+        reply(
+          o.schema.parse({
+            usedFacts: ['F1'],
+            content: article({
+              introduction: 'Atlas University holds its open day on the Rabat campus.',
+              sections: [{ heading: 'What to expect at the open day', body: `${filler}.` }],
+            }),
+          }),
+        ),
+      );
+      await gen().expect(201);
+      expect(aiMock.generateJson).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('reading, editing and translating', () => {
     const make = async () =>
       (await generate({ sourceId: SRC, kind: 'ARTICLE' }).expect(201)).body.piece;
