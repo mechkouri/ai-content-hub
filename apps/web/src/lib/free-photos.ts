@@ -32,24 +32,48 @@ export function pickPhoto<
   return good ?? fresh[0] ?? null;
 }
 
+/** Long searches often find nothing on the sites without a key, so words are dropped from the front. */
+export function shorterSearches(words: string): string[] {
+  const w = words.split(/\s+/).filter(Boolean);
+  return [...new Set([w, w.slice(-2), w.slice(-1)].map((x) => x.join(' ')))].filter(Boolean);
+}
+
+const MAX_FAILED_SAVES = 3;
+
 /**
- * Searches the sites in turn until one gives a photo not used yet. A site that fails is skipped; its error is
- * only reported when no site gave a photo.
+ * Finds one photo not used yet and saves it: the full search on every site first, then shorter searches. A site
+ * that fails, or a photo that cannot be saved, is skipped; the error is only reported when nothing was saved.
  */
-export async function findPhoto<
+export async function takePhoto<
   T extends { id: string; provider: string; width: number | null; height: number | null },
+  S,
 >(
   order: string[],
-  search: (provider: string) => Promise<T[]>,
+  words: string,
+  search: (provider: string, words: string) => Promise<T[]>,
+  save: (photo: T) => Promise<S>,
   used: Set<string>,
-): Promise<{ photo: T | null; error: unknown }> {
+): Promise<{ photo: T | null; saved?: S; error: unknown }> {
   let error: unknown = null;
-  for (const provider of order) {
-    try {
-      const photo = pickPhoto(await search(provider), used);
-      if (photo) return { photo, error: null };
-    } catch (e) {
-      error = e;
+  let failedSaves = 0;
+  for (const q of shorterSearches(words)) {
+    for (const provider of order) {
+      let found: T[];
+      try {
+        found = await search(provider, q);
+      } catch (e) {
+        error = e;
+        continue;
+      }
+      for (let photo = pickPhoto(found, used); photo; photo = pickPhoto(found, used)) {
+        used.add(`${photo.provider}:${photo.id}`);
+        try {
+          return { photo, saved: await save(photo), error: null };
+        } catch (e) {
+          error = e;
+          if (++failedSaves >= MAX_FAILED_SAVES) return { photo: null, error };
+        }
+      }
     }
   }
   return { photo: null, error };

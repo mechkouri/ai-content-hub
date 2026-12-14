@@ -517,6 +517,11 @@ const ENTRIES: readonly Entry[] = [
     'لم يتم إعداد Pixabay على الخادم (PIXABAY_API_KEY مفقود)',
   ],
   [
+    'That picture could not be downloaded',
+    'Impossible de télécharger cette image',
+    'تعذّر تنزيل هذه الصورة',
+  ],
+  [
     'Only https picture addresses can be imported',
     'Seules les adresses d’images en https peuvent être importées',
     'يمكن استيراد عناوين الصور بـ https فقط',

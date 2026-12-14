@@ -864,6 +864,8 @@ export const en = {
   'ap.source': 'Pictures from',
   'ap.sourceAi': 'Made by AI',
   'ap.sourceFree': 'Free photos from the internet',
+  'ap.hintFree':
+    'Finds 2 or 3 free photos and puts them in the text. You can change or remove each one in the editor.',
   'ap.sourceFreeHint':
     'Real photos from Pexels, Pixabay, Wikimedia and Openverse that may be used for free. The credit goes under each photo.',
   'ap.findPhotos': 'Add free photos',
@@ -2479,6 +2481,8 @@ export const fr: Messages = {
   'ap.source': 'Images',
   'ap.sourceAi': 'Créées par l’IA',
   'ap.sourceFree': 'Photos gratuites d’internet',
+  'ap.hintFree':
+    'Cherche 2 ou 3 photos gratuites et les place dans le texte. Vous pouvez changer ou retirer chacune dans l’éditeur.',
   'ap.sourceFreeHint':
     'De vraies photos de Pexels, Pixabay, Wikimedia et Openverse, utilisables gratuitement. Le crédit est ajouté sous chaque photo.',
   'ap.findPhotos': 'Ajouter des photos gratuites',
@@ -4076,6 +4080,8 @@ export const ar: Messages = {
   'ap.source': 'مصدر الصور',
   'ap.sourceAi': 'من إنشاء الذكاء الاصطناعي',
   'ap.sourceFree': 'صور مجانية من الإنترنت',
+  'ap.hintFree':
+    'يبحث عن صورتين أو ثلاث صور مجانية ويضعها في النص. يمكنك تغيير كل صورة أو إزالتها في المحرر.',
   'ap.sourceFreeHint':
     'صور حقيقية من Pexels وPixabay وWikimedia وOpenverse يمكن استخدامها مجانًا. يُضاف اسم المصوّر تحت كل صورة.',
   'ap.findPhotos': 'أضف صورًا مجانية',
