@@ -864,6 +864,12 @@ export const en = {
   'ap.source': 'Pictures from',
   'ap.sourceAi': 'Made by AI',
   'ap.sourceFree': 'Free photos from the internet',
+  'problem.errorTitle': 'Something went wrong',
+  'problem.errorText': 'Try again, or go back to the start.',
+  'problem.notFoundTitle': 'Page not found',
+  'problem.notFoundText': 'This page does not exist or has moved.',
+  'problem.retry': 'Try again',
+  'problem.home': 'Go to the start',
   'ap.hintFree':
     'Finds 2 or 3 free photos and puts them in the text. You can change or remove each one in the editor.',
   'ap.sourceFreeHint':
@@ -2481,6 +2487,12 @@ export const fr: Messages = {
   'ap.source': 'Images',
   'ap.sourceAi': 'Créées par l’IA',
   'ap.sourceFree': 'Photos gratuites d’internet',
+  'problem.errorTitle': 'Un problème est survenu',
+  'problem.errorText': 'Réessayez, ou revenez à l’accueil.',
+  'problem.notFoundTitle': 'Page introuvable',
+  'problem.notFoundText': 'Cette page n’existe pas ou a été déplacée.',
+  'problem.retry': 'Réessayer',
+  'problem.home': 'Aller à l’accueil',
   'ap.hintFree':
     'Cherche 2 ou 3 photos gratuites et les place dans le texte. Vous pouvez changer ou retirer chacune dans l’éditeur.',
   'ap.sourceFreeHint':
@@ -4080,6 +4092,12 @@ export const ar: Messages = {
   'ap.source': 'مصدر الصور',
   'ap.sourceAi': 'من إنشاء الذكاء الاصطناعي',
   'ap.sourceFree': 'صور مجانية من الإنترنت',
+  'problem.errorTitle': 'حدث خطأ ما',
+  'problem.errorText': 'حاول مرة أخرى أو ارجع إلى البداية.',
+  'problem.notFoundTitle': 'الصفحة غير موجودة',
+  'problem.notFoundText': 'هذه الصفحة غير موجودة أو تم نقلها.',
+  'problem.retry': 'حاول مرة أخرى',
+  'problem.home': 'الذهاب إلى البداية',
   'ap.hintFree':
     'يبحث عن صورتين أو ثلاث صور مجانية ويضعها في النص. يمكنك تغيير كل صورة أو إزالتها في المحرر.',
   'ap.sourceFreeHint':
