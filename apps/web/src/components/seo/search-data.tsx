@@ -267,29 +267,31 @@ export function SearchData({
                       >
                         {t(r.need === 'title' ? 'gsc.needTitle' : 'gsc.needUp')}
                       </span>
-                      {r.need === 'title' && canWrite ? (
+                      {canWrite && (
                         <button
                           type="button"
                           className="btn-ghost btn-sm"
                           aria-expanded={fixing === r.query}
                           onClick={() => setFixing(fixing === r.query ? '' : r.query)}
                         >
-                          {t('gsc.fix')}
+                          {t(r.need === 'title' ? 'gsc.fix' : 'gsc.improve')}
                         </button>
-                      ) : done ? (
-                        <Link href={`/studio/${done.id}`} className="btn-ghost btn-sm">
-                          {t('gsc.open')}
-                        </Link>
-                      ) : (
-                        canWrite && (
-                          <Link
-                            href={writeArticleLink(r.query, r.query, { language })}
-                            className="btn-ghost btn-sm"
-                          >
-                            {t('gsc.write')}
-                          </Link>
-                        )
                       )}
+                      {r.need === 'up' &&
+                        (done ? (
+                          <Link href={`/studio/${done.id}`} className="btn-ghost btn-sm">
+                            {t('gsc.open')}
+                          </Link>
+                        ) : (
+                          canWrite && (
+                            <Link
+                              href={writeArticleLink(r.query, r.query, { language })}
+                              className="btn-ghost btn-sm"
+                            >
+                              {t('gsc.write')}
+                            </Link>
+                          )
+                        ))}
                       {canWrite && (
                         <button
                           type="button"
@@ -305,7 +307,7 @@ export function SearchData({
                         </button>
                       )}
                       {fixing === r.query && (
-                        <TitleFix orgId={orgId} website={website} query={r.query} />
+                        <TitleFix orgId={orgId} website={website} query={r.query} need={r.need} />
                       )}
                     </li>
                   );

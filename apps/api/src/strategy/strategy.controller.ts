@@ -82,6 +82,14 @@ export class StrategyController {
     return this.strategy.pageFor(url, query);
   }
 
+  /** What one page is missing for one search. Uses no AI generation. */
+  @Post('check-page')
+  @RequirePermission('content:write')
+  checkPage(@Body() body: unknown) {
+    const { website: url, query } = parseBody(pageInput, body);
+    return this.strategy.checkPage(url, query);
+  }
+
   /** Checks up to ten pages of the website. Uses no AI generation. */
   @Post('audit-site')
   @RequirePermission('content:write')

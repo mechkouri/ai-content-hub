@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+import { PageCheck } from './page-check';
 import { PageFix } from './page-fix';
 
 const fullAddress = (s: string) => (/^https?:\/\//i.test(s) ? s : `https://${s}`);
@@ -12,10 +13,13 @@ export function TitleFix({
   orgId,
   website,
   query,
+  need,
 }: {
   orgId: string;
   website: string;
   query: string;
+  /** A weak title gets new text; a low place gets a check of the page. */
+  need: 'title' | 'up';
 }) {
   const { t } = useI18n();
   const [url, setUrl] = useState('');
@@ -64,7 +68,12 @@ export function TitleFix({
       </label>
       {looking && <p className="mt-1 text-xs text-muted">{t('gsc.finding')}</p>}
       {missing && !url && <p className="mt-1 text-xs text-muted">{t('gsc.noPage')}</p>}
-      {address && <PageFix key={address} orgId={orgId} url={address} keyword={query} />}
+      {address &&
+        (need === 'title' ? (
+          <PageFix key={address} orgId={orgId} url={address} keyword={query} />
+        ) : (
+          <PageCheck key={address} orgId={orgId} url={address} query={query} />
+        ))}
     </div>
   );
 }
