@@ -8,6 +8,7 @@ import { useApp } from '@/lib/app-context';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
+import { SearchData } from '@/components/seo/search-data';
 import { SiteReport } from '@/components/seo/site-report';
 import { Strategies } from '@/components/seo/strategies';
 import { ContentCalendar } from '@/components/seo/content-calendar';
@@ -189,6 +190,13 @@ export default function SeoPlanPage() {
           </Link>
         )}
       </section>
+
+      <SearchData
+        storageKey={`aich.searches.${currentOrgId}`}
+        articles={articles}
+        language={language}
+        canWrite={canWrite}
+      />
 
       {canWrite ? (
         <form onSubmit={create} className="card space-y-4 p-6">

@@ -1,0 +1,141 @@
+/**
+ * The Google Search Console export, read in the browser: the file never leaves the person's computer, and no
+ * Google account has to be connected. Columns are read by position, because their names follow the language of
+ * the export: search, clicks, impressions, CTR, position.
+ */
+
+export interface SearchRow {
+  query: string;
+  clicks: number;
+  impressions: number;
+  position: number;
+}
+
+const MAX_UNPACKED = 20 * 1024 * 1024;
+
+function csvRows(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let quoted = false;
+  const s = text.replace(/^﻿/, '');
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (quoted) {
+      if (c !== '"') cell += c;
+      else if (s[i + 1] === '"') cell += s[++i];
+      else quoted = false;
+    } else if (c === '"') quoted = true;
+    else if (c === ',') {
+      row.push(cell);
+      cell = '';
+    } else if (c === '\n') {
+      rows.push([...row, cell.replace(/\r$/, '')]);
+      row = [];
+      cell = '';
+    } else cell += c;
+  }
+  if (cell || row.length) rows.push([...row, cell]);
+  return rows;
+}
+
+const count = (s: string) => Number(s.replace(/\D/g, ''));
+
+/** The searches in one table, or none when it lists pages, dates or something else. */
+function searchRows(text: string): SearchRow[] {
+  const out: SearchRow[] = [];
+  for (const cells of csvRows(text).slice(1)) {
+    if (cells.length < 5) continue;
+    const query = cells[0].trim();
+    if (!query) continue;
+    if (/^https?:\/\//i.test(query) || /^\d{4}-\d{2}-\d{2}$/.test(query)) return [];
+    const position = Number(cells[4].replace(',', '.'));
+    if (!/\d/.test(cells[2]) || !Number.isFinite(position) || position <= 0) continue;
+    out.push({ query, clicks: count(cells[1]), impressions: count(cells[2]), position });
+  }
+  return out;
+}
+
+/** The files of a zip, listed at its end; each is stored as it is or deflated. */
+async function unzip(bytes: Uint8Array): Promise<{ name: string; text: string }[]> {
+  const g = globalThis as any;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let end = bytes.length - 22;
+  while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0) return [];
+
+  const files: { name: string; text: string }[] = [];
+  let at = view.getUint32(end + 16, true);
+  let total = 0;
+  for (let i = view.getUint16(end + 10, true); i > 0; i--) {
+    if (view.getUint32(at, true) !== 0x02014b50) break;
+    const method = view.getUint16(at + 10, true);
+    const size = view.getUint32(at + 20, true);
+    const nameLength = view.getUint16(at + 28, true);
+    const local = view.getUint32(at + 42, true);
+    const name = new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + nameLength));
+    at += 46 + nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+
+    const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+    let data = bytes.subarray(start, start + size);
+    if (method === 8) {
+      const unpacked = new g.Response(
+        new g.Blob([data]).stream().pipeThrough(new g.DecompressionStream('deflate-raw')),
+      );
+      data = new Uint8Array(await unpacked.arrayBuffer());
+    } else if (method !== 0) continue;
+    total += data.length;
+    if (total > MAX_UNPACKED) break;
+    files.push({ name, text: new TextDecoder().decode(data) });
+  }
+  return files;
+}
+
+const SEARCHES_FILE = /quer|requ[eê]t|استعلام|طلب/i;
+
+/** The searches from the downloaded zip or from one of its CSV files; empty when there are none to read. */
+export async function readSearches(filename: string, bytes: Uint8Array): Promise<SearchRow[]> {
+  try {
+    if (!/\.zip$/i.test(filename)) {
+      return /\.csv$/i.test(filename) ? searchRows(new TextDecoder().decode(bytes)) : [];
+    }
+    const files = (await unzip(bytes)).filter((f) => /\.csv$/i.test(f.name));
+    const named = files.find((f) => SEARCHES_FILE.test(f.name));
+    if (named) return searchRows(named.text);
+    // Another language: the table with the most searches is the list of searches.
+    return files.map((f) => searchRows(f.text)).sort((a, b) => b.length - a.length)[0] ?? [];
+  } catch {
+    return [];
+  }
+}
+
+const SHOWN = 10;
+
+/**
+ * What to do first. "Unclicked": on the first page but chosen far less than usual, so the title and description
+ * need work. "Close": between places 4 and 20, where a better article can gain the most visits.
+ */
+export function searchAdvice(rows: SearchRow[]) {
+  const bySeen = (a: SearchRow, b: SearchRow) => b.impressions - a.impressions;
+  const unclicked = rows
+    .filter(
+      (r) =>
+        r.position <= 10 &&
+        r.impressions >= 30 &&
+        r.clicks / r.impressions < (r.position <= 3 ? 0.08 : 0.01),
+    )
+    .sort(bySeen)
+    .slice(0, SHOWN);
+  const close = rows
+    .filter(
+      (r) => r.position > 3 && r.position <= 20 && r.impressions >= 10 && !unclicked.includes(r),
+    )
+    .sort(bySeen)
+    .slice(0, SHOWN);
+  return {
+    clicks: rows.reduce((n, r) => n + r.clicks, 0),
+    impressions: rows.reduce((n, r) => n + r.impressions, 0),
+    unclicked,
+    close,
+  };
+}
