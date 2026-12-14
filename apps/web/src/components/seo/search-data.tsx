@@ -4,11 +4,10 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import type { ContentSummary } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
-import { readSearches, searchAdvice, SearchRow } from '@/lib/search-data';
+import { keptSearches, readSearches, searchAdvice, SearchRow } from '@/lib/search-data';
 import { writeArticleLink, writtenArticle } from '@/lib/seo-plan';
 
 const MAX_FILE = 5 * 1024 * 1024;
-const MAX_KEPT = 500;
 
 const ENGINES = { google: 'Google', bing: 'Bing' } as const;
 type Engine = keyof typeof ENGINES;
@@ -60,7 +59,7 @@ export function SearchData({
         : [];
     setProblem(found.length === 0);
     if (found.length) {
-      keep(found.sort((a, b) => b.impressions - a.impressions).slice(0, MAX_KEPT));
+      keep(keptSearches(found));
     }
   }
 

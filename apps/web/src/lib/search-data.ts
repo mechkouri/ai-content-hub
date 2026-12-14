@@ -45,6 +45,7 @@ const count = (s: string) => Number(s.replace(/\D/g, ''));
 /** The searches in one table, or none when it lists pages, dates or something else. */
 function searchRows(text: string): SearchRow[] {
   const out: SearchRow[] = [];
+  let notSearches = 0;
   const [header = [], ...table] = csvRows(text);
   // Bing can give two positions: where the page was seen counts, not where it was clicked.
   const seenAt = header.findIndex((h) => /impression/i.test(h) && /posi/i.test(h));
@@ -52,13 +53,14 @@ function searchRows(text: string): SearchRow[] {
     if (cells.length < 5) continue;
     const query = cells[0].trim();
     if (!query) continue;
-    if (/^https?:\/\//i.test(query) || /^\d{4}-\d{2}-\d{2}$/.test(query)) return [];
+    if (/^https?:\/\//i.test(query) || /^\d{4}-\d{2}-\d{2}$/.test(query)) notSearches++;
     const position = Number(cells[seenAt > 0 ? seenAt : cells.length - 1].replace(',', '.'));
     if (!/\d/.test(cells[2]) || !Number.isFinite(position) || position <= 0) continue;
     const counts = [count(cells[1]), count(cells[2])];
     out.push({ query, clicks: Math.min(...counts), impressions: Math.max(...counts), position });
   }
-  return out;
+  // A table of pages or dates is all addresses or dates; a few people also search for one.
+  return notSearches > out.length / 2 ? [] : out;
 }
 
 /** The files of a zip, listed at its end; each is stored as it is or deflated. */
@@ -115,6 +117,11 @@ export async function readSearches(filename: string, bytes: Uint8Array): Promise
 }
 
 const SHOWN = 10;
+/** More than either engine exports, and still small enough to keep in the browser. */
+const MAX_KEPT = 5000;
+
+export const keptSearches = (rows: SearchRow[]) =>
+  [...rows].sort((a, b) => b.impressions - a.impressions).slice(0, MAX_KEPT);
 
 /**
  * What to do first. "Unclicked": on the first page but chosen far less than usual, so the title and description
