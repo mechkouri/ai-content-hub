@@ -573,6 +573,7 @@ export default function ContentDetailPage() {
 
           {piece.kind === 'ARTICLE' && currentOrgId && saved && (
             <ArticlePictures
+              language={piece.language}
               key={`pictures-${piece.id}`}
               orgId={currentOrgId}
               contentId={piece.id}

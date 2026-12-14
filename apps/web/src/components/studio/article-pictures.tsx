@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch, ArticleContent, MediaAsset } from '@/lib/api';
 import { hasPictures, pictureIdeas, PlacedPicture, placePictures } from '@/lib/article-pictures';
 import { describeError } from '@/lib/errors';
-import { pickPhoto, providerOrder } from '@/lib/free-photos';
+import { findPhoto, providerOrder } from '@/lib/free-photos';
 import { useI18n } from '@/lib/i18n';
 import { PictureSourceChoice, usePictureSource } from './picture-source';
 
@@ -29,6 +29,7 @@ interface FreePhoto {
 export function ArticlePictures({
   orgId,
   contentId,
+  language,
   article,
   canMake,
   auto,
@@ -37,6 +38,8 @@ export function ArticlePictures({
 }: {
   orgId: string;
   contentId: string;
+  /** The article's language, for the photo descriptions. */
+  language: string;
   /** The saved article, never the unsaved edits: pictures are written into what is stored. */
   article: ArticleContent;
   canMake: boolean;
@@ -64,27 +67,25 @@ export function ArticlePictures({
       ).catch(() => [{ id: 'openverse', available: true }]);
       const order = providerOrder(providers);
       setProgress(t('ap.finding', { n: 1, total: ideas.length }));
-      const { queries } = await apiFetch<{ queries: string[] }>(`${stock}/words`, {
-        method: 'POST',
-        body: JSON.stringify({ ideas: ideas.map((i) => i.prompt) }),
-      });
+      const { queries, alts } = await apiFetch<{ queries: string[]; alts: string[] }>(
+        `${stock}/words`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ ideas: ideas.map((i) => i.prompt), language }),
+        },
+      );
       const used = new Set<string>();
       let reason = '';
       let missing = false;
       for (let i = 0; i < ideas.length; i++) {
         setProgress(t('ap.finding', { n: i + 1, total: ideas.length }));
-        let photo: FreePhoto | null = null;
-        for (const provider of order) {
-          try {
-            const found = await apiFetch<FreePhoto[]>(
-              `${stock}?${new URLSearchParams({ q: queries[i], provider })}`,
-            );
-            photo = pickPhoto(found, used);
-          } catch (e) {
-            reason = describeError(e);
-          }
-          if (photo) break;
-        }
+        const { photo, error } = await findPhoto(
+          order,
+          (provider) =>
+            apiFetch<FreePhoto[]>(`${stock}?${new URLSearchParams({ q: queries[i], provider })}`),
+          used,
+        );
+        if (error) reason = describeError(error);
         if (!photo) {
           missing = true;
           continue;
@@ -97,7 +98,8 @@ export function ArticlePictures({
           });
           placed.push({
             assetId: r.asset.id,
-            alt: ideas[i].alt,
+            // Describes the photo that was searched, not the picture the writer imagined.
+            alt: alts?.[i] || ideas[i].alt,
             section: ideas[i].section,
             caption: photo.credit,
           });
@@ -107,7 +109,7 @@ export function ArticlePictures({
       }
       return reason || (missing ? t('ap.noPhoto') : '');
     },
-    [orgId, t],
+    [orgId, language, t],
   );
 
   /** Draws each picture with the AI; a limit reached half way keeps the pictures already made. */

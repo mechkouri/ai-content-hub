@@ -104,16 +104,24 @@ export class StockImagesService {
     ];
   }
 
-  private async getJson(url: string, headers: Record<string, string> = {}) {
-    let res: Response;
-    try {
-      res = await this.fetchFn(url, {
-        headers: { Accept: 'application/json', 'User-Agent': 'AIContentHub/1.0', ...headers },
-        signal: AbortSignal.timeout(10_000),
-      });
-    } catch {
-      throw new ServiceUnavailableException('The picture search is not available right now');
+  private async getJson(
+    url: string,
+    headers: Record<string, string> = {},
+    { timeoutMs = 10_000, tries = 1 } = {},
+  ) {
+    let res: Response | null = null;
+    for (let i = 0; i < tries && !res; i++) {
+      try {
+        res = await this.fetchFn(url, {
+          headers: { Accept: 'application/json', 'User-Agent': 'AIContentHub/1.0', ...headers },
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+      } catch {
+        // tried again below, if there is a try left
+      }
     }
+    if (!res)
+      throw new ServiceUnavailableException('The picture search is not available right now');
     if (res.status === 429) {
       throw new HttpException('The picture search is busy. Try again in a minute.', 429);
     }
@@ -152,7 +160,8 @@ export class StockImagesService {
         source: 'stocksnap,rawpixel,wikimedia',
         mature: 'false',
       });
-    const body = await this.getJson(url);
+    // A search nobody made recently often takes 8 to 11 seconds on Openverse.
+    const body = await this.getJson(url, {}, { timeoutMs: 20_000, tries: 2 });
     const out: StockImage[] = [];
     for (const r of Array.isArray(body?.results) ? body.results : []) {
       const imageUrl = httpsUrl(r.url);

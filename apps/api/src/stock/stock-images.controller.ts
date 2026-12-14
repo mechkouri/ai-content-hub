@@ -15,6 +15,7 @@ const searchSchema = z.object({
 });
 const wordsSchema = z.object({
   ideas: z.array(z.string().trim().min(1).max(600)).min(1).max(MAX_IDEAS),
+  language: z.enum(['en', 'fr', 'ar']).default('en'),
 });
 const importSchema = z.object({
   imageUrl: z.string().trim().url().max(2000),
@@ -51,7 +52,7 @@ export class StockImagesController {
     @Body() body: unknown,
   ) {
     const b = parseBody(wordsSchema, body);
-    return { queries: await this.words.words(orgId, req.user.id, b.ideas) };
+    return this.words.words(orgId, req.user.id, b.ideas, b.language);
   }
 
   @Post('import')
