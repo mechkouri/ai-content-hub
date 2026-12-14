@@ -12,10 +12,21 @@ type Engine = keyof typeof NAMES;
 interface Status {
   connected: { provider: string; siteUrl: string }[];
   googleReady: boolean;
+  bingReady: boolean;
 }
 
-/** The website typed before leaving for Google's sign-in page. */
-const WEBSITE_KEY = 'aich.googleWebsite';
+/** Which engine, and which website, before leaving for the sign-in page. */
+const LEAVING_KEY = 'aich.connecting';
+
+function readLeaving(): { engine: Engine; website?: string } {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(LEAVING_KEY) ?? 'null');
+    if (saved?.engine === 'bing') return saved;
+    return { engine: 'google', website: saved?.website };
+  } catch {
+    return { engine: 'google' };
+  }
+}
 
 /** Brings the searches in from the person's own Google or Bing account, instead of a file. */
 export function SearchConnect({
@@ -68,7 +79,7 @@ export function SearchConnect({
     [base, engine, run],
   );
 
-  // Coming back from Google's sign-in page, or just opening the page.
+  // Coming back from the sign-in page, or just opening the page.
   useEffect(() => {
     if (!orgId) return;
     const back = new URLSearchParams(window.location.search);
@@ -76,15 +87,12 @@ export function SearchConnect({
     const state = back.get('state');
     if (code || back.get('error')) window.history.replaceState(null, '', window.location.pathname);
     if (code && state) {
-      onEngine('google');
+      const left = readLeaving();
+      onEngine(left.engine);
       void run(async () => {
-        await apiFetch(`${base}/google/finish`, {
+        await apiFetch(`${base}/${left.engine}/finish`, {
           method: 'POST',
-          body: JSON.stringify({
-            code,
-            state,
-            website: sessionStorage.getItem(WEBSITE_KEY) || undefined,
-          }),
+          body: JSON.stringify({ code, state, website: left.website || undefined }),
         });
         await load();
       });
@@ -100,7 +108,9 @@ export function SearchConnect({
     if (site) void update();
   }, [site, update]);
 
-  if (!status || (!site && !canWrite) || (!site && engine === 'google' && !status.googleReady)) {
+  const ready = engine === 'google' ? status?.googleReady : status?.bingReady;
+  // Without the one-button sign-in, Bing can still be connected with a key; Google cannot.
+  if (!status || (!site && (!canWrite || (engine === 'google' && !ready)))) {
     return error ? (
       <p role="alert" className="text-sm text-red-600">
         {error}
@@ -118,10 +128,12 @@ export function SearchConnect({
       await load();
     });
 
-  const connectGoogle = () =>
+  const signIn = () =>
     run(async () => {
-      const { url } = await apiFetch<{ url: string }>(`${base}/google/start`, { method: 'POST' });
-      sessionStorage.setItem(WEBSITE_KEY, website.trim());
+      const { url } = await apiFetch<{ url: string }>(`${base}/${engine}/start`, {
+        method: 'POST',
+      });
+      sessionStorage.setItem(LEAVING_KEY, JSON.stringify({ engine, website: website.trim() }));
       window.location.assign(url);
     });
 
@@ -152,16 +164,11 @@ export function SearchConnect({
             </button>
           )}
         </div>
-      ) : engine === 'google' ? (
+      ) : ready ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-muted">{t('con.auto', { name: 'Google' })}</p>
-          <button
-            type="button"
-            className="btn-primary btn-sm"
-            disabled={busy}
-            onClick={connectGoogle}
-          >
-            {t('con.connect', { name: 'Google' })}
+          <p className="text-sm text-muted">{t('con.auto', { name: NAMES[engine] })}</p>
+          <button type="button" className="btn-primary btn-sm" disabled={busy} onClick={signIn}>
+            {busy ? t('con.reading') : t('con.connect', { name: NAMES[engine] })}
           </button>
         </div>
       ) : (

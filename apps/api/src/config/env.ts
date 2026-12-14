@@ -51,6 +51,9 @@ const schema = z.object({
   // Sign-in to read a client's Google Search Console (Google Cloud → OAuth client, web application).
   GOOGLE_CLIENT_ID: z.string().min(10).optional(),
   GOOGLE_CLIENT_SECRET: z.string().min(10).optional(),
+  // The same for Bing (Bing Webmaster Tools → Settings → API access → OAuth client).
+  BING_CLIENT_ID: z.string().min(10).optional(),
+  BING_CLIENT_SECRET: z.string().min(10).optional(),
   PEXELS_API_KEY: z.string().min(10).optional(),
   PIXABAY_API_KEY: z.string().min(10).optional(),
   SUPABASE_JWT_SECRET: z.string().min(1).optional(),

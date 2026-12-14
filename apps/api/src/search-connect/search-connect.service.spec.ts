@@ -61,3 +61,54 @@ describe('connecting Bing', () => {
     );
   });
 });
+
+describe('connecting Bing with one button', () => {
+  const env = { ...process.env };
+  beforeAll(() => {
+    Object.assign(process.env, {
+      BING_CLIENT_ID: 'bing-client-id',
+      BING_CLIENT_SECRET: 'bing-client-secret',
+      WEB_ORIGIN: 'https://app.example',
+    });
+  });
+  afterAll(() => {
+    process.env = env;
+  });
+
+  const answers = {
+    'oauth/token': { access_token: 'short', refresh_token: 'long' },
+    GetUserSites: sites,
+    GetQueryStats: {
+      d: [{ Query: 'bread', Clicks: 1, Impressions: 2, AvgImpressionPosition: 3 }],
+    },
+  };
+
+  it('asks only to read, and comes back to the app', () => {
+    const url = new URL(make({}).service.signInStart('o', 'u', 'bing').url);
+    expect(url.host).toBe('www.bing.com');
+    expect(url.searchParams.get('scope')).toBe('webmaster.read');
+    expect(url.searchParams.get('redirect_uri')).toBe('https://app.example/seo');
+  });
+
+  it('keeps the long token locked and reads with the short one', async () => {
+    const { service, rows } = make(answers);
+    const state = new URL(service.signInStart('o', 'u', 'bing').url).searchParams.get('state')!;
+    expect(await service.signInFinish('o', 'u', 'bing', 'code', state)).toEqual({
+      provider: 'bing',
+      siteUrl: 'https://atlas.example/',
+    });
+    expect(rows[0].credentials).not.toContain('long');
+    expect((await service.searches('o', 'bing')).rows).toHaveLength(1);
+  });
+
+  it('refuses a sign-in started by someone else or for another engine', async () => {
+    const { service } = make(answers);
+    const state = new URL(service.signInStart('o', 'u', 'bing').url).searchParams.get('state')!;
+    await expect(service.signInFinish('o', 'other', 'bing', 'code', state)).rejects.toThrow(
+      'expired',
+    );
+    await expect(service.signInFinish('o', 'u', 'google', 'code', state)).rejects.toThrow(
+      'expired',
+    );
+  });
+});
