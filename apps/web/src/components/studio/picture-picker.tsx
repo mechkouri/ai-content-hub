@@ -16,7 +16,7 @@ export interface PickedPicture {
 
 interface StockImage {
   id: string;
-  provider: 'openverse' | 'pexels';
+  provider: 'openverse' | 'pexels' | 'pixabay';
   title: string;
   thumbnail: string;
   imageUrl: string;
@@ -28,7 +28,7 @@ interface StockImage {
 }
 
 interface Provider {
-  id: 'openverse' | 'pexels';
+  id: 'openverse' | 'pexels' | 'pixabay';
   name: string;
   available: boolean;
 }
@@ -56,7 +56,7 @@ export function PicturePicker({
   const [providers, setProviders] = useState<Provider[]>([
     { id: 'openverse', name: 'Openverse', available: true },
   ]);
-  const [provider, setProvider] = useState<'openverse' | 'pexels'>('openverse');
+  const [provider, setProvider] = useState<'openverse' | 'pexels' | 'pixabay'>('openverse');
   const [query, setQuery] = useState('');
   const [searched, setSearched] = useState('');
   const [results, setResults] = useState<StockImage[] | null>(null);
@@ -195,7 +195,9 @@ export function PicturePicker({
                     className="input !w-auto"
                     aria-label={t('pk.provider')}
                     value={provider}
-                    onChange={(e) => setProvider(e.target.value as 'openverse' | 'pexels')}
+                    onChange={(e) =>
+                      setProvider(e.target.value as 'openverse' | 'pexels' | 'pixabay')
+                    }
                   >
                     {providers.map((p) => (
                       <option key={p.id} value={p.id}>

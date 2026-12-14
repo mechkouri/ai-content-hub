@@ -4,12 +4,17 @@ import { AuthGuard } from '../auth/auth.guard';
 import { AuthenticatedRequest } from '../auth/auth.types';
 import { parseBody } from '../common/parse';
 import { OrgAccessGuard, RequirePermission } from '../organizations/org-access.guard';
+import { MAX_IDEAS } from './photo-words';
+import { PhotoWordsService } from './photo-words.service';
 import { StockImagesService } from './stock-images.service';
 
 const searchSchema = z.object({
   q: z.string().trim().min(2).max(100),
-  provider: z.enum(['openverse', 'pexels']).default('openverse'),
+  provider: z.enum(['openverse', 'pexels', 'pixabay']).default('openverse'),
   page: z.coerce.number().int().min(1).max(50).default(1),
+});
+const wordsSchema = z.object({
+  ideas: z.array(z.string().trim().min(1).max(600)).min(1).max(MAX_IDEAS),
 });
 const importSchema = z.object({
   imageUrl: z.string().trim().url().max(2000),
@@ -19,7 +24,10 @@ const importSchema = z.object({
 @Controller('organizations/:orgId/stock-images')
 @UseGuards(AuthGuard, OrgAccessGuard)
 export class StockImagesController {
-  constructor(private readonly stock: StockImagesService) {}
+  constructor(
+    private readonly stock: StockImagesService,
+    private readonly words: PhotoWordsService,
+  ) {}
 
   @Get('providers')
   @RequirePermission('media:write')
@@ -32,6 +40,18 @@ export class StockImagesController {
   search(@Query() query: unknown) {
     const q = parseBody(searchSchema, query);
     return this.stock.search(q.provider, q.q, q.page);
+  }
+
+  /** Search words for the pictures of an article (one AI generation for all of them). */
+  @Post('words')
+  @RequirePermission('media:write')
+  async photoWords(
+    @Param('orgId') orgId: string,
+    @Req() req: AuthenticatedRequest,
+    @Body() body: unknown,
+  ) {
+    const b = parseBody(wordsSchema, body);
+    return { queries: await this.words.words(orgId, req.user.id, b.ideas) };
   }
 
   @Post('import')

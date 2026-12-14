@@ -16,6 +16,8 @@ export interface PlacedPicture {
   assetId: string;
   alt: string;
   section: number | null;
+  /** Shown under the picture: the credit of a free photo. */
+  caption?: string;
 }
 
 const NO_TEXT = ' Photo style, natural light, no text, no logos, no watermark.';
@@ -72,7 +74,7 @@ export function placePictures(a: ArticleContent, placed: PlacedPicture[]): Artic
       : `${text.replace(/\s+$/, '')}${text.trim() ? '\n\n' : ''}${writePicture({
           assetId: p.assetId,
           alt: p.alt,
-          caption: '',
+          caption: p.caption ?? '',
         })}`;
   for (const p of placed) {
     if (p.section === null || !out.sections[p.section]) {

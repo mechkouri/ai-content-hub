@@ -49,6 +49,7 @@ const schema = z.object({
     .default('public-media'),
   // Free picture search. Openverse needs no key; add a free Pexels key (pexels.com/api) to search Pexels too.
   PEXELS_API_KEY: z.string().min(10).optional(),
+  PIXABAY_API_KEY: z.string().min(10).optional(),
   SUPABASE_JWT_SECRET: z.string().min(1).optional(),
   SUPABASE_JWKS_URL: z.string().url().optional(),
 });

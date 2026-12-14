@@ -3,15 +3,33 @@
 import { ImagePlus, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { apiFetch, ArticleContent } from '@/lib/api';
+import { apiFetch, ArticleContent, MediaAsset } from '@/lib/api';
 import { hasPictures, pictureIdeas, PlacedPicture, placePictures } from '@/lib/article-pictures';
 import { describeError } from '@/lib/errors';
+import {
+  pickPhoto,
+  PICTURE_SOURCE_KEY,
+  PictureSource,
+  pictureSource,
+  providerOrder,
+} from '@/lib/free-photos';
 import { useI18n } from '@/lib/i18n';
 
+interface FreePhoto {
+  id: string;
+  provider: string;
+  title: string;
+  imageUrl: string;
+  width: number | null;
+  height: number | null;
+  credit: string;
+}
+
 /**
- * Two or three pictures for a written article. Each one is drawn from the article's own image idea or from the
- * section it sits in, then all are written into the text (the editor shows them there) and the first also becomes
- * the featured picture. A new article does this by itself; an older one has a button.
+ * Two or three pictures for a written article. Each one is drawn by the AI, or found among free photos on the
+ * internet, from the article's own image idea or the section it sits in. All are written into the text (the editor
+ * shows them there) and the first also becomes the featured picture. A free photo keeps its credit as its caption.
+ * A new article does this by itself, with the source last chosen on this device; an older one has a button.
  */
 export function ArticlePictures({
   orgId,
@@ -39,6 +57,100 @@ export function ArticlePictures({
   const [made, setMade] = useState(false);
   const started = useRef(false);
   const has = hasPictures(article);
+  // Read after the page opens (the server does not know it); the automatic pictures wait for it.
+  const [source, setSourceState] = useState<PictureSource | null>(null);
+  useEffect(() => {
+    let saved: string | null = null;
+    try {
+      saved = localStorage.getItem(PICTURE_SOURCE_KEY);
+    } catch {
+      /* private mode: AI pictures */
+    }
+    setSourceState(pictureSource(saved));
+  }, []);
+  const setSource = (s: PictureSource) => {
+    setSourceState(s);
+    try {
+      localStorage.setItem(PICTURE_SOURCE_KEY, s);
+    } catch {
+      /* not remembered, still used now */
+    }
+  };
+
+  /** Finds a free photo for each idea and copies it to the media library. Ideas without a photo are skipped. */
+  const findPhotos = useCallback(
+    async (ideas: ReturnType<typeof pictureIdeas>, placed: PlacedPicture[]) => {
+      const stock = `/organizations/${orgId}/stock-images`;
+      const providers = await apiFetch<{ id: string; available: boolean }[]>(
+        `${stock}/providers`,
+      ).catch(() => [{ id: 'openverse', available: true }]);
+      const order = providerOrder(providers);
+      setProgress(t('ap.finding', { n: 1, total: ideas.length }));
+      const { queries } = await apiFetch<{ queries: string[] }>(`${stock}/words`, {
+        method: 'POST',
+        body: JSON.stringify({ ideas: ideas.map((i) => i.prompt) }),
+      });
+      const used = new Set<string>();
+      let reason = '';
+      let missing = false;
+      for (let i = 0; i < ideas.length; i++) {
+        setProgress(t('ap.finding', { n: i + 1, total: ideas.length }));
+        let photo: FreePhoto | null = null;
+        for (const provider of order) {
+          try {
+            const found = await apiFetch<FreePhoto[]>(
+              `${stock}?${new URLSearchParams({ q: queries[i], provider })}`,
+            );
+            photo = pickPhoto(found, used);
+          } catch (e) {
+            reason = describeError(e);
+          }
+          if (photo) break;
+        }
+        if (!photo) {
+          missing = true;
+          continue;
+        }
+        used.add(`${photo.provider}:${photo.id}`);
+        try {
+          const r = await apiFetch<{ asset: MediaAsset }>(`${stock}/import`, {
+            method: 'POST',
+            body: JSON.stringify({ imageUrl: photo.imageUrl, title: photo.title || queries[i] }),
+          });
+          placed.push({
+            assetId: r.asset.id,
+            alt: ideas[i].alt,
+            section: ideas[i].section,
+            caption: photo.credit,
+          });
+        } catch (e) {
+          reason = describeError(e);
+        }
+      }
+      return reason || (missing ? t('ap.noPhoto') : '');
+    },
+    [orgId, t],
+  );
+
+  /** Draws each picture with the AI; a limit reached half way keeps the pictures already made. */
+  const drawPictures = useCallback(
+    async (ideas: ReturnType<typeof pictureIdeas>, placed: PlacedPicture[]) => {
+      for (let i = 0; i < ideas.length; i++) {
+        setProgress(t('ap.making', { n: i + 1, total: ideas.length }));
+        try {
+          const r = await apiFetch<{ assetId: string }>(`${base}/images/draw`, {
+            method: 'POST',
+            body: JSON.stringify({ prompt: ideas[i].prompt }),
+          });
+          placed.push({ assetId: r.assetId, alt: ideas[i].alt, section: ideas[i].section });
+        } catch (e) {
+          return describeError(e);
+        }
+      }
+      return '';
+    },
+    [base, t],
+  );
 
   const make = useCallback(async () => {
     started.current = true;
@@ -47,19 +159,11 @@ export function ArticlePictures({
     const ideas = pictureIdeas(article);
     const placed: PlacedPicture[] = [];
     let reason = '';
-    for (let i = 0; i < ideas.length; i++) {
-      setProgress(t('ap.making', { n: i + 1, total: ideas.length }));
-      try {
-        const r = await apiFetch<{ assetId: string }>(`${base}/images/draw`, {
-          method: 'POST',
-          body: JSON.stringify({ prompt: ideas[i].prompt }),
-        });
-        placed.push({ assetId: r.assetId, alt: ideas[i].alt, section: ideas[i].section });
-      } catch (e) {
-        // A limit reached half way keeps the pictures already made.
-        reason = describeError(e);
-        break;
-      }
+    try {
+      reason =
+        source === 'free' ? await findPhotos(ideas, placed) : await drawPictures(ideas, placed);
+    } catch (e) {
+      reason = describeError(e);
     }
     if (placed.length) {
       try {
@@ -86,11 +190,11 @@ export function ArticlePictures({
     );
     setProgress('');
     await onChanged();
-  }, [article, base, onChanged, t]);
+  }, [article, base, onChanged, t, source, findPhotos, drawPictures]);
 
   useEffect(() => {
-    if (auto && canMake && !has && !dirty && !started.current) make();
-  }, [auto, canMake, has, dirty, make]);
+    if (auto && canMake && source && !has && !dirty && !started.current) make();
+  }, [auto, canMake, source, has, dirty, make]);
 
   return (
     <section className="card space-y-3 p-4">
@@ -110,8 +214,31 @@ export function ArticlePictures({
           <p className="text-xs text-muted">{t('ap.hint')}</p>
           {canMake && (
             <>
-              <button type="button" className="btn-primary w-full" onClick={make} disabled={dirty}>
-                <ImagePlus size={15} aria-hidden /> {t('ap.make')}
+              <fieldset className="space-y-1.5">
+                <legend className="text-xs font-semibold">{t('ap.source')}</legend>
+                {(['ai', 'free'] as const).map((s) => (
+                  <label key={s} className="flex items-center gap-2 text-sm">
+                    <input
+                      type="radio"
+                      name={`picture-source-${contentId}`}
+                      checked={source === s}
+                      onChange={() => setSource(s)}
+                    />
+                    {t(s === 'ai' ? 'ap.sourceAi' : 'ap.sourceFree')}
+                  </label>
+                ))}
+                {source === 'free' && (
+                  <p className="text-[11px] text-muted">{t('ap.sourceFreeHint')}</p>
+                )}
+              </fieldset>
+              <button
+                type="button"
+                className="btn-primary w-full"
+                onClick={make}
+                disabled={dirty || !source}
+              >
+                <ImagePlus size={15} aria-hidden />{' '}
+                {t(source === 'free' ? 'ap.findPhotos' : 'ap.make')}
               </button>
               {dirty && <p className="text-[11px] text-amber-700">{t('ap.saveFirst')}</p>}
             </>
