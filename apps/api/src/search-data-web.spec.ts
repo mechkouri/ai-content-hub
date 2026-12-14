@@ -179,3 +179,37 @@ describe('what to do first', () => {
     expect(lib.searchAdvice(many).close).toHaveLength(10);
   });
 });
+
+describe('what changed since the last file', () => {
+  const row = (query: string, clicks: number, impressions = 100, position = 5) => ({
+    query,
+    clicks,
+    impressions,
+    position,
+  });
+  const first = lib.nextSaved({ rows: [], at: '' }, [row('a', 1), row('b', 9)], '2026-11-01');
+
+  it('keeps the file before when a different one is added', () => {
+    expect(first).toEqual({ rows: [row('a', 1), row('b', 9)], at: '2026-11-01' });
+    const second = lib.nextSaved(first, [row('a', 4), row('b', 9)], '2026-12-01');
+    expect(second.before).toEqual({ rows: first.rows, at: '2026-11-01' });
+  });
+
+  it('does not lose the comparison when the same file is added twice', () => {
+    const second = lib.nextSaved(first, [row('a', 4)], '2026-12-01');
+    expect(lib.nextSaved(second, [row('a', 4)], '2026-12-02')).toBe(second);
+  });
+
+  it('counts the difference and lists the searches that gained and lost most clicks', () => {
+    const got = lib.searchChanges(
+      [row('a', 7, 150, 3), row('b', 2), row('new', 1)],
+      [row('a', 1, 100, 8), row('b', 9), row('gone', 0)],
+    );
+    expect([got.clicks, got.views, got.searches]).toEqual([0, 50, 0]);
+    expect(got.up.map((r: any) => [r.query, r.clicks])).toEqual([
+      ['a', 6],
+      ['new', 1],
+    ]);
+    expect(got.down.map((r: any) => [r.query, r.clicks])).toEqual([['b', -7]]);
+  });
+});

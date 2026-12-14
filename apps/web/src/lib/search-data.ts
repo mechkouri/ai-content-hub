@@ -156,3 +156,43 @@ export function searchAdvice(rows: SearchRow[]) {
     close,
   };
 }
+
+export interface SavedSearches {
+  rows: SearchRow[];
+  at: string;
+  /** The file added before this one, to show what changed. */
+  before?: { rows: SearchRow[]; at: string };
+}
+
+/** Adding the same file again keeps the comparison that is already there. */
+export function nextSaved(old: SavedSearches, rows: SearchRow[], at: string): SavedSearches {
+  if (!old.rows.length) return { rows, at };
+  if (JSON.stringify(old.rows) === JSON.stringify(rows)) return old;
+  return { rows, at, before: { rows: old.rows, at: old.at } };
+}
+
+const CHANGES_SHOWN = 5;
+
+export function searchChanges(rows: SearchRow[], before: SearchRow[]) {
+  const was = new Map(before.map((r) => [r.query, r]));
+  const sum = (list: SearchRow[], k: 'clicks' | 'impressions') =>
+    list.reduce((n, r) => n + r[k], 0);
+  const moved = rows.map((r) => ({
+    query: r.query,
+    clicks: r.clicks - (was.get(r.query)?.clicks ?? 0),
+    now: r.clicks,
+  }));
+  return {
+    clicks: sum(rows, 'clicks') - sum(before, 'clicks'),
+    views: sum(rows, 'impressions') - sum(before, 'impressions'),
+    searches: rows.length - before.length,
+    up: moved
+      .filter((r) => r.clicks > 0)
+      .sort((a, b) => b.clicks - a.clicks)
+      .slice(0, CHANGES_SHOWN),
+    down: moved
+      .filter((r) => r.clicks < 0)
+      .sort((a, b) => a.clicks - b.clicks)
+      .slice(0, CHANGES_SHOWN),
+  };
+}
