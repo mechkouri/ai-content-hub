@@ -43,6 +43,8 @@ export interface TextResult {
   model: string;
   promptTokens: number;
   completionTokens: number;
+  /** The model that was asked, when the provider chose it itself. */
+  candidate?: string;
 }
 export interface TextProvider {
   readonly id: string;
@@ -51,6 +53,8 @@ export interface TextProvider {
   assertFree(model: string): Promise<void>;
   listFreeModels(): Promise<ModelInfo[]>;
   generate(req: TextRequest): Promise<TextResult>;
+  /** The caller could not use this model's answer: prefer another one for a while. */
+  reportBadAnswer?(candidate: string): void;
 }
 
 export interface ImageRequest {

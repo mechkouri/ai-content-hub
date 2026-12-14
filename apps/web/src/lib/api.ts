@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api';
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api';
 
 export class ApiError extends Error {
   constructor(
@@ -281,7 +281,9 @@ export interface ClaimWarning {
 export interface SeoCheck {
   id: string;
   ok: boolean;
+  /** English text. The app shows a translation chosen by `id`, filled with `params`. */
   message: string;
+  params?: Record<string, string | number>;
 }
 
 export interface ImageIdea {
@@ -341,8 +343,11 @@ export interface ContentSummary {
   translatedFromId: string | null;
   warnings: ClaimWarning[];
   createdAt: string;
+  /** Sent by the content list only. */
+  primaryKeyword?: string | null;
 }
 export interface ContentPiece extends Omit<ContentSummary, 'warnings'> {
+  shareToken?: string | null;
   warnings: ClaimWarning[];
   content: AnyContent;
   options: Record<string, unknown>;
@@ -355,6 +360,8 @@ export interface ContentPiece extends Omit<ContentSummary, 'warnings'> {
 export interface ContentDetail {
   piece: ContentPiece;
   seoChecks?: SeoCheck[];
+  /** 0 to 100: the share of SEO checks that pass. */
+  seoScore?: number;
   source?: { id: string; title: string } | null;
   factsAvailable?: number;
   excludedUnverified?: number;
@@ -443,6 +450,8 @@ export interface ContentImage {
   id: string;
   assetId: string;
   position: number;
+  /** Description for people who cannot see the picture; sent with the post. */
+  altText: string | null;
   asset: { id: string; filename: string; mimeType: string; sizeBytes: number };
 }
 
@@ -484,6 +493,32 @@ export const PROVIDER_LABELS: Record<ChannelProvider, { label: string; blurb: st
 };
 
 export const canManageChannels = (role: Role | null) => role === 'OWNER' || role === 'ADMIN';
+
+export interface AnalyticsOverview {
+  range: { days: number; from: string; to: string };
+  totals: { created: number; published: number; failed: number; queued: number };
+  /** Percent of finished posts that were published, or null when none finished. */
+  successRate: number | null;
+  pipeline: { draft: number; inReview: number; changesRequested: number; approved: number };
+  approval: { count: number; avgMinutes: number | null };
+  byDay: { date: string; published: number; failed: number }[];
+  byChannel: {
+    channelId: string;
+    name: string;
+    provider: ChannelProvider | null;
+    published: number;
+    failed: number;
+    queued: number;
+  }[];
+  content: { byKind: Record<string, number>; byLanguage: Record<string, number> };
+  recentFailures: {
+    jobId: string;
+    contentId: string;
+    channel: string;
+    error: string | null;
+    at: string;
+  }[];
+}
 
 export const canScheduleContent = (role: Role | null) =>
   role === 'OWNER' || role === 'ADMIN' || role === 'PUBLISHER';

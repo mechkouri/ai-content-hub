@@ -33,6 +33,12 @@ export interface PublishMedia {
   filename: string;
   mimeType: string;
   data: Buffer;
+  /** Description for people who cannot see the picture. */
+  altText?: string;
+  /** Pictures inside an article's text: the media library id the text refers to, and the picture's size. */
+  assetId?: string;
+  width?: number;
+  height?: number;
 }
 
 /** One network or website. Real providers (WordPress, Meta, LinkedIn) plug in here. */
@@ -40,6 +46,8 @@ export interface Publisher {
   readonly provider: ChannelProvider;
   /** Whether this provider can publish this kind of content. */
   supports(kind: ContentKind): boolean;
+  /** Whether the server has everything this provider needs. Omitted when nothing besides a login is needed. */
+  ready?(): boolean;
   /** Validates and tests the details entered when connecting. Providers without settings omit it. */
   prepare?(input: Record<string, unknown>): Promise<PreparedChannel>;
   /**
@@ -56,6 +64,8 @@ export interface Publisher {
     channel: PublishChannel,
     payload: PostPayload,
     media: PublishMedia[],
+    /** Pictures that sit inside the article text (websites place them in the page; networks ignore them). */
+    inline?: PublishMedia[],
   ): Promise<PublishResult>;
 }
 

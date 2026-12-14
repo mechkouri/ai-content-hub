@@ -3,43 +3,63 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { ReactNode, useEffect, useState } from 'react';
 import { Sidebar } from '@/components/shell/sidebar';
-import { AuthGate } from '@/components/auth-gate';
 import { GuestTopbar, Topbar } from '@/components/shell/topbar';
 import { useApp } from '@/lib/app-context';
+import { useT } from '@/lib/i18n';
 import { useShellData } from '@/lib/use-shell-data';
 
-const FEATURES: [string, string][] = [
-  ['/sources', 'Sources'],
-  ['/studio', 'the Content studio'],
-  ['/calendar', 'the Content calendar'],
-  ['/campaigns', 'Campaigns'],
-  ['/channels', 'Channels'],
-  ['/brand', 'the Brand kit'],
-  ['/media', 'the Media library'],
-  ['/ai', 'AI providers'],
-  ['/members', 'Members'],
-];
-const featureName = (path: string) =>
-  FEATURES.find(([p]) => path === p || path.startsWith(`${p}/`))?.[1] ?? 'this page';
-
 export default function AppShell({ children }: { children: ReactNode }) {
-  const { user, memberships, currentOrgId, setCurrentOrg, signOut, loading } = useApp();
+  const {
+    user,
+    memberships,
+    membershipsStatus,
+    currentOrgId,
+    setCurrentOrg,
+    signOut,
+    refresh,
+    loading,
+  } = useApp();
   const router = useRouter();
   const pathname = usePathname();
+  const t = useT();
   const shell = useShellData(currentOrgId);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  // Visitors can browse; only a signed-in user without any organization is sent to create one.
+  // Visitors can browse. A signed-in user is sent to create an organization only once we KNOW they have none
+  // (the list was fetched and is empty), never because the list is still loading or failed to load.
+  const noOrganization = membershipsStatus === 'ready' && memberships.length === 0;
   useEffect(() => {
-    if (!loading && user && memberships.length === 0) router.replace('/onboarding');
-  }, [loading, user, memberships.length, router]);
+    if (!loading && user && noOrganization) router.replace('/onboarding');
+  }, [loading, user, noOrganization, router]);
 
   // Close the mobile menu after navigating.
   useEffect(() => setMenuOpen(false), [pathname]);
 
   const guest = !loading && !user;
-  if (loading || (user && memberships.length === 0)) {
-    return <div className="flex min-h-screen items-center justify-center text-muted">Loading…</div>;
+  // Visitors see the dashboard freely. Opening anything that uses the platform takes them to log in,
+  // and they come back to that page afterwards.
+  const needsLogin = guest && pathname !== '/dashboard';
+  useEffect(() => {
+    if (needsLogin) {
+      router.replace(`/login?next=${encodeURIComponent(pathname + window.location.search)}`);
+    }
+  }, [needsLogin, pathname, router]);
+  if (user && !loading && membershipsStatus === 'error' && memberships.length === 0) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
+        <p className="max-w-sm text-sm text-muted">{t('app.loadFailed')}</p>
+        <button className="btn-primary" onClick={() => void refresh()}>
+          {t('ch.tryAgain')}
+        </button>
+      </div>
+    );
+  }
+  if (loading || needsLogin || (user && memberships.length === 0)) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-muted">
+        {t('common.loading')}
+      </div>
+    );
   }
 
   return (
@@ -51,7 +71,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
       />
-      <div className="lg:pl-rail">
+      <div className="lg:ps-rail">
         {guest ? (
           <GuestTopbar onMenu={() => setMenuOpen(true)} />
         ) : (
@@ -62,18 +82,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
             userEmail={user?.email ?? ''}
             onSignOut={async () => {
               await signOut();
-              router.replace('/login');
+              router.replace('/dashboard');
             }}
             onMenu={() => setMenuOpen(true)}
           />
         )}
-        <main className="mx-auto w-full max-w-[1280px] px-4 py-6 lg:px-10 lg:py-8">
-          {guest && pathname !== '/dashboard' ? (
-            <AuthGate feature={featureName(pathname)} next={pathname} />
-          ) : (
-            children
-          )}
-        </main>
+        <main className="mx-auto w-full max-w-[1280px] px-4 py-6 lg:px-10 lg:py-8">{children}</main>
       </div>
     </div>
   );

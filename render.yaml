@@ -1,0 +1,43 @@
+# The API on Render's free plan. Steps are in docs/HOSTING.md.
+# "sync: false" means Render asks for the value in its dashboard: no secret is ever kept in this file.
+services:
+  - type: web
+    name: ai-content-hub-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: >-
+      npx -y pnpm@12.18.0 install --frozen-lockfile --prod=false &&
+      npx -y pnpm@12.18.0 --filter @aich/database build &&
+      npx -y pnpm@12.18.0 --filter @aich/api build
+    startCommand: node apps/api/dist/main.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: '22'
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: 'true'
+      - key: STORAGE_BUCKET
+        value: private-files
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_JWKS_URL
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+      - key: ENCRYPTION_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: CLOUDFLARE_ACCOUNT_ID
+        sync: false
+      - key: CLOUDFLARE_API_TOKEN
+        sync: false

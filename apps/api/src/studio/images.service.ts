@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ContentKind } from '@prisma/client';
+import { randomUUID } from 'crypto';
 import { AiService } from '../ai/ai.service';
 import { MediaService } from '../brand/media.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -27,6 +28,17 @@ export function imageBriefOf(kind: ContentKind, content: any): string | null {
         ? content?.imageBrief
         : content?.images?.[0]?.brief;
   return typeof pick === 'string' && pick.trim() ? pick.trim() : null;
+}
+
+/** The description the writer produced for the picture at this position, used until a person edits it. */
+export function altTextOf(kind: ContentKind, content: any, index: number): string | null {
+  const pick =
+    kind === ContentKind.ARTICLE
+      ? content?.imageAltText
+      : kind === ContentKind.INSTAGRAM
+        ? content?.altText
+        : content?.images?.[index]?.altText;
+  return typeof pick === 'string' && pick.trim() ? pick.trim().slice(0, 500) : null;
 }
 
 /**
@@ -57,7 +69,14 @@ export class ImagesService {
     });
   }
 
-  async attach(orgId: string, contentId: string, assetId: string, actorId: string) {
+  async attach(
+    orgId: string,
+    contentId: string,
+    assetId: string,
+    actorId: string,
+    /** Used as the description when the content has none of its own for this picture. */
+    fallbackAlt?: string,
+  ) {
     const piece = await this.piece(orgId, contentId);
     const asset = await this.prisma.mediaAsset.findFirst({
       where: { id: assetId, organizationId: orgId },
@@ -85,6 +104,9 @@ export class ImagesService {
         contentId: piece.id,
         assetId: asset.id,
         position: current.length ? current[current.length - 1].position + 1 : 0,
+        altText:
+          altTextOf(piece.kind, piece.content, current.length) ??
+          (fallbackAlt?.trim().slice(0, 500) || null),
       },
     });
     await this.approvals.invalidateAfterEdit(orgId, piece, actorId);
@@ -99,6 +121,43 @@ export class ImagesService {
     if (res.count === 0) throw new NotFoundException('That image is not attached');
     await this.approvals.invalidateAfterEdit(orgId, piece, actorId);
     return this.list(orgId, piece.id);
+  }
+
+  /** Changes the description of one picture. An empty text removes it. Counts as an edit of the content. */
+  async setAltText(
+    orgId: string,
+    contentId: string,
+    assetId: string,
+    actorId: string,
+    altText: string,
+  ) {
+    const piece = await this.piece(orgId, contentId);
+    const res = await this.prisma.contentImage.updateMany({
+      where: { contentId: piece.id, assetId, organizationId: orgId },
+      data: { altText: altText.trim() || null },
+    });
+    if (res.count === 0) throw new NotFoundException('That image is not attached');
+    await this.approvals.invalidateAfterEdit(orgId, piece, actorId);
+    return this.list(orgId, piece.id);
+  }
+
+  /**
+   * Draws a picture for inside an article's text and saves it to the media library. It is not attached: the text
+   * refers to it (![…](media:ID)), and several can be made, while the featured picture is a separate choice.
+   */
+  async drawForText(orgId: string, contentId: string, actorId: string, prompt: string) {
+    const piece = await this.piece(orgId, contentId);
+    if (piece.kind !== ContentKind.ARTICLE) {
+      throw new BadRequestException('Pictures inside the text are only for articles.');
+    }
+    const img = await this.ai.generateImage({ orgId, userId: actorId }, { prompt });
+    const ext =
+      img.mimeType === 'image/jpeg' ? 'jpg' : img.mimeType === 'image/webp' ? 'webp' : 'png';
+    const asset = await this.media.upload(orgId, actorId, {
+      buffer: img.data,
+      originalname: `article-${piece.id.slice(0, 8)}-${randomUUID().slice(0, 6)}.${ext}`,
+    });
+    return { assetId: asset.id };
   }
 
   /** Draws a picture from the content's own image idea (or a custom prompt) and attaches it. */
@@ -122,6 +181,7 @@ export class ImagesService {
       buffer: img.data,
       originalname: `generated-${piece.id.slice(0, 8)}.${ext}`,
     });
-    return this.attach(orgId, piece.id, asset.id, actorId);
+    // A description the person wrote is a fair starting point for the picture's description.
+    return this.attach(orgId, piece.id, asset.id, actorId, prompt);
   }
 }

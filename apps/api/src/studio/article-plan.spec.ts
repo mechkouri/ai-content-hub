@@ -1,0 +1,270 @@
+import { planInput } from './article-plan.controller';
+import { ArticlePlanService } from './article-plan.service';
+
+const NOW = new Date('2026-12-08T10:00:00Z');
+const days = (n: number) => new Date(NOW.getTime() + n * 86_400_000);
+
+function make() {
+  let row: any = null;
+  const matches = (where: any) =>
+    !!row &&
+    Object.entries(where).every(([k, v]: [string, any]) =>
+      k === 'nextRunAt' ? row.nextRunAt <= v.lte : row[k] === v,
+    );
+  const prisma = {
+    source: {
+      findFirst: jest.fn(async ({ where }: any) =>
+        where.organizationId === 'org1' && ['s1', 's2'].includes(where.id)
+          ? { id: where.id }
+          : null,
+      ),
+    },
+    membership: { findFirst: jest.fn().mockResolvedValue({ id: 'm' }) },
+    articlePlan: {
+      findUnique: async ({ where }: any) => (matches(where) ? row : null),
+      findMany: async ({ where }: any) => (matches(where) ? [row] : []),
+      upsert: async ({ create, update }: any) =>
+        (row = row ? { ...row, ...update } : { id: 'p1', enabled: true, ...create }),
+      update: async ({ data }: any) => (row = { ...row, ...data }),
+      updateMany: async ({ where, data }: any) => {
+        if (!matches(where)) return { count: 0 };
+        row = { ...row, ...data };
+        return { count: 1 };
+      },
+      deleteMany: async () => ((row = null), { count: 1 }),
+    },
+  };
+  const studio = { generate: jest.fn().mockResolvedValue({ piece: { id: 'c1' } }) };
+  const service = new ArticlePlanService(prisma as any, studio as any, {} as any);
+  return { service, studio, prisma, row: () => row };
+}
+
+const input = {
+  sourceId: 's1',
+  language: 'fr' as const,
+  items: [
+    { title: 'Premier guide', instructions: 'Répondre en 7 points' },
+    { title: 'Second guide', instructions: '' },
+  ],
+};
+
+describe('weekly drafts from a strategy', () => {
+  it('writes one draft when due, then waits a week', async () => {
+    const { service, studio, row } = make();
+    await service.save('org1', 'u1', input, NOW);
+    await service.runDue(NOW);
+    await service.runDue(days(6));
+    expect(studio.generate).toHaveBeenCalledTimes(1);
+    const [org, user, dto] = studio.generate.mock.calls[0];
+    expect([org, user, dto.sourceId, dto.kind]).toEqual(['org1', 'u1', 's1', 'ARTICLE']);
+    expect(dto.options.language).toBe('fr');
+    expect(dto.options.primaryKeyword).toBe('Premier guide');
+    // AI-written text counts as confirmed when it is typed as instructions, so no figures go in.
+    expect(dto.options.instructions).not.toMatch(/\d/);
+    expect(row().items[0]).toMatchObject({ status: 'done', contentId: 'c1' });
+    expect(row().nextRunAt).toEqual(days(7));
+    await service.runDue(days(7));
+    expect(row().items[1].status).toBe('done');
+    expect(row().enabled).toBe(false);
+  });
+
+  it('tries again the next day, and moves on after three failures', async () => {
+    const { service, studio, row } = make();
+    studio.generate.mockRejectedValue(new Error('Daily limit reached'));
+    await service.save('org1', 'u1', input, NOW);
+    await service.runDue(NOW);
+    expect(row()).toMatchObject({ lastError: 'Daily limit reached', nextRunAt: days(1) });
+    await service.runDue(days(1));
+    await service.runDue(days(2));
+    expect(row().items.map((i: any) => i.status)).toEqual(['failed', 'pending']);
+  });
+
+  it('stops when its author left, and never uses another organization’s document', async () => {
+    const { service, studio, prisma, row } = make();
+    await expect(service.save('org2', 'u1', input, NOW)).rejects.toThrow('Document not found');
+    await service.save('org1', 'u1', input, NOW);
+    prisma.membership.findFirst.mockResolvedValue(null);
+    await service.runDue(NOW);
+    expect(studio.generate).not.toHaveBeenCalled();
+    expect(row().enabled).toBe(false);
+  });
+});
+
+describe('a calendar with dates', () => {
+  const dated = {
+    sourceId: 's1',
+    language: 'fr' as const,
+    items: [
+      {
+        title: 'Premier guide',
+        instructions: '',
+        keyword: 'guide haccp',
+        metaTitle: 'Guide HACCP',
+        metaDescription: 'Le guide.',
+        date: '2026-12-10',
+      },
+      { title: 'Second guide', instructions: '', date: '2026-12-11' },
+      { title: 'Troisième guide', instructions: '', date: '2026-12-11' },
+    ],
+  };
+  const at = (day: string) => new Date(`${day}T06:00:00Z`);
+
+  it('writes each article on its day, one a day at most, with its keyword and meta tags', async () => {
+    const { service, studio, row } = make();
+    await service.save('org1', 'u1', dated, NOW);
+    expect(row().nextRunAt).toEqual(at('2026-12-10'));
+    await service.runDue(NOW);
+    expect(studio.generate).not.toHaveBeenCalled();
+    await service.runDue(at('2026-12-10'));
+    expect(studio.generate.mock.calls[0][2].options).toMatchObject({
+      primaryKeyword: 'guide haccp',
+      seoTitle: 'Guide HACCP',
+      metaDescription: 'Le guide.',
+    });
+    expect(row().nextRunAt).toEqual(at('2026-12-11'));
+    await service.runDue(at('2026-12-11'));
+    expect(row().nextRunAt).toEqual(at('2026-12-12'));
+  });
+
+  it('keeps what was already written when the table is saved again', async () => {
+    const { service, row } = make();
+    await service.save('org1', 'u1', dated, NOW);
+    await service.runDue(at('2026-12-10'));
+    await service.save('org1', 'u1', dated, at('2026-12-10'));
+    expect(row().items[0]).toMatchObject({ status: 'done', contentId: 'c1' });
+    expect(row().items[1].status).toBe('pending');
+    expect(row().nextRunAt).toEqual(at('2026-12-11'));
+  });
+});
+
+describe('a document for each row', () => {
+  const rows = {
+    ...input,
+    items: [
+      { title: 'Premier guide', instructions: '', sourceId: 's2' },
+      { title: 'Second guide', instructions: '' },
+    ],
+  };
+
+  it('writes a row from its own document, and the others from the calendar’s', async () => {
+    const { service, studio } = make();
+    await service.save('org1', 'u1', rows, NOW);
+    await service.runDue(NOW);
+    await service.runDue(days(7));
+    expect(studio.generate.mock.calls.map((c) => c[2].sourceId)).toEqual(['s2', 's1']);
+  });
+
+  it('refuses a row pointing at another organization’s document', async () => {
+    const { service } = make();
+    const bad = { ...input, items: [{ title: 'Guide', instructions: '', sourceId: 'other' }] };
+    await expect(service.save('org1', 'u1', bad, NOW)).rejects.toThrow('Document not found');
+  });
+
+  it('keeps the row’s document when the request is read', () => {
+    const id = '3f2b8c1e-9a4d-4e7b-8c2a-1d5e6f7a8b9c';
+    const out = planInput.parse({
+      sourceId: id,
+      language: 'fr',
+      items: [{ title: 'Guide', sourceId: id }],
+    });
+    expect(out.items[0].sourceId).toBe(id);
+  });
+});
+
+describe('a draft cut off by a restart', () => {
+  it('is tried again within the hour, not a week later', async () => {
+    const { service, studio, prisma, row } = make();
+    await service.save('org1', 'u1', input, NOW);
+    // The server stops while the article is being written: nothing is saved after the claim.
+    prisma.membership.findFirst.mockRejectedValueOnce(new Error('restart'));
+    await service.runDue(NOW);
+    expect(row().nextRunAt.getTime()).toBeLessThanOrEqual(NOW.getTime() + 3_600_000);
+    await service.runDue(new Date(NOW.getTime() + 3_600_000));
+    expect(studio.generate).toHaveBeenCalledTimes(1);
+    expect(row().items[0].status).toBe('done');
+  });
+});
+
+describe('posts announcing each article', () => {
+  const withPosts = {
+    ...input,
+    items: [
+      {
+        title: 'Premier guide',
+        instructions: '',
+        social: ['FACEBOOK' as const, 'LINKEDIN' as const],
+      },
+      { title: 'Second guide', instructions: '' },
+    ],
+  };
+
+  it('writes the chosen posts after the article, from the same document and language', async () => {
+    const { service, studio, row } = make();
+    studio.generate.mockImplementation(async (_o: string, _u: string, dto: any) => ({
+      piece: { id: `id-${dto.kind}` },
+    }));
+    await service.save('org1', 'u1', withPosts, NOW);
+    await service.runDue(NOW);
+    const calls = studio.generate.mock.calls.map((c: any[]) => c[2]);
+    expect(calls.map((d: any) => d.kind)).toEqual(['ARTICLE', 'FACEBOOK', 'LINKEDIN']);
+    for (const d of calls.slice(1)) {
+      expect(d.sourceId).toBe('s1');
+      expect(d.options.language).toBe('fr');
+      expect(d.options.instructions).toContain('Premier guide');
+    }
+    expect(row().items[0]).toMatchObject({
+      status: 'done',
+      contentId: 'id-ARTICLE',
+      posts: [
+        { kind: 'FACEBOOK', id: 'id-FACEBOOK' },
+        { kind: 'LINKEDIN', id: 'id-LINKEDIN' },
+      ],
+    });
+  });
+
+  it('keeps the article when a post fails, and says which one', async () => {
+    const { service, studio, row } = make();
+    studio.generate.mockImplementation(async (_o: string, _u: string, dto: any) => {
+      if (dto.kind === 'FACEBOOK') throw new Error('Daily limit reached');
+      return { piece: { id: `id-${dto.kind}` } };
+    });
+    await service.save('org1', 'u1', withPosts, NOW);
+    await service.runDue(NOW);
+    expect(row().items[0]).toMatchObject({
+      status: 'done',
+      posts: [{ kind: 'LINKEDIN', id: 'id-LINKEDIN' }],
+      postsFailed: ['FACEBOOK'],
+    });
+    expect(row().lastError).toBe('Daily limit reached');
+    // The article is written: the next one still waits a week, not a day.
+    expect(row().nextRunAt).toEqual(days(7));
+  });
+
+  it('writes no post when the article fails', async () => {
+    const { service, studio } = make();
+    studio.generate.mockRejectedValue(new Error('No confirmed details'));
+    await service.save('org1', 'u1', withPosts, NOW);
+    await service.runDue(NOW);
+    expect(studio.generate).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the posts already written when the table is saved again', async () => {
+    const { service, studio, row } = make();
+    studio.generate.mockImplementation(async (_o: string, _u: string, dto: any) => ({
+      piece: { id: `id-${dto.kind}` },
+    }));
+    await service.save('org1', 'u1', withPosts, NOW);
+    await service.runDue(NOW);
+    await service.save('org1', 'u1', withPosts, NOW);
+    expect(row().items[0].posts).toHaveLength(2);
+  });
+
+  it('accepts only the three networks', () => {
+    const id = '3f2b8c1e-9a4d-4e7b-8c2a-1d5e6f7a8b9c';
+    const ok = { sourceId: id, language: 'fr', items: [{ title: 'Guide', social: ['INSTAGRAM'] }] };
+    expect(planInput.parse(ok).items[0].social).toEqual(['INSTAGRAM']);
+    expect(() =>
+      planInput.parse({ ...ok, items: [{ title: 'Guide', social: ['ARTICLE'] }] }),
+    ).toThrow();
+  });
+});

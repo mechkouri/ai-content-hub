@@ -1,3 +1,4 @@
+import { imageBlocksIn, removeImages, stripInline } from '../common/inline';
 import { ARTICLE_WORD_TARGET, ArticleContent, articleWordCount, slugify } from './content-schemas';
 
 export interface ClaimWarning {
@@ -56,7 +57,8 @@ export function findUnsupportedClaims(content: unknown, allowedParts: string[]):
   const corpusNumbers = new Set(corpusNoUrls.replace(EMAIL_RE, ' ').match(NUMBER_RE) ?? []);
   const corpusPlain = new Set([...corpusNumbers].map(stripSeparators));
 
-  const text = normalizeDigits(flattenStrings(content).join('\n')).toLowerCase();
+  // Pictures (their ids, captions and credits) are not claims about the facts.
+  const text = normalizeDigits(flattenStrings(content).map(removeImages).join('\n')).toLowerCase();
   const warnings: ClaimWarning[] = [];
   const seen = new Set<string>();
   const add = (w: ClaimWarning) => {
@@ -107,81 +109,387 @@ export function findUnsupportedClaims(content: unknown, allowedParts: string[]):
 export interface SeoCheck {
   id: string;
   ok: boolean;
+  /** English text, kept for callers that show it as is. The web app translates by `id` and `params`. */
   message: string;
+  /** The numbers and words the message mentions, so a translation can use them. */
+  params?: Record<string, string | number>;
+}
+
+const make = (
+  id: string,
+  ok: boolean,
+  message: string,
+  params?: Record<string, string | number>,
+): SeoCheck => ({ id, ok, message, ...(params ? { params } : {}) });
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+/** All the running text of an article (not headings), as separate blocks. */
+function bodyBlocks(a: ArticleContent): string[] {
+  const out = [a.introduction, a.conclusion];
+  for (const s of a.sections) out.push(s.body, ...(s.subsections ?? []).map((x) => x.body));
+  out.push(...a.faq.map((f) => f.answer));
+  // Readability and keyword checks look at the words people read, not the formatting marks.
+  return out.map(stripInline).filter((b) => b.trim());
+}
+
+/** Sentences, for Latin and Arabic text alike (full stop, "!", "?", Arabic question mark, line breaks). */
+function sentences(blocks: string[]): string[] {
+  return blocks
+    .flatMap((b) => b.split(/[.!?؟…]+(?:\s+|$)|\n+/))
+    .map((x) => x.trim())
+    .filter((x) => x.split(/\s+/).filter(Boolean).length >= 2);
+}
+
+const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
+
+/** How often the keyword appears in the running text, and its share of all words. */
+function keywordUse(blocks: string[], kw: string) {
+  const text = blocks.join(' ').toLowerCase();
+  let count = 0;
+  for (let at = text.indexOf(kw); at !== -1; at = text.indexOf(kw, at + kw.length)) count++;
+  const total = words(text);
+  return { count, density: total ? round1(((count * words(kw)) / total) * 100) : 0 };
 }
 
 /** Deterministic on-page SEO checks (no AI involved). */
 export function seoChecks(
   a: ArticleContent,
-  opts: { primaryKeyword?: string; length: 'short' | 'medium' | 'long' },
+  opts: {
+    primaryKeyword?: string;
+    length: 'short' | 'medium' | 'long';
+    /** The organization's website: with it, links really in the text are counted instead of link ideas. */
+    websiteUrl?: string | null;
+  },
 ): SeoCheck[] {
   const checks: SeoCheck[] = [];
   const t = a.seoTitle.length;
-  checks.push({
-    id: 'title-length',
-    ok: t >= 30 && t <= 60,
-    message: `SEO title is ${t} characters (aim for 30 to 60).`,
-  });
+  checks.push(
+    make('title-length', t >= 30 && t <= 60, `SEO title is ${t} characters (aim for 30 to 60).`, {
+      n: t,
+    }),
+  );
   const m = a.metaDescription.length;
-  checks.push({
-    id: 'meta-length',
-    ok: m >= 70 && m <= 160,
-    message: `Meta description is ${m} characters (aim for 70 to 160).`,
-  });
-  checks.push({
-    id: 'structure',
-    ok: a.sections.length >= 2,
-    message: `${a.sections.length} section(s) under the main heading (aim for at least 2).`,
-  });
+  checks.push(
+    make(
+      'meta-length',
+      m >= 70 && m <= 160,
+      `Meta description is ${m} characters (aim for 70 to 160).`,
+      { n: m },
+    ),
+  );
+  checks.push(
+    make(
+      'structure',
+      a.sections.length >= 2,
+      `${a.sections.length} section(s) under the main heading (aim for at least 2).`,
+      { n: a.sections.length },
+    ),
+  );
 
-  const words = articleWordCount(a);
+  const wc = articleWordCount(a);
   const target = ARTICLE_WORD_TARGET[opts.length];
-  checks.push({
-    id: 'word-count',
-    ok: words >= target * 0.65 && words <= target * 1.5,
-    message: `${words} words (target for a ${opts.length} article is about ${target}).`,
-  });
-  checks.push({
-    id: 'faq',
-    ok: a.faq.length > 0,
-    message: a.faq.length ? `${a.faq.length} FAQ item(s).` : 'No FAQ section.',
-  });
-  checks.push({
-    id: 'alt-text',
-    ok: a.imageAltText.length > 0,
-    message: 'Featured image has alt text.',
-  });
+  checks.push(
+    make(
+      'word-count',
+      wc >= target * 0.65 && wc <= target * 1.5,
+      `${wc} words (target for a ${opts.length} article is about ${target}).`,
+      { n: wc, target, length: opts.length },
+    ),
+  );
+  checks.push(
+    make(
+      'faq',
+      a.faq.length > 0,
+      a.faq.length ? `${a.faq.length} FAQ item(s).` : 'No FAQ section.',
+      { n: a.faq.length },
+    ),
+  );
+  checks.push(make('alt-text', a.imageAltText.length > 0, 'Featured image has alt text.'));
 
   const kw = opts.primaryKeyword?.trim().toLowerCase();
   if (kw) {
-    const has = (s: string) => s.toLowerCase().includes(kw);
-    checks.push({
-      id: 'keyword-title',
-      ok: has(a.seoTitle),
-      message: `Primary keyword "${opts.primaryKeyword}" in the SEO title.`,
-    });
-    checks.push({
-      id: 'keyword-meta',
-      ok: has(a.metaDescription),
-      message: 'Primary keyword in the meta description.',
-    });
-    checks.push({
-      id: 'keyword-h1',
-      ok: has(a.h1),
-      message: 'Primary keyword in the main heading (H1).',
-    });
-    checks.push({
-      id: 'keyword-intro',
-      ok: has(a.introduction),
-      message: 'Primary keyword in the introduction.',
-    });
+    const has = (x: string) => x.toLowerCase().includes(kw);
+    const kwp = { keyword: opts.primaryKeyword!.trim() };
+    checks.push(
+      make(
+        'keyword-title',
+        has(a.seoTitle),
+        `Primary keyword "${kwp.keyword}" in the SEO title.`,
+        kwp,
+      ),
+    );
+    checks.push(
+      make('keyword-meta', has(a.metaDescription), 'Primary keyword in the meta description.'),
+    );
+    checks.push(make('keyword-h1', has(a.h1), 'Primary keyword in the main heading (H1).'));
+    checks.push(make('keyword-intro', has(a.introduction), 'Primary keyword in the introduction.'));
     const kwSlug = slugify(kw);
     if (kwSlug)
-      checks.push({
-        id: 'keyword-slug',
-        ok: a.slug.includes(kwSlug),
-        message: 'Primary keyword in the URL slug.',
-      });
+      checks.push(
+        make('keyword-slug', a.slug.includes(kwSlug), 'Primary keyword in the URL slug.'),
+      );
+    const subs = a.sections.flatMap((s) => [
+      s.heading,
+      ...(s.subsections ?? []).map((x) => x.heading),
+    ]);
+    checks.push(
+      make(
+        'keyword-subheading',
+        subs.some(has),
+        'Primary keyword in at least one subheading (H2 or H3).',
+      ),
+    );
+    const use = keywordUse(bodyBlocks(a), kw);
+    checks.push(
+      make(
+        'keyword-density',
+        use.density >= 0.4 && use.density <= 2.5,
+        `The keyword makes up ${use.density}% of the text, ${use.count} time(s) (aim for 0.4% to 2.5%, more reads as keyword stuffing).`,
+        { density: use.density, count: use.count },
+      ),
+    );
   }
+
+  // ----- readability and structure
+  const sent = sentences(bodyBlocks(a));
+  const lens = sent.map(words);
+  const avg = lens.length ? round1(lens.reduce((x, y) => x + y, 0) / lens.length) : 0;
+  const longSentences = lens.filter((n) => n > 35).length;
+  checks.push(
+    make(
+      'sentence-length',
+      avg <= 22 && longSentences <= Math.max(1, Math.floor(lens.length * 0.1)),
+      `Sentences average ${avg} words, ${longSentences} over 35 words (aim for an average under 22).`,
+      { avg, long: longSentences },
+    ),
+  );
+
+  const paragraphs = bodyBlocks(a).flatMap((b) => b.split(/\n{2,}/));
+  const longest = paragraphs.reduce((n, p) => Math.max(n, words(p)), 0);
+  checks.push(
+    make(
+      'paragraph-length',
+      longest <= 160,
+      `The longest paragraph has ${longest} words (aim for 160 or fewer, split long blocks).`,
+      { n: longest },
+    ),
+  );
+
+  const headings = [
+    a.h1,
+    ...a.sections.flatMap((s) => [s.heading, ...(s.subsections ?? []).map((x) => x.heading)]),
+  ];
+  const tooLong = headings.filter((h) => h.length > 70).length;
+  checks.push(
+    make(
+      'heading-length',
+      tooLong === 0,
+      tooLong
+        ? `${tooLong} heading(s) over 70 characters.`
+        : 'All headings are 70 characters or fewer.',
+      { n: tooLong },
+    ),
+  );
+  const seen = new Set<string>();
+  let dup = 0;
+  for (const h of headings.map((x) => x.trim().toLowerCase()).filter(Boolean)) {
+    if (seen.has(h)) dup++;
+    seen.add(h);
+  }
+  checks.push(
+    make(
+      'heading-unique',
+      dup === 0,
+      dup ? `${dup} heading(s) repeat another heading.` : 'Every heading is different.',
+      { n: dup },
+    ),
+  );
+
+  // ----- links, address and markup
+  const host = hostOf(opts.websiteUrl);
+  const linked = linkHosts(a);
+  const own = host ? linked.filter((h) => h === host).length : 0;
+  checks.push(
+    host
+      ? make(
+          'site-links',
+          own >= 2,
+          `${own} link(s) to your own website in the text (aim for at least 2).`,
+          { n: own },
+        )
+      : make(
+          'internal-links',
+          a.internalLinkSuggestions.length >= 2,
+          `${a.internalLinkSuggestions.length} internal link idea(s) (aim for at least 2).`,
+          { n: a.internalLinkSuggestions.length },
+        ),
+  );
+  checks.push(
+    make(
+      'slug-length',
+      a.slug.length > 0 && a.slug.length <= 75,
+      `The URL slug is ${a.slug.length} characters (aim for 75 or fewer).`,
+      { n: a.slug.length },
+    ),
+  );
+  checks.push(
+    make(
+      'structured-data',
+      a.structuredData.type !== 'Other',
+      `Structured data type: ${a.structuredData.type}.`,
+      { type: a.structuredData.type },
+    ),
+  );
+  checks.push(...pictureAndGeoChecks(a, host));
   return checks;
+}
+
+/** The article's text blocks exactly as written, pictures and links included. */
+function rawBlocks(a: ArticleContent): string[] {
+  const out = [a.introduction, a.conclusion];
+  for (const sec of a.sections) out.push(sec.body, ...(sec.subsections ?? []).map((x) => x.body));
+  out.push(...a.faq.map((f) => f.answer));
+  return out.filter((b) => b.trim());
+}
+
+/** A heading or FAQ question phrased as a question, in English, French or Arabic. */
+const QUESTION =
+  /[?؟]\s*$|^\s*(what|how|why|when|where|who|which|can|do|does|is|are|should|will|comment|pourquoi|quand|où|qui|quel|quelle|quels|quelles|que|quoi|est-ce|ما|ماذا|كيف|لماذا|متى|أين|من|هل)(?=\s|$|['’])/i;
+
+const MD_LINK = /(?<!!)\[[^\]\n]{1,200}\]\((https?:\/\/[^\s)]{1,500})\)/g;
+
+/** The website's name without "www.", or null when the address is not a web address. */
+function hostOf(url: string | null | undefined): string | null {
+  try {
+    return new URL(url ?? '').host.replace(/^www\./, '') || null;
+  } catch {
+    return null;
+  }
+}
+
+/** The website each link in the text leads to. */
+const linkHosts = (a: ArticleContent) =>
+  [...rawBlocks(a).join('\n').matchAll(MD_LINK)].map((m) => hostOf(m[1]));
+
+/**
+ * Checks for being found and quoted by AI search (Generative Engine Optimization) and for pictures. AI answer engines
+ * favour pages that answer first and briefly, use questions people really ask, give short complete answers
+ * and cite their sources. Pictures need a description (alt text) so they count for search and for screen readers.
+ */
+function pictureAndGeoChecks(a: ArticleContent, ownHost: string | null): SeoCheck[] {
+  const checks: SeoCheck[] = [];
+  const raw = rawBlocks(a);
+
+  const pictures = raw.flatMap(imageBlocksIn);
+  const text = words(bodyBlocks(a).join(' '));
+  checks.push(
+    make(
+      'images',
+      pictures.length >= 1 || text < 300,
+      `${pictures.length} picture(s) in the text (an article of 300 words or more should have at least one).`,
+      { n: pictures.length },
+    ),
+  );
+  if (pictures.length > 0) {
+    const bad = pictures.filter((p) => !p.alt.trim() || p.alt.length > 125).length;
+    checks.push(
+      make(
+        'images-alt',
+        bad === 0,
+        bad
+          ? `${bad} picture(s) have no description, or one over 125 characters.`
+          : 'Every picture has a description (alt text).',
+        { n: bad },
+      ),
+    );
+  }
+
+  // Answer first: the opening paragraph should already give the answer, in a few sentences.
+  const firstPara =
+    a.introduction
+      .split(/\n{2,}/)
+      .map(stripInline)
+      .find((p) => p.trim()) ?? '';
+  const firstWords = words(firstPara);
+  checks.push(
+    make(
+      'geo-answer',
+      firstWords > 0 && firstWords <= 60,
+      `The opening paragraph has ${firstWords} words (aim for 60 or fewer, so it can stand alone as the answer).`,
+      { n: firstWords },
+    ),
+  );
+
+  const questionTexts = [
+    ...a.sections.flatMap((s) => [s.heading, ...(s.subsections ?? []).map((x) => x.heading)]),
+    ...a.faq.map((f) => f.question),
+  ];
+  const questions = questionTexts.filter((q) => QUESTION.test(q.trim())).length;
+  checks.push(
+    make(
+      'geo-questions',
+      questions >= 2,
+      `${questions} heading(s) or FAQ question(s) are phrased as a question (aim for at least 2).`,
+      { n: questions },
+    ),
+  );
+
+  if (a.faq.length > 0) {
+    const long = a.faq.filter((f) => words(stripInline(f.answer)) > 80).length;
+    checks.push(
+      make(
+        'geo-faq-concise',
+        long === 0,
+        long
+          ? `${long} FAQ answer(s) are over 80 words (short, complete answers are quoted more often).`
+          : 'Every FAQ answer is 80 words or fewer.',
+        { n: long },
+      ),
+    );
+  }
+
+  // A link to your own website is not a source.
+  const links = linkHosts(a).filter((h) => !ownHost || h !== ownHost).length;
+  checks.push(
+    make(
+      'geo-citations',
+      links >= 1,
+      `${links} link(s) to a source in the text (cite at least one, answer engines trust cited pages).`,
+      { n: links },
+    ),
+  );
+
+  // Answer boxes: "> " blocks short enough to be quoted whole.
+  const blocks = raw.flatMap((b) => b.split(/\n{2,}/)).map((b) => b.trim().split('\n'));
+  const boxes = blocks.filter(
+    (lines) =>
+      lines.every((l) => l.trim().startsWith('>')) && words(lines.map(stripInline).join(' ')) <= 60,
+  ).length;
+  checks.push(
+    make(
+      'geo-boxes',
+      boxes >= Math.max(1, Math.min(2, a.sections.length)),
+      `${boxes} short answer box(es) (aim for at least 2: a line starting with ">", 60 words or fewer).`,
+      { n: boxes },
+    ),
+  );
+
+  const scannable = blocks.filter((lines) =>
+    lines.some((l) => /^\s*([-•]\s|\d{1,2}[.)]\s|\|.*\|\s*$)/.test(l)),
+  ).length;
+  checks.push(
+    make(
+      'geo-scannable',
+      scannable > 0 || text < 300,
+      `${scannable} list(s) or table(s) (an article of 300 words or more should have at least one).`,
+      { n: scannable },
+    ),
+  );
+  return checks;
+}
+
+/** 0 to 100: the share of checks that pass. */
+export function seoScore(checks: SeoCheck[]): number {
+  return checks.length ? Math.round((checks.filter((c) => c.ok).length / checks.length) * 100) : 0;
 }

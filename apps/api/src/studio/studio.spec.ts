@@ -7,6 +7,7 @@ import { AiService } from '../ai/ai.service';
 import { AppModule } from '../app.module';
 import { TOKEN_VERIFIER } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
+import { StudioService } from './studio.service';
 import { findUnsupportedClaims, normalizeDigits, seoChecks } from './content-guard';
 import { buildPrompt, buildTranslationPrompt } from './content-prompts';
 import {
@@ -518,11 +519,85 @@ describe('content studio API', () => {
       { userId: U_OTHER, organizationId: ORG_B, role: Role.OWNER },
     ];
     aiMock.generateJson.mockClear();
+    app.get(StudioService).sitemapFetch = async () => null;
     nextRaw = { usedFacts: ['F1', 'F2'], content: article() };
   });
 
   const generate = (body: object, user = U_EDITOR) =>
     request(app.getHttpServer()).post(`${base}/generate`).set('Authorization', as(user)).send(body);
+
+  describe('answer boxes', () => {
+    it('writes the missing ones into the text being edited, without saving', async () => {
+      const made = await generate({ sourceId: SRC, kind: 'ARTICLE' }).expect(201);
+      nextRaw = { answers: [{ section: 1, answer: Array(20).fill('campus').join(' ') }] };
+      const content = article({ sections: [{ heading: 'A', body: 'Visit the campus.' }] });
+      const url = `${base}/${made.body.piece.id}/answer-boxes`;
+      const res = await request(app.getHttpServer())
+        .post(url)
+        .set('Authorization', as(U_EDITOR))
+        .send({ content })
+        .expect(201);
+      expect(res.body.added).toBe(1);
+      expect(res.body.content.sections[0].body).toContain('\n\n> campus');
+      await request(app.getHttpServer())
+        .post(url)
+        .set('Authorization', as(U_VIEWER))
+        .send({ content })
+        .expect(403);
+    });
+  });
+
+  describe('summary table', () => {
+    it('adds a table to the text being edited, without saving', async () => {
+      const made = await generate({ sourceId: SRC, kind: 'ARTICLE' }).expect(201);
+      nextRaw = {
+        section: 1,
+        head: ['Place', 'Action'],
+        rows: [
+          ['Campus', 'Visit'],
+          ['Campus', 'Discover'],
+        ],
+      };
+      const content = article({ sections: [{ heading: 'A', body: 'Visit the campus.' }] });
+      const url = `${base}/${made.body.piece.id}/summary-table`;
+      const res = await request(app.getHttpServer())
+        .post(url)
+        .set('Authorization', as(U_EDITOR))
+        .send({ content })
+        .expect(201);
+      expect(res.body.added).toBe(1);
+      expect(res.body.content.sections[0].body).toContain('| Place | Action |');
+      await request(app.getHttpServer())
+        .post(url)
+        .set('Authorization', as(U_VIEWER))
+        .send({ content })
+        .expect(403);
+    });
+  });
+
+  describe('links to your own website', () => {
+    it('adds them to the text being edited without saving or calling the AI', async () => {
+      const made = await generate({ sourceId: SRC, kind: 'ARTICLE' }).expect(201);
+      app.get(StudioService).sitemapFetch = async () =>
+        '<urlset><url><loc>https://atlas.example/campus/</loc></url></urlset>';
+      aiMock.generateJson.mockClear();
+      const content = article({ sections: [{ heading: 'A', body: 'Visit the campus.' }] });
+      const url = `${base}/${made.body.piece.id}/site-links`;
+      const res = await request(app.getHttpServer())
+        .post(url)
+        .set('Authorization', as(U_EDITOR))
+        .send({ content })
+        .expect(201);
+      expect(res.body.added).toBe(1);
+      expect(res.body.content.sections[0].body).toContain('](https://atlas.example/campus/)');
+      expect(aiMock.generateJson).not.toHaveBeenCalled();
+      await request(app.getHttpServer())
+        .post(url)
+        .set('Authorization', as(U_VIEWER))
+        .send({ content })
+        .expect(403);
+    });
+  });
 
   describe('generation', () => {
     it('writes an article from verified facts only and reports what it used and excluded', async () => {
@@ -680,6 +755,135 @@ describe('content studio API', () => {
     });
   });
 
+  describe('authority links', () => {
+    const service = () => app.get(StudioService);
+    const answering = (good: string[]) => ({
+      resolver: async () => ['93.184.216.34'],
+      transport: async (r: any) =>
+        new Response(null, { status: good.includes(r.url.hostname) ? 200 : 404 }),
+    });
+    const proposed = () =>
+      article({
+        sections: [{ heading: 'Checks', body: 'Atlas checks every kitchen.\n\n> Answer.' }],
+        externalLinks: [
+          { name: 'Atlas', url: 'https://good.example/x', anchorText: 'Atlas' },
+          { name: 'Dead', url: 'https://dead.example/y', anchorText: 'Dead' },
+        ],
+      });
+    afterEach(() => {
+      service().linkDeps = {};
+    });
+
+    it('puts only the proposed links that really answer into the article, and does not flag them', async () => {
+      service().linkDeps = answering(['good.example']);
+      nextRaw = { usedFacts: ['F1'], content: proposed() };
+      const res = await generate({ sourceId: SRC, kind: 'ARTICLE' }).expect(201);
+      const text = JSON.stringify(res.body.piece.content);
+      expect(res.body.piece.content.sections[0].body).toContain('[Atlas](https://good.example/x)');
+      expect(text).not.toContain('dead.example');
+      expect(res.body.piece.content.externalLinks).toBeUndefined(); // the proposal is not stored
+      expect(res.body.piece.warnings.map((w: any) => w.value)).not.toContain(
+        'https://good.example/x',
+      );
+    });
+
+    it('keeps trusting a verified link when the article is checked and saved again', async () => {
+      service().linkDeps = answering(['good.example']);
+      nextRaw = { usedFacts: ['F1'], content: proposed() };
+      const { piece } = (await generate({ sourceId: SRC, kind: 'ARTICLE' }).expect(201)).body;
+      const added = { ...piece.content, conclusion: 'See https://new.example/page.' };
+      for (const expected of [['https://new.example/page'], ['https://new.example/page']]) {
+        const saved = await service().update(piece.organizationId, piece.id, added, U_EDITOR);
+        const flagged = (saved as any).piece.warnings.filter((w: any) => w.type === 'url');
+        expect(flagged.map((w: any) => w.value)).toEqual(expected);
+      }
+      // Articles written before the verified addresses were remembered.
+      const old = pieces.find((p) => p.id === piece.id);
+      delete old.options.verifiedUrls;
+      old.warnings = [];
+      old.content = piece.content;
+      const checked = await service().check(piece.organizationId, piece.id, piece.content);
+      expect(checked.warnings.filter((w) => w.type === 'url')).toEqual([]);
+    });
+
+    it('lets a person confirm a flagged link, which then stays trusted', async () => {
+      nextRaw = {
+        usedFacts: ['F1'],
+        content: article({ introduction: 'See https://mine.example/page for details.' }),
+      };
+      const { piece } = (await generate({ sourceId: SRC, kind: 'ARTICLE' }).expect(201)).body;
+      const url = `${base}/${piece.id}/confirm-link`;
+      const post = (who: string, body: object) =>
+        request(app.getHttpServer()).post(url).set('Authorization', as(who)).send(body);
+      await post(U_VIEWER, { url: 'https://mine.example/page' }).expect(403);
+      await post(U_EDITOR, { url: 'not a link' }).expect(400);
+      const res = await post(U_EDITOR, { url: 'https://mine.example/page' }).expect(201);
+      expect(res.body.piece.warnings.filter((w: any) => w.type === 'url')).toEqual([]);
+      const checked = await service().check(piece.organizationId, piece.id, piece.content);
+      expect(checked.warnings.filter((w) => w.type === 'url')).toEqual([]);
+    });
+
+    it('writes the article without links when none can be confirmed', async () => {
+      service().linkDeps = answering([]);
+      nextRaw = { usedFacts: ['F1'], content: proposed() };
+      const res = await generate({ sourceId: SRC, kind: 'ARTICLE' }).expect(201);
+      expect(JSON.stringify(res.body.piece.content)).not.toContain('example/');
+      expect(res.body.piece.content.sections[0].body).toBe(
+        'Atlas checks every kitchen.\n\n> Answer.',
+      );
+    });
+
+    it('still flags a link the writer put in the text itself', async () => {
+      service().linkDeps = answering(['good.example']);
+      nextRaw = {
+        usedFacts: ['F1'],
+        content: article({ introduction: 'See https://sneaky.example/page for details.' }),
+      };
+      const res = await generate({ sourceId: SRC, kind: 'ARTICLE' }).expect(201);
+      expect(res.body.piece.warnings.map((w: any) => w.value)).toContain(
+        'https://sneaky.example/page',
+      );
+    });
+  });
+
+  describe('internal links', () => {
+    const service = () => app.get(StudioService);
+    const page = 'https://atlas.example/campus-visits/';
+    afterEach(() => {
+      service().sitemapFetch = async () => null;
+    });
+
+    it('offers the website’s pages to the writer and links only real ones, without flagging them', async () => {
+      service().sitemapFetch = async (u) =>
+        u.endsWith('/sitemap.xml') ? `<urlset><url><loc>${page}</loc></url></urlset>` : null;
+      nextRaw = {
+        usedFacts: ['F1'],
+        content: article({
+          sections: [{ heading: 'Visit', body: 'Our campus visits help you choose.' }],
+          internalLinks: [
+            { url: page, anchorText: 'campus visits' },
+            { url: 'https://atlas.example/made-up/', anchorText: 'choose' },
+          ],
+        }),
+      };
+      const res = await generate({ sourceId: SRC, kind: 'ARTICLE' }).expect(201);
+      const [, opts] = aiMock.generateJson.mock.calls[0] as any[];
+      expect(opts.prompt).toContain(page);
+      expect(opts.prompt).toContain('internalLinks');
+      expect(res.body.piece.content.sections[0].body).toBe(
+        `Our [campus visits](${page}) help you choose.`,
+      );
+      expect(res.body.piece.content.internalLinks).toBeUndefined();
+      expect(res.body.piece.warnings.map((w: any) => w.value)).not.toContain(page);
+    });
+
+    it('says nothing about internal links when the website has no sitemap', async () => {
+      await generate({ sourceId: SRC, kind: 'ARTICLE' }).expect(201);
+      const [, opts] = aiMock.generateJson.mock.calls[0] as any[];
+      expect(opts.prompt).not.toContain('internalLinks');
+    });
+  });
+
   describe('article length', () => {
     const words = (n: number) => Array.from({ length: n }, () => 'word').join(' ');
     // A "short" article targets 350 words; a first draft under 80% of that (280) is asked for again once.
@@ -759,9 +963,138 @@ describe('content studio API', () => {
     });
   });
 
+  describe('a keyword used too often', () => {
+    const KW = 'open day';
+    // The answers depend on the request here; every other test keeps the shared reply.
+    const shared = aiMock.generateJson.getMockImplementation()!;
+    afterEach(() => aiMock.generateJson.mockImplementation(shared));
+    const filler = Array.from({ length: 300 }, () => 'word').join(' ');
+    const stuffed = () =>
+      article({
+        introduction:
+          'Atlas University holds its open day on the Rabat campus. Come to the open day.',
+        sections: [
+          { heading: 'What to expect at the open day', body: `${filler}. The open day has tours.` },
+          { heading: 'How to register for the open day', body: 'The open day is free to join.' },
+        ],
+        conclusion: 'See you at the open day.',
+      });
+    const reply = (raw: any) => ({ data: raw, model: 'free-model', provider: 'openrouter' });
+    const gen = () =>
+      generate({
+        sourceId: SRC,
+        kind: 'ARTICLE',
+        options: { length: 'short', primaryKeyword: KW },
+      });
+
+    it('asks once to rewrite the extra uses in other words, and puts the rewrites in place', async () => {
+      const prompts: string[] = [];
+      aiMock.generateJson.mockImplementation(async (_c: any, o: any) => {
+        prompts.push(o.prompt);
+        if (o.prompt.includes('repeated too often'))
+          return reply(
+            o.schema.parse({
+              rewrites: [
+                { id: 1, text: 'Come and visit.' },
+                { id: 2, text: 'How to register' },
+                { id: 3, text: 'Joining is free.' },
+                { id: 4, text: 'See you there.' },
+              ],
+            }),
+          );
+        return reply(o.schema.parse({ usedFacts: ['F1'], content: stuffed() }));
+      });
+      const res = await gen().expect(201);
+      expect(aiMock.generateJson).toHaveBeenCalledTimes(2);
+      expect(prompts[1]).toContain('"open day"');
+      const c = res.body.piece.content;
+      expect(c.introduction).toBe(
+        'Atlas University holds its open day on the Rabat campus. Come and visit.',
+      );
+      expect(c.sections[0].heading).toBe('What to expect at the open day');
+      expect(c.sections[1].heading).toBe('How to register');
+      expect(c.sections[1].body).toBe('Joining is free.');
+      expect(c.conclusion).toBe('See you there.');
+    });
+
+    it('keeps the article as written when the rewrite fails', async () => {
+      aiMock.generateJson.mockImplementation(async (_c: any, o: any) => {
+        if (o.prompt.includes('repeated too often'))
+          throw new HttpException(
+            { code: 'QUOTA_EXHAUSTED', message: 'Limit reached' },
+            HttpStatus.TOO_MANY_REQUESTS,
+          );
+        return reply(o.schema.parse({ usedFacts: ['F1'], content: stuffed() }));
+      });
+      const res = await gen().expect(201);
+      expect(res.body.piece.content.conclusion).toBe('See you at the open day.');
+    });
+
+    it('does not ask when the keyword is used a normal number of times', async () => {
+      aiMock.generateJson.mockImplementation(async (_c: any, o: any) =>
+        reply(
+          o.schema.parse({
+            usedFacts: ['F1'],
+            content: article({
+              introduction: 'Atlas University holds its open day on the Rabat campus.',
+              sections: [{ heading: 'What to expect at the open day', body: `${filler}.` }],
+            }),
+          }),
+        ),
+      );
+      await gen().expect(201);
+      expect(aiMock.generateJson).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('reading, editing and translating', () => {
     const make = async () =>
       (await generate({ sourceId: SRC, kind: 'ARTICLE' }).expect(201)).body.piece;
+
+    it('gives an article as HTML to paste into a website, from the draft being edited', async () => {
+      const a = await make();
+      const draft = article({
+        introduction:
+          'Come to the **Open Day** <script>x</script>.\n\n![The campus](media:77777777-7777-4777-8777-777777777777 "Photo: A. Writer")',
+      });
+      const res = await request(app.getHttpServer())
+        .post(`${base}/${a.id}/html`)
+        .set('Authorization', as(U_VIEWER))
+        .send({ content: draft })
+        .expect(201);
+      expect(res.body.html).toMatch(/<h2( id="section-1")?>What to expect<[/]h2>/);
+      expect(res.body.html).toContain('<strong>Open Day</strong>');
+      expect(res.body.html).toContain('&lt;script&gt;');
+      // private pictures cannot travel with the text: a marker shows where each one goes, the credit stays
+      expect(res.body.html).not.toContain('<img');
+      expect(res.body.html).toContain('[📷 The campus]');
+      expect(res.body.html).toContain('Photo: A. Writer');
+      expect(res.body.pictures).toBe(1);
+      expect(res.body.html).not.toContain('<h1>');
+    });
+
+    it('refuses HTML for posts, broken drafts and other organizations', async () => {
+      const a = await make();
+      nextRaw = { usedFacts: [], content: instagram() };
+      const ig = (await generate({ sourceId: SRC, kind: 'INSTAGRAM' }).expect(201)).body.piece;
+      const send = (url: string, user: string, content: unknown) =>
+        request(app.getHttpServer()).post(url).set('Authorization', as(user)).send({ content });
+      await send(`${base}/${ig.id}/html`, U_EDITOR, instagram()).expect(400);
+      await send(`${base}/${a.id}/html`, U_EDITOR, { h1: 'only a title' }).expect(400);
+      await send(`/api/organizations/${ORG_B}/content/${a.id}/html`, U_OTHER, article()).expect(
+        404,
+      );
+    });
+
+    it('lists the focus keyword of each piece without its other options', async () => {
+      await generate({ sourceId: SRC, kind: 'ARTICLE', options: { primaryKeyword: 'Open Day' } });
+      const res = await request(app.getHttpServer())
+        .get(`${base}?kind=ARTICLE`)
+        .set('Authorization', as(U_VIEWER))
+        .expect(200);
+      expect(res.body[0].primaryKeyword).toBe('Open Day');
+      expect(res.body[0]).not.toHaveProperty('options');
+    });
 
     it('lists without bodies, filters, and hides content from other organizations', async () => {
       const a = await make();
@@ -803,6 +1136,32 @@ describe('content studio API', () => {
         .expect(404);
     });
 
+    it('saves the focus keyword with the text, keeps it when left out, and clears it with null', async () => {
+      const a = await make();
+      const save = (body: object) =>
+        request(app.getHttpServer())
+          .patch(`${base}/${a.id}`)
+          .set('Authorization', as(U_EDITOR))
+          .send({ content: article(), ...body });
+      const ids = (r: any) => r.body.seoChecks.map((c: any) => c.id);
+
+      const set = await save({ primaryKeyword: '  open day  ' }).expect(200);
+      expect(pieces.find((p) => p.id === a.id).options.primaryKeyword).toBe('open day'); // trimmed
+      expect(ids(set)).toEqual(expect.arrayContaining(['keyword-title', 'keyword-density']));
+
+      const kept = await save({}).expect(200); // not mentioned: unchanged
+      expect(pieces.find((p) => p.id === a.id).options.primaryKeyword).toBe('open day');
+      expect(ids(kept)).toContain('keyword-title');
+      // other settings of the article are untouched
+      expect(pieces.find((p) => p.id === a.id).options.length).toBeDefined();
+
+      const cleared = await save({ primaryKeyword: null }).expect(200);
+      expect(pieces.find((p) => p.id === a.id).options.primaryKeyword).toBeUndefined();
+      expect(ids(cleared).some((i: string) => i.startsWith('keyword'))).toBe(false);
+
+      await save({ primaryKeyword: 'x'.repeat(81) }).expect(400);
+    });
+
     it('checks an edit live without saving anything or calling the AI', async () => {
       const a = await make();
       const callsBefore = aiMock.generateJson.mock.calls.length;
@@ -813,7 +1172,21 @@ describe('content studio API', () => {
           .send({ content });
 
       const clean = await check(article()).expect(201);
-      expect(clean.body).toEqual({ warnings: [], status: 'DRAFT' });
+      expect(clean.body).toMatchObject({ warnings: [], status: 'DRAFT' });
+      // an article also gets its SEO checks and score, for the live score beside the editor
+      expect(clean.body.seoChecks.length).toBeGreaterThan(10);
+      expect(typeof clean.body.seoScore).toBe('number');
+      const ids = (r: any) => r.body.seoChecks.map((c: any) => c.id);
+      expect(ids(clean).some((i: string) => i.startsWith('keyword'))).toBe(false); // no keyword saved
+      const withKw = await request(app.getHttpServer())
+        .post(`/api/organizations/${ORG_A}/content/${a.id}/check`)
+        .set('Authorization', as(U_VIEWER))
+        .send({ content: article(), primaryKeyword: 'open day' })
+        .expect(201);
+      expect(ids(withKw)).toEqual(expect.arrayContaining(['keyword-title', 'keyword-density']));
+      expect(
+        pieces.find((p) => p.id === a.id).options?.primaryKeyword, // a dry run saves nothing
+      ).not.toBe('open day');
 
       const risky = await check(
         article({ introduction: 'The event moves to 25 June 2031. Fee: 800 MAD.' }),
@@ -932,6 +1305,43 @@ describe('content studio API', () => {
         .expect(403);
     });
 
+    it('keeps the pictures of an article through translation, with their description translated', async () => {
+      const a = await make();
+      const ASSET = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
+      const stored = pieces.find((p) => p.id === a.id);
+      stored.content.introduction = `Welcome.\n\n![Students on campus](media:${ASSET} "Photo: Jane Doe · CC BY 4.0 · flickr")\n\nSee you.`;
+      aiMock.generateJson.mockClear();
+      nextRaw = {
+        usedFacts: [],
+        content: article({
+          slug: 'x',
+          seoTitle: 'Journée portes ouvertes à Atlas University : 14 mars 2027',
+          introduction: 'Bienvenue.\n\n[[PICTURE 1: Des étudiants sur le campus]]\n\nÀ bientôt.',
+        }),
+      };
+      const res = await request(app.getHttpServer())
+        .post(`${base}/${a.id}/translate`)
+        .set('Authorization', as(U_EDITOR))
+        .send({ language: 'fr' })
+        .expect(201);
+
+      // the translator saw a marker, never the picture's address or credit
+      const [, opts] = aiMock.generateJson.mock.calls[0] as any[];
+      expect(opts.prompt).toContain('[[PICTURE 1: Students on campus]]');
+      expect(opts.prompt).not.toContain(ASSET);
+      expect(opts.prompt).not.toContain('Jane Doe');
+      expect(opts.system).toMatch(/PICTURE/);
+
+      // the saved translation has the real picture, a translated description and the original credit
+      expect(res.body.piece.content.introduction).toBe(
+        `Bienvenue.\n\n![Des étudiants sur le campus](media:${ASSET} "Photo: Jane Doe · CC BY 4.0 · flickr")\n\nÀ bientôt.`,
+      );
+      // the picture's address (digits and all) is not mistaken for an invented number
+      expect(res.body.piece.warnings.map((w: any) => w.value)).not.toEqual(
+        expect.arrayContaining(['0', '1', '4']),
+      );
+    });
+
     it('refuses a translation that comes back untranslated, and saves nothing', async () => {
       const a = await make();
       expect(pieces).toHaveLength(1);
@@ -944,6 +1354,78 @@ describe('content studio API', () => {
         .expect(502);
       expect(res.body).toMatchObject({ code: 'TRANSLATION_UNCHANGED', retryable: true });
       expect(pieces).toHaveLength(1);
+    });
+
+    it('suggests SEO titles, descriptions and keywords from the article, keeping only safe ones', async () => {
+      const a = await make();
+      const ask = (body: object, user = U_EDITOR, id = a.id) =>
+        request(app.getHttpServer())
+          .post(`/api/organizations/${ORG_A}/content/${id}/seo-suggest`)
+          .set('Authorization', as(user))
+          .send(body);
+      aiMock.generateJson.mockClear();
+      nextRaw = {
+        suggestions: [
+          'Open Day at Atlas University: meet our teachers',
+          'Open Day at Atlas University: fees from 9999 MAD', // a number nobody gave: dropped
+          'x', // too short: dropped
+          '"Visit the Atlas University campus on open day"', // quotes removed
+          'Open Day at Atlas University: meet our teachers', // repeated: dropped
+        ],
+      };
+      const r = await ask({ field: 'title', keyword: 'open day' }).expect(201);
+      expect(r.body).toEqual({
+        field: 'title',
+        suggestions: [
+          'Open Day at Atlas University: meet our teachers',
+          'Visit the Atlas University campus on open day',
+        ],
+      });
+      const [ctx, opts] = aiMock.generateJson.mock.calls[0] as any[];
+      expect(ctx).toMatchObject({ orgId: ORG_A, userId: U_EDITOR });
+      expect(opts.prompt).toContain('"focusKeyword":"open day"');
+      expect(opts.prompt).toContain('Open Day at Atlas University'); // the article's own heading
+
+      // the draft being edited is what the assistant reads, not only what was saved
+      await ask({ field: 'meta', content: article({ h1: 'A brand new heading' }) }).expect(201);
+      expect((aiMock.generateJson.mock.calls[1] as any[])[1].prompt).toContain(
+        'A brand new heading',
+      );
+
+      // keywords need no particular wording
+      nextRaw = { suggestions: ['open day rabat', 'how to register for the open day', 'a'] };
+      const k = await ask({ field: 'keywords' }).expect(201);
+      expect(k.body.suggestions).toEqual(['open day rabat', 'how to register for the open day']);
+
+      // asking saves nothing
+      expect(pieces.find((p) => p.id === a.id).options.primaryKeyword).toBeUndefined();
+      expect(pieces.find((p) => p.id === a.id).edited).toBe(false);
+    });
+
+    it('limits who may ask for SEO suggestions, and for what', async () => {
+      const a = await make();
+      const ask = (body: object, user = U_EDITOR, id = a.id) =>
+        request(app.getHttpServer())
+          .post(`/api/organizations/${ORG_A}/content/${id}/seo-suggest`)
+          .set('Authorization', as(user))
+          .send(body);
+      nextRaw = { suggestions: ['open day rabat'] };
+      aiMock.generateJson.mockClear();
+      await ask({ field: 'keywords' }, U_VIEWER).expect(403); // read-only
+      await ask({ field: 'keywords' }, U_OTHER).expect(404); // another organization
+      await ask({ field: 'slug' }).expect(400); // not something it offers
+      await ask({}).expect(400);
+      await ask({ field: 'keywords', keyword: 'x'.repeat(81) }).expect(400);
+      await ask({ field: 'keywords' }, U_EDITOR, '00000000-0000-4000-8000-000000000000').expect(
+        404,
+      );
+      expect(aiMock.generateJson).not.toHaveBeenCalled(); // none of these reached the AI
+
+      // only articles have SEO titles and meta descriptions
+      nextRaw = { usedFacts: [], content: instagram() };
+      const ig = (await generate({ sourceId: SRC, kind: 'INSTAGRAM' }).expect(201)).body.piece;
+      nextRaw = { suggestions: ['open day rabat'] };
+      await ask({ field: 'keywords' }, U_EDITOR, ig.id).expect(400);
     });
 
     it('deletes content', async () => {

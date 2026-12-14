@@ -1,0 +1,401 @@
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { ContentKind } from '@prisma/client';
+import { AiService } from '../ai/ai.service';
+import { PrismaService } from '../prisma/prisma.service';
+import {
+  FetchFailedError,
+  FetchedPage,
+  UnsafeUrlError,
+  safeFetchText,
+} from '../sources/safe-fetch';
+import { PAGE_FETCHER, PageFetcher, RobotsDisallowedError } from '../sources/sources.service';
+import { Language } from '../studio/content-schemas';
+import { detectLanguage } from '../sources/extract-text';
+import {
+  Brief,
+  BriefCheck,
+  CompetitorBrief,
+  briefChecks,
+  briefProblems,
+  META_MAX,
+  briefSchema,
+  buildBriefPrompt,
+  cleanBrief,
+  competitorBrief,
+} from './brief';
+import { fitMeta } from '../studio/fit-meta';
+import { buildStrategiesPrompt, cleanStrategies, strategiesSchema } from './strategies';
+import { LANGUAGE_NAME } from '../studio/content-prompts';
+import { buildPlanPrompt, cleanPlan, PlanInput, planLanguageOk, planSchema } from './plan';
+import { buildSnippetPrompt, cleanSnippet, pageBrief, snippetSchema, snippetTags } from './snippet';
+import { auditPage, auditScore } from './site-audit';
+import { CheckedPage, combine, pickPages } from './site-crawl';
+
+/** Reads a site's sitemap, or null when there is none. */
+export type SitemapFetcher = (origin: string) => Promise<string | null>;
+export const SITEMAP_FETCHER = Symbol('SITEMAP_FETCHER');
+export const defaultSitemapFetcher: SitemapFetcher = async (origin) => {
+  try {
+    const found = await safeFetchText(`${origin}/sitemap.xml`, {
+      allowedTypes: null,
+      timeoutMs: 5000,
+    });
+    return found.body;
+  } catch {
+    return null;
+  }
+};
+
+/** The home page plus this many others: enough to see patterns without loading the client's site much. */
+const MORE_PAGES = 9;
+/** A slow website must not keep the request open for minutes. */
+const TIME_BUDGET_MS = 40_000;
+
+export interface PlanRequest {
+  business: string;
+  location?: string;
+  audience?: string;
+  website?: string;
+  sourceId?: string;
+  competitors?: string[];
+  language: Language;
+}
+
+export interface BriefRequest {
+  keyword: string;
+  language: Language;
+  business?: string;
+  competitorUrl?: string;
+  competitorTitle?: string;
+  competitorSummary?: string;
+}
+
+@Injectable()
+export class StrategyService {
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(PAGE_FETCHER) private readonly pages: PageFetcher,
+    private readonly ai: AiService,
+    @Inject(SITEMAP_FETCHER) private readonly sitemaps: SitemapFetcher,
+  ) {}
+
+  /** Checks a public web page. Costs no AI generation. */
+  async audit(url: string) {
+    const page = await this.load(url);
+    const result = auditPage(page.body, page.finalUrl);
+    return { url: page.finalUrl, score: auditScore(result.checks), ...result };
+  }
+
+  /**
+   * Checks the home page and a few other pages of the same site, one at a time. Pages that cannot be read are
+   * listed instead of failing the whole check. Costs no AI generation.
+   */
+  async auditSite(url: string) {
+    const started = Date.now();
+    const home = await this.load(url);
+    const sitemap = await this.sitemaps(new URL(home.finalUrl).origin);
+    const checked: CheckedPage[] = [];
+    const unreadable: string[] = [];
+    const seen = new Set<string>();
+    const add = (page: FetchedPage) => {
+      if (seen.has(page.finalUrl)) return; // two addresses that lead to the same page count once
+      seen.add(page.finalUrl);
+      const result = auditPage(page.body, page.finalUrl);
+      checked.push({
+        url: page.finalUrl,
+        title: result.title,
+        score: auditScore(result.checks),
+        checks: result.checks,
+      });
+    };
+    add(home);
+    for (const next of pickPages(home.finalUrl, home.body, sitemap, MORE_PAGES)) {
+      if (Date.now() - started > TIME_BUDGET_MS) break;
+      try {
+        add(await this.load(next));
+      } catch (e) {
+        if (!(e instanceof BadRequestException || e instanceof UnprocessableEntityException))
+          throw e;
+        unreadable.push(next);
+      }
+    }
+    return {
+      url: home.finalUrl,
+      hasSitemap: !!sitemap?.includes('<loc>'),
+      unreadable,
+      ...combine(checked),
+    };
+  }
+
+  /**
+   * A better title and description for one page, written from what the page says, with the lines to paste.
+   * Uses one AI generation. The page's own language wins over the screen language.
+   */
+  async suggestSnippet(orgId: string, userId: string, url: string, fallback: Language) {
+    const loaded = await this.load(url);
+    const page = pageBrief(loaded.body);
+    if (page.text.length < 40) {
+      throw new UnprocessableEntityException('This page has too little text to work from.');
+    }
+    const detected = detectLanguage(page.text);
+    const language: Language = detected === 'unknown' ? fallback : detected;
+    const out = await this.ai.generateJson(
+      { orgId, userId },
+      {
+        step: 'write',
+        ...buildSnippetPrompt(page, language),
+        temperature: 0.5,
+        schema: snippetSchema,
+      },
+    );
+    const { titles, descriptions } = cleanSnippet(out.data, page);
+    return {
+      url: loaded.finalUrl,
+      current: page.title,
+      titles,
+      descriptions,
+      tags: titles[0] && descriptions[0] ? snippetTags(titles[0], descriptions[0]) : null,
+    };
+  }
+
+  private async load(url: string): Promise<FetchedPage> {
+    let page: FetchedPage;
+    try {
+      page = await this.pages.fetch(url);
+    } catch (e) {
+      if (e instanceof UnsafeUrlError)
+        throw new BadRequestException('This URL is not allowed. Use a public http(s) web page.');
+      if (e instanceof RobotsDisallowedError) {
+        throw new UnprocessableEntityException(
+          'This website asks not to be checked automatically.',
+        );
+      }
+      if (e instanceof FetchFailedError) throw new UnprocessableEntityException(e.message);
+      throw e;
+    }
+    if (!/html/i.test(page.contentType)) {
+      throw new UnprocessableEntityException('That address is not a web page.');
+    }
+    return page;
+  }
+
+  /** What each competitor page is about, read from the page itself. One that cannot be read is reported. */
+  private async readCompetitors(urls: string[]) {
+    return Promise.all(
+      urls.map(async (url) => {
+        try {
+          const page = await this.audit(url);
+          return {
+            url: page.url,
+            title: page.title,
+            headings: page.headings.slice(0, 15),
+            error: null,
+          };
+        } catch (e) {
+          if (!(e instanceof BadRequestException || e instanceof UnprocessableEntityException))
+            throw e;
+          return { url, title: '', headings: [] as string[], error: e.message as string | null };
+        }
+      }),
+    );
+  }
+
+  private async document(orgId: string, id: string) {
+    const source = await this.prisma.source.findFirst({
+      where: { id, organizationId: orgId },
+      select: {
+        title: true,
+        summary: true,
+        originalText: true,
+        facts: { where: { verified: true }, select: { value: true }, take: 30 },
+      },
+    });
+    if (!source) throw new NotFoundException('Document not found');
+    return {
+      title: source.title,
+      summary: source.summary ?? '',
+      facts: source.facts.map((f) => f.value),
+      excerpt: source.originalText.slice(0, 3000),
+    };
+  }
+
+  /** A keyword and blog plan. The website check is optional: if it fails, the plan is still made. */
+  async plan(orgId: string, userId: string, input: PlanRequest) {
+    let site: Awaited<ReturnType<StrategyService['audit']>> | null = null;
+    let siteError: string | null = null;
+    if (input.website) {
+      try {
+        site = await this.audit(input.website);
+      } catch (e) {
+        if (!(e instanceof BadRequestException || e instanceof UnprocessableEntityException))
+          throw e;
+        siteError = e.message;
+      }
+    }
+    const competitors = await this.readCompetitors(input.competitors ?? []);
+    const document = input.sourceId ? await this.document(orgId, input.sourceId) : undefined;
+    const [org, written] = await Promise.all([
+      this.prisma.organization.findUnique({ where: { id: orgId }, select: { name: true } }),
+      this.prisma.contentPiece.findMany({
+        where: { organizationId: orgId, kind: ContentKind.ARTICLE },
+        select: { title: true },
+        orderBy: { createdAt: 'desc' },
+        take: 200,
+      }),
+    ]);
+    const data: PlanInput = {
+      business: input.business,
+      location: input.location,
+      audience: input.audience,
+      language: input.language,
+      document,
+      competitors: competitors
+        .filter((c) => !c.error)
+        .map((c) => ({ title: c.title, headings: c.headings })),
+      siteName: org?.name ?? '',
+      website: site ? { title: site.title, headings: site.headings } : undefined,
+    };
+    const { system, prompt, maxTokens } = buildPlanPrompt(data);
+    const ask = (extra = '') =>
+      this.ai.generateJson(
+        { orgId, userId },
+        {
+          step: 'write',
+          system,
+          prompt: prompt + extra,
+          maxTokens,
+          temperature: 0.4,
+          schema: planSchema,
+        },
+      );
+    let out = await ask();
+    // Free models sometimes answer in English: asked once more, firmly; the second answer is kept either way.
+    if (!planLanguageOk(cleanPlan(out.data, [], input.language), input.language)) {
+      const name = LANGUAGE_NAME[input.language];
+      out = await ask(
+        `\n\nYour previous answer was not in ${name}. Write every sentence, title and name in ${name}.`,
+      ).catch(() => out);
+    }
+    // A second answer, so a long reply that fails does not lose the plan.
+    let strategies: ReturnType<typeof cleanStrategies> = { strategies: [], gaps: [] };
+    let strategiesError: string | null = null;
+    try {
+      const more = await this.ai.generateJson(
+        { orgId, userId },
+        {
+          step: 'write',
+          ...buildStrategiesPrompt(data, input.language),
+          temperature: 0.5,
+          schema: strategiesSchema,
+        },
+      );
+      strategies = cleanStrategies(more.data);
+    } catch (e) {
+      strategiesError = (e as Error).message;
+    }
+    return {
+      ...strategies,
+      strategiesError,
+      competitors,
+      ...cleanPlan(
+        out.data,
+        written.map((w) => w.title),
+        input.language,
+      ),
+      site,
+      siteError,
+      model: out.model,
+    };
+  }
+
+  /**
+   * Prepares an article before it is written: a title, a description, related keywords and an outline, checked
+   * against the SEO rules. Uses one AI generation, and a second one only to fix a rule the first broke.
+   */
+  async brief(orgId: string, userId: string, input: BriefRequest) {
+    let competitor: (CompetitorBrief & { url: string }) | null = null;
+    let competitorError: string | null = null;
+    if (input.competitorUrl) {
+      try {
+        const page = await this.load(input.competitorUrl);
+        competitor = { ...competitorBrief(page.body), url: page.finalUrl };
+      } catch (e) {
+        if (!(e instanceof BadRequestException || e instanceof UnprocessableEntityException))
+          throw e;
+        competitorError = e.message;
+      }
+    }
+    // what the user typed about the competitor wins over what was read from its page
+    const rival: CompetitorBrief | undefined =
+      competitor || input.competitorTitle || input.competitorSummary
+        ? {
+            title: input.competitorTitle || competitor?.title || '',
+            summary: input.competitorSummary || competitor?.summary || '',
+            outline: competitor?.outline ?? [],
+          }
+        : undefined;
+
+    let business = input.business?.trim() ?? '';
+    if (!business) {
+      const [org, kit] = await Promise.all([
+        this.prisma.organization.findUnique({ where: { id: orgId }, select: { name: true } }),
+        this.prisma.brandKit.findFirst({
+          where: { organizationId: orgId, isActive: true },
+          select: { description: true },
+        }),
+      ]);
+      business = [org?.name, kit?.description].filter(Boolean).join(' - ');
+    }
+
+    const year = new Date().getFullYear();
+    const ctx = {
+      keyword: input.keyword,
+      year,
+      competitorTitle: rival?.title,
+      allowed: [business, rival?.summary ?? '', rival?.title ?? ''],
+    };
+    let best: { brief: Brief; problems: string[]; model: string } | null = null;
+    let problems: string[] = [];
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const { system, prompt, maxTokens } = buildBriefPrompt({
+        keyword: input.keyword,
+        language: input.language,
+        year,
+        business,
+        competitor: rival,
+        problems,
+      });
+      const out = await this.ai.generateJson(
+        { orgId, userId },
+        { step: 'write', system, prompt, maxTokens, temperature: 0.6, schema: briefSchema },
+      );
+      const brief = cleanBrief(out.data, ctx);
+      problems = briefProblems(brief, ctx);
+      if (!best || problems.length < best.problems.length)
+        best = { brief, problems, model: out.model };
+      if (problems.length === 0) break;
+    }
+    const final = best!;
+    // Models often miss the length by a few words: cut at a word boundary rather than show a broken rule.
+    if (final.brief.metaDescription.length > META_MAX) {
+      final.brief.metaDescription = fitMeta(final.brief.metaDescription, META_MAX);
+      final.problems = briefProblems(final.brief, ctx);
+    }
+    const checks: BriefCheck[] = briefChecks(final.brief, ctx);
+    return {
+      keyword: input.keyword,
+      brief: final.brief,
+      checks,
+      problems: final.problems,
+      competitor,
+      competitorError,
+      model: final.model,
+    };
+  }
+}

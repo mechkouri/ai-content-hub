@@ -19,7 +19,9 @@ import { OrgAccessGuard, RequirePermission } from '../organizations/org-access.g
 import { ApprovalsService } from './approvals.service';
 import { KINDS, LANGUAGES, optionsSchema } from './content-schemas';
 import { ImagesService } from './images.service';
+import { SEO_FIELDS } from './seo-assist';
 import { ScheduleService } from './schedule.service';
+import { ShareService } from './share.service';
 import { StudioService } from './studio.service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -33,8 +35,17 @@ const generateSchema = z.object({
   kind: z.enum(KINDS),
   options: optionsSchema.default({}),
 });
+const seoSuggestInput = z.object({
+  field: z.enum(SEO_FIELDS),
+  keyword: z.string().trim().max(80).nullable().optional(),
+  content: z.record(z.unknown()).optional(),
+});
 const translateSchema = z.object({ language: z.enum(LANGUAGES) });
-const updateSchema = z.object({ content: z.record(z.unknown()) });
+// The focus keyword belongs to an article's SEO and can be changed with the text.
+const updateSchema = z.object({
+  content: z.record(z.unknown()),
+  primaryKeyword: z.string().trim().max(80).nullable().optional(),
+});
 const commentSchema = z.object({ comment: z.string().trim().max(1000).optional() });
 const changesSchema = z.object({ comment: z.string().trim().min(3).max(1000) });
 const listSchema = z.object({
@@ -45,8 +56,10 @@ const listSchema = z.object({
   scheduledFrom: z.coerce.date().optional(),
   scheduledTo: z.coerce.date().optional(),
 });
+const altSchema = z.object({ altText: z.string().max(500) });
 const attachSchema = z.object({ assetId: z.string().uuid() });
 const drawSchema = z.object({ prompt: z.string().trim().min(3).max(500).optional() });
+const textPictureSchema = z.object({ prompt: z.string().trim().min(3).max(500) });
 const scheduleSchema = z.object({ scheduledFor: z.coerce.date() });
 
 @Controller('organizations/:orgId/content')
@@ -57,7 +70,57 @@ export class StudioController {
     private readonly approvals: ApprovalsService,
     private readonly schedule: ScheduleService,
     private readonly images: ImagesService,
+    private readonly shares: ShareService,
   ) {}
+
+  @Post(':id/site-links')
+  @RequirePermission('content:write')
+  siteLinks(@Param('orgId') orgId: string, @Param('id') id: string, @Body() body: unknown) {
+    return this.studio.siteLinks(orgId, uuid(id), parseBody(updateSchema, body).content);
+  }
+
+  @Post(':id/answer-boxes')
+  @RequirePermission('ai:use')
+  answerBoxes(
+    @Param('orgId') orgId: string,
+    @Param('id') id: string,
+    @Req() req: AuthenticatedRequest,
+    @Body() body: unknown,
+  ) {
+    const { content } = parseBody(updateSchema, body);
+    return this.studio.answerBoxes(orgId, req.user.id, uuid(id), content);
+  }
+
+  @Post(':id/summary-table')
+  @RequirePermission('ai:use')
+  summaryTable(
+    @Param('orgId') orgId: string,
+    @Param('id') id: string,
+    @Req() req: AuthenticatedRequest,
+    @Body() body: unknown,
+  ) {
+    const { content } = parseBody(updateSchema, body);
+    return this.studio.summaryTable(orgId, req.user.id, uuid(id), content);
+  }
+
+  @Post(':id/confirm-link')
+  @RequirePermission('content:write')
+  confirmLink(@Param('orgId') orgId: string, @Param('id') id: string, @Body() body: unknown) {
+    const url = (body as { url?: unknown } | null)?.url;
+    return this.studio.confirmLink(orgId, uuid(id), typeof url === 'string' ? url : '');
+  }
+
+  @Post(':id/share')
+  @RequirePermission('content:write')
+  share(@Param('orgId') orgId: string, @Param('id') id: string) {
+    return this.shares.enable(orgId, uuid(id));
+  }
+
+  @Delete(':id/share')
+  @RequirePermission('content:write')
+  unshare(@Param('orgId') orgId: string, @Param('id') id: string) {
+    return this.shares.disable(orgId, uuid(id));
+  }
 
   @Post('generate')
   @RequirePermission('content:write')
@@ -93,11 +156,12 @@ export class StudioController {
     );
   }
 
-  /** Dry run of an edit: returns the claim warnings without saving (used for live highlighting). */
+  /** Dry run of an edit: returns the claim warnings (and, for articles, the SEO checks) without saving. */
   @Post(':id/check')
   @RequirePermission('content:read')
   check(@Param('orgId') orgId: string, @Param('id') id: string, @Body() body: unknown) {
-    return this.studio.check(orgId, uuid(id), parseBody(updateSchema, body).content);
+    const b = parseBody(updateSchema, body);
+    return this.studio.check(orgId, uuid(id), b.content, b.primaryKeyword);
   }
 
   @Patch(':id')
@@ -108,7 +172,34 @@ export class StudioController {
     @Param('id') id: string,
     @Body() body: unknown,
   ) {
-    return this.studio.update(orgId, uuid(id), parseBody(updateSchema, body).content, req.user.id);
+    const b = parseBody(updateSchema, body);
+    return this.studio.update(orgId, uuid(id), b.content, req.user.id, b.primaryKeyword);
+  }
+
+  /** AI ideas for an article's SEO title, meta description or focus keyword. Nothing is saved. */
+  @Post(':id/seo-suggest')
+  @RequirePermission('content:write')
+  seoSuggest(
+    @Param('orgId') orgId: string,
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    return this.studio.seoSuggest(orgId, req.user.id, uuid(id), parseBody(seoSuggestInput, body));
+  }
+
+  /** Checks the links in an article (the draft being edited, if sent). Only public web addresses are contacted. */
+  @Post(':id/check-links')
+  @RequirePermission('content:write')
+  checkLinks(@Param('orgId') orgId: string, @Param('id') id: string, @Body() body: any) {
+    return this.studio.checkArticleLinks(orgId, uuid(id), body?.content);
+  }
+
+  /** The article as HTML for the person to paste into their own website. */
+  @Post(':id/html')
+  @RequirePermission('content:read')
+  html(@Param('orgId') orgId: string, @Param('id') id: string, @Body() body: any) {
+    return this.studio.websiteHtml(orgId, uuid(id), body?.content);
   }
 
   @Get(':id/reviews')
@@ -147,6 +238,37 @@ export class StudioController {
       uuid(id),
       req.user.id,
       parseBody(drawSchema, body ?? {}).prompt,
+    );
+  }
+
+  /** One picture for inside an article's text (saved to the media library, not attached). */
+  @Post(':id/images/draw')
+  @RequirePermission('ai:use')
+  drawImageForText(
+    @Param('orgId') orgId: string,
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    const { prompt } = parseBody(textPictureSchema, body ?? {});
+    return this.images.drawForText(orgId, uuid(id), req.user.id, prompt);
+  }
+
+  @Patch(':id/images/:assetId')
+  @RequirePermission('content:write')
+  describeImage(
+    @Param('orgId') orgId: string,
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Param('assetId') assetId: string,
+    @Body() body: unknown,
+  ) {
+    return this.images.setAltText(
+      orgId,
+      uuid(id),
+      uuid(assetId),
+      req.user.id,
+      parseBody(altSchema, body).altText,
     );
   }
 

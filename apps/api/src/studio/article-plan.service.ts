@@ -1,0 +1,253 @@
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { AiService } from '../ai/ai.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { cleanMetaIdeas, metaIdeasPrompt, metaIdeasSchema } from './meta-ideas';
+import { Language, optionsSchema } from './content-schemas';
+import { StudioService } from './studio.service';
+
+export const EVERY_DAYS = 7;
+const MAX_TRIES = 3;
+const DAY = 86_400_000;
+/** How long a draft being written is held. A server that stops meanwhile only delays it this long. */
+const HOLD_MS = 3_600_000;
+
+export interface PlanRow {
+  title: string;
+  instructions: string;
+  keyword?: string;
+  metaTitle?: string;
+  metaDescription?: string;
+  /** YYYY-MM-DD. Rows without one are written a week apart. */
+  date?: string;
+  /** This row's own facts; without it, the plan's document. */
+  sourceId?: string;
+  /** Posts announcing the article, written right after it. */
+  social?: SocialKind[];
+}
+
+export const SOCIAL_KINDS = ['INSTAGRAM', 'FACEBOOK', 'LINKEDIN'] as const;
+export type SocialKind = (typeof SOCIAL_KINDS)[number];
+
+export interface PlanItem extends PlanRow {
+  status: 'pending' | 'done' | 'failed';
+  tries?: number;
+  contentId?: string;
+  posts?: { kind: SocialKind; id: string }[];
+  postsFailed?: SocialKind[];
+}
+
+export interface ArticlePlanInput {
+  sourceId: string;
+  language: Language;
+  items: PlanRow[];
+}
+
+/** The morning of the planned day. */
+const dayOf = (date: string) => new Date(`${date}T06:00:00Z`);
+const later = (a: Date, b: Date) => (a > b ? a : b);
+
+/**
+ * Writes one article on each planned day (or one a week) from the titles of a strategy. It only ever writes drafts, through the same code as the
+ * button (facts check included): a person still reviews, approves and publishes.
+ */
+@Injectable()
+export class ArticlePlanService {
+  private readonly log = new Logger(ArticlePlanService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly studio: StudioService,
+    private readonly ai: AiService,
+  ) {}
+
+  get(orgId: string) {
+    return this.prisma.articlePlan.findUnique({ where: { organizationId: orgId } });
+  }
+
+  /** One plan per organization: saving a new one replaces it. */
+  async save(orgId: string, userId: string, input: ArticlePlanInput, now = new Date()) {
+    const wanted = new Set([input.sourceId, ...input.items.flatMap((i) => i.sourceId ?? [])]);
+    for (const id of wanted) {
+      const source = await this.prisma.source.findFirst({
+        where: { id, organizationId: orgId },
+        select: { id: true },
+      });
+      if (!source) throw new NotFoundException('Document not found');
+    }
+    // Saving the table again keeps what was already written.
+    const before = ((await this.get(orgId))?.items ?? []) as unknown as PlanItem[];
+    const items: PlanItem[] = input.items.map((row) => {
+      const done = before.find((i) => i.status === 'done' && i.title === row.title);
+      return done
+        ? {
+            ...row,
+            status: 'done',
+            contentId: done.contentId,
+            posts: done.posts,
+            postsFailed: done.postsFailed,
+          }
+        : { ...row, status: 'pending' };
+    });
+    items.sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999'));
+    const first = items.find((i) => i.status === 'pending');
+    const data = {
+      sourceId: input.sourceId,
+      language: input.language,
+      items: items as unknown as Prisma.InputJsonValue,
+      enabled: !!first,
+      nextRunAt: first?.date ? later(dayOf(first.date), now) : now,
+      lastError: null,
+      createdById: userId,
+    };
+    return this.prisma.articlePlan.upsert({
+      where: { organizationId: orgId },
+      create: { ...data, organizationId: orgId },
+      update: data,
+    });
+  }
+
+  async suggest(orgId: string, userId: string, titles: string[], language: Language) {
+    const out = await this.ai.generateJson(
+      { orgId, userId },
+      {
+        step: 'write',
+        ...metaIdeasPrompt(titles, language),
+        temperature: 0.4,
+        schema: metaIdeasSchema,
+      },
+    );
+    return { rows: cleanMetaIdeas(titles, out.data as Parameters<typeof cleanMetaIdeas>[1]) };
+  }
+
+  async setEnabled(orgId: string, enabled: boolean) {
+    const { count } = await this.prisma.articlePlan.updateMany({
+      where: { organizationId: orgId },
+      data: { enabled },
+    });
+    if (!count) throw new NotFoundException('Not found');
+    return this.get(orgId);
+  }
+
+  async remove(orgId: string) {
+    await this.prisma.articlePlan.deleteMany({ where: { organizationId: orgId } });
+    return { ok: true };
+  }
+
+  async runDue(now = new Date()) {
+    const due = await this.prisma.articlePlan.findMany({
+      where: { enabled: true, nextRunAt: { lte: now } },
+      take: 5,
+    });
+    for (const plan of due) {
+      // Claimed first, so two runs at the same moment never write the same article twice.
+      const claim = await this.prisma.articlePlan.updateMany({
+        where: { id: plan.id, enabled: true, nextRunAt: { lte: now } },
+        data: { nextRunAt: new Date(now.getTime() + HOLD_MS) },
+      });
+      if (claim.count) {
+        await this.write(plan, now).catch((e) =>
+          this.log.error(`Article plan ${plan.id} failed: ${e instanceof Error ? e.message : e}`),
+        );
+      }
+    }
+  }
+
+  private async write(
+    plan: {
+      id: string;
+      organizationId: string;
+      createdById: string;
+      sourceId: string;
+      language: string;
+      items: unknown;
+    },
+    now: Date,
+  ) {
+    const stop = (data: Prisma.ArticlePlanUpdateInput) =>
+      this.prisma.articlePlan.update({ where: { id: plan.id }, data });
+    const member = await this.prisma.membership.findFirst({
+      where: { organizationId: plan.organizationId, userId: plan.createdById },
+    });
+    if (!member) return stop({ enabled: false });
+    const items = (plan.items as PlanItem[]).map((i) => ({ ...i }));
+    const item = items.find((i) => i.status === 'pending');
+    if (!item) return stop({ enabled: false });
+
+    let lastError: string | null = null;
+    try {
+      const noFigures = (s: string) =>
+        s
+          .replace(/\p{Nd}+/gu, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+      const made = await this.studio.generate(plan.organizationId, plan.createdById, {
+        sourceId: item.sourceId || plan.sourceId,
+        kind: 'ARTICLE',
+        options: optionsSchema.parse({
+          language: plan.language,
+          primaryKeyword: (item.keyword || item.title).slice(0, 80),
+          seoTitle: item.metaTitle?.slice(0, 90) || undefined,
+          metaDescription: item.metaDescription?.slice(0, 200) || undefined,
+          instructions: noFigures(`${item.title}. ${item.instructions}`).slice(0, 500),
+        }),
+      });
+      item.status = 'done';
+      item.contentId = made.piece.id;
+      lastError = await this.writePosts(plan, item, noFigures);
+    } catch (e) {
+      lastError = e instanceof Error ? e.message : 'The article could not be written.';
+      item.tries = (item.tries ?? 0) + 1;
+      if (item.tries >= MAX_TRIES) item.status = 'failed';
+    }
+    // A dated row waits for its day, never two on the same one.
+    const next = items.find((i) => i.status === 'pending');
+    const tomorrow = dayOf(new Date(now.getTime() + DAY).toISOString().slice(0, 10));
+    return stop({
+      items: items as unknown as Prisma.InputJsonValue,
+      lastError,
+      enabled: items.some((i) => i.status === 'pending'),
+      ...(lastError && item.status !== 'done'
+        ? { nextRunAt: new Date(now.getTime() + DAY) }
+        : next?.date
+          ? { nextRunAt: later(dayOf(next.date), tomorrow) }
+          : { nextRunAt: new Date(now.getTime() + EVERY_DAYS * DAY) }),
+    });
+  }
+
+  /**
+   * The posts announcing a written article. One that fails does not undo the article; it is named so the person
+   * can write it by hand. Returns the first error, if any.
+   */
+  private async writePosts(
+    plan: { organizationId: string; createdById: string; sourceId: string; language: string },
+    item: PlanItem,
+    noFigures: (s: string) => string,
+  ): Promise<string | null> {
+    let error: string | null = null;
+    item.posts = [];
+    item.postsFailed = [];
+    for (const kind of item.social ?? []) {
+      try {
+        const made = await this.studio.generate(plan.organizationId, plan.createdById, {
+          sourceId: item.sourceId || plan.sourceId,
+          kind,
+          options: optionsSchema.parse({
+            language: plan.language,
+            style: 'informative',
+            tone: 'friendly',
+            length: 'short',
+            instructions: noFigures(
+              `The post announces our new article titled "${item.title}". Invite people to read it.`,
+            ).slice(0, 500),
+          }),
+        });
+        item.posts.push({ kind, id: made.piece.id });
+      } catch (e) {
+        item.postsFailed.push(kind);
+        error ??= e instanceof Error ? e.message : 'A post could not be written.';
+      }
+    }
+    return error;
+  }
+}

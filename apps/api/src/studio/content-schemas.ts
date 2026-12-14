@@ -1,3 +1,5 @@
+import { stripInline } from '../common/inline';
+import { parseExternalLinks } from './article-sources';
 import { z } from 'zod';
 
 export const LANGUAGES = ['fr', 'ar', 'en'] as const;
@@ -24,6 +26,19 @@ export const optionsSchema = z.object({
   length: z.enum(LENGTHS).default('medium'),
   primaryKeyword: z.string().trim().max(80).optional(),
   instructions: z.string().trim().max(500).optional(),
+  // A prepared brief (see the SEO "Prepare an article" screen): the article follows it.
+  seoTitle: z.string().trim().max(90).optional(),
+  metaDescription: z.string().trim().max(200).optional(),
+  relatedKeywords: z.array(z.string().trim().min(1).max(60)).max(8).optional(),
+  outline: z
+    .array(
+      z.object({
+        level: z.union([z.literal(2), z.literal(3)]),
+        heading: z.string().trim().min(1).max(100),
+      }),
+    )
+    .max(24)
+    .optional(),
 });
 export type GenerationOptions = z.infer<typeof optionsSchema>;
 
@@ -81,6 +96,23 @@ export const articleSchema = z.object({
     .max(6),
   featuredImageBrief: str(500),
   imageAltText: str(220),
+  // Authority websites the writer proposes. They are checked over the web and put into the text when the article is
+  // written, then this field is dropped: it is never stored.
+  externalLinks: z.preprocess(
+    (v) => {
+      const links = parseExternalLinks(v);
+      return links.length ? links : undefined;
+    },
+    z
+      .array(z.object({ name: z.string(), url: z.string(), anchorText: z.string() }))
+      .max(5)
+      .optional(),
+  ),
+  // Links to the website's own pages, chosen by the writer. Used when the article is written, never stored.
+  internalLinks: z.preprocess(
+    (v) => (Array.isArray(v) && v.length ? v.slice(0, 10) : undefined),
+    z.array(z.unknown()).optional(),
+  ),
   structuredData: z.object({
     type: z.enum(STRUCTURED_DATA_TYPES).catch('Article'),
     notes: z.string().trim().max(500).optional(),
@@ -181,7 +213,7 @@ export function articleWordCount(a: ArticleContent): number {
     parts.push(s.body, ...(s.subsections ?? []).map((x) => x.body));
   }
   parts.push(...a.faq.map((f) => f.answer));
-  return parts.reduce((n, p) => n + wordCount(p), 0);
+  return parts.reduce((n, p) => n + wordCount(stripInline(p)), 0);
 }
 
 export const ARTICLE_WORD_TARGET: Record<(typeof LENGTHS)[number], number> = {

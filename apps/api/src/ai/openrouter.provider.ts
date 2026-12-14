@@ -163,7 +163,7 @@ export class OpenRouterProvider implements TextProvider {
         );
         this.speed.set(model, Date.now() - attemptStart);
         this.cooldown.delete(model);
-        return result;
+        return { ...result, candidate: model };
       } catch (e) {
         lastError = e;
         // Another model can help with empty/cut-off answers and outages, but not with credentials or quota.
@@ -175,6 +175,10 @@ export class OpenRouterProvider implements TextProvider {
       }
     }
     throw lastError;
+  }
+
+  reportBadAnswer(candidate: string) {
+    if (candidate !== FREE_ROUTER) this.cooldown.set(candidate, Date.now() + COOLDOWN_MS);
   }
 
   private async callModel(
