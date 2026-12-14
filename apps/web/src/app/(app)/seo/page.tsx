@@ -23,6 +23,8 @@ import {
   writtenArticle,
 } from '@/lib/seo-plan';
 
+const TABS = ['searches', 'plan', 'calendar'] as const;
+
 export default function SeoPlanPage() {
   const { currentOrgId, currentRole } = useApp();
   const { t, locale } = useI18n();
@@ -49,6 +51,7 @@ export default function SeoPlanPage() {
       stale = true;
     };
   }, [currentOrgId]);
+  const [tab, setTab] = useState<(typeof TABS)[number]>('searches');
   const [plan, setPlan] = useState<SeoPlan | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -191,362 +194,388 @@ export default function SeoPlanPage() {
         )}
       </section>
 
-      <SearchData
-        storageKey={`aich.searches.${currentOrgId}`}
-        articles={articles}
-        language={language}
-        canWrite={canWrite}
-      />
+      <div className="flex gap-6 border-b border-line" role="tablist">
+        {TABS.map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            className={`-mb-px border-b-2 pb-2 text-sm font-semibold ${
+              tab === id ? 'border-brand text-brand' : 'border-transparent text-muted'
+            }`}
+            onClick={() => setTab(id)}
+          >
+            {t(`seoTab.${id}`)}
+          </button>
+        ))}
+      </div>
 
-      {canWrite ? (
-        <form onSubmit={create} className="card space-y-4 p-6">
-          <label className="block text-sm">
-            <span className="font-semibold">{t('strat.business')}</span>
-            <textarea
-              className="input mt-1"
-              rows={3}
-              required
-              minLength={10}
-              maxLength={600}
-              dir="auto"
-              placeholder={t('strat.businessPh')}
-              value={business}
-              onChange={(e) => setBusiness(e.target.value)}
-              disabled={busy}
-            />
-          </label>
-          <div className="grid gap-4 sm:grid-cols-2">
+      {/* Every part stays in the page, so changing tab loses nothing that was typed or loaded. */}
+      <div hidden={tab !== 'searches'}>
+        <SearchData
+          storageKey={`aich.searches.${currentOrgId}`}
+          articles={articles}
+          language={language}
+          canWrite={canWrite}
+        />
+      </div>
+
+      <div className="space-y-5" hidden={tab !== 'plan'}>
+        {canWrite ? (
+          <form onSubmit={create} className="card space-y-4 p-6">
             <label className="block text-sm">
-              <span className="font-semibold">{t('strat.website')}</span>
-              <input
-                className="input mt-1"
-                dir="ltr"
-                maxLength={2000}
-                placeholder="www.example.com"
-                value={website}
-                onChange={(e) => setWebsite(e.target.value)}
-                disabled={busy}
-              />
-            </label>
-            <label className="block text-sm">
-              <span className="font-semibold">{t('strat.location')}</span>
-              <input
-                className="input mt-1"
-                dir="auto"
-                maxLength={100}
-                placeholder={t('strat.locationPh')}
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                disabled={busy}
-              />
-            </label>
-            <label className="block text-sm">
-              <span className="font-semibold">{t('studio.audience')}</span>
-              <input
-                className="input mt-1"
-                dir="auto"
-                maxLength={150}
-                value={audience}
-                onChange={(e) => setAudience(e.target.value)}
-                disabled={busy}
-              />
-            </label>
-            <label className="block text-sm">
-              <span className="font-semibold">{t('studio.language')}</span>
-              <select
-                className="input mt-1"
-                value={language}
-                onChange={(e) => setLanguage(e.target.value as Lang)}
-                disabled={busy}
-              >
-                {Object.entries(LANG_LABELS).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block text-sm">
-              <span className="font-semibold">{t('play.document')}</span>
-              <select
-                className="input mt-1"
-                value={sourceId}
-                onChange={(e) => setSourceId(e.target.value)}
-                disabled={busy}
-              >
-                <option value="">{t('play.noDocument')}</option>
-                {sources.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.title}
-                  </option>
-                ))}
-              </select>
-              <Link href="/sources" className="mt-1 inline-block text-xs text-brand underline">
-                {t('play.addDocument')}
-              </Link>
-            </label>
-            <label className="block text-sm">
-              <span className="font-semibold">{t('play.competitors')}</span>
+              <span className="font-semibold">{t('strat.business')}</span>
               <textarea
                 className="input mt-1"
                 rows={3}
-                dir="ltr"
-                maxLength={2000}
-                placeholder="www.competitor.com"
-                value={competitors}
-                onChange={(e) => setCompetitors(e.target.value)}
+                required
+                minLength={10}
+                maxLength={600}
+                dir="auto"
+                placeholder={t('strat.businessPh')}
+                value={business}
+                onChange={(e) => setBusiness(e.target.value)}
                 disabled={busy}
               />
             </label>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <button className="btn-primary" disabled={busy || business.trim().length < 10}>
-              <Search size={15} aria-hidden /> {busy ? t('strat.working') : t('strat.go')}
-            </button>
-            <button
-              type="button"
-              className="btn-ghost"
-              disabled={checking || !website.trim()}
-              onClick={checkSite}
-            >
-              {checking ? t('strat.checkingSite') : t('strat.checkSite')}
-            </button>
-            <p className="text-xs text-muted">{t('strat.cost')}</p>
-          </div>
-          {checkError && (
-            <p className="rounded-lg border border-red-200 bg-danger-soft p-3 text-sm text-danger-ink">
-              {checkError}
-            </p>
-          )}
-          {error && (
-            <p className="rounded-lg border border-red-200 bg-danger-soft p-3 text-sm text-danger-ink">
-              {error}
-            </p>
-          )}
-        </form>
-      ) : (
-        <p className="rounded-lg bg-slate-100 p-3 text-sm text-slate-600">{t('studio.readOnly')}</p>
-      )}
-
-      {report && currentOrgId && <SiteReport report={report} orgId={currentOrgId} />}
-
-      {currentOrgId && (
-        <ContentCalendar
-          key={currentOrgId}
-          orgId={currentOrgId}
-          plan={plan}
-          language={language}
-          documents={sources}
-          documentId={sourceId}
-          canWrite={canWrite}
-        />
-      )}
-
-      {plan && (
-        <>
-          <section className="card p-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <p className="max-w-2xl text-sm" dir="auto">
-                {plan.summary}
-              </p>
-              <button type="button" className="btn-ghost btn-sm" onClick={exportCsv}>
-                <Download size={14} aria-hidden /> {t('strat.export')}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block text-sm">
+                <span className="font-semibold">{t('strat.website')}</span>
+                <input
+                  className="input mt-1"
+                  dir="ltr"
+                  maxLength={2000}
+                  placeholder="www.example.com"
+                  value={website}
+                  onChange={(e) => setWebsite(e.target.value)}
+                  disabled={busy}
+                />
+              </label>
+              <label className="block text-sm">
+                <span className="font-semibold">{t('strat.location')}</span>
+                <input
+                  className="input mt-1"
+                  dir="auto"
+                  maxLength={100}
+                  placeholder={t('strat.locationPh')}
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  disabled={busy}
+                />
+              </label>
+              <label className="block text-sm">
+                <span className="font-semibold">{t('studio.audience')}</span>
+                <input
+                  className="input mt-1"
+                  dir="auto"
+                  maxLength={150}
+                  value={audience}
+                  onChange={(e) => setAudience(e.target.value)}
+                  disabled={busy}
+                />
+              </label>
+              <label className="block text-sm">
+                <span className="font-semibold">{t('studio.language')}</span>
+                <select
+                  className="input mt-1"
+                  value={language}
+                  onChange={(e) => setLanguage(e.target.value as Lang)}
+                  disabled={busy}
+                >
+                  {Object.entries(LANG_LABELS).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block text-sm">
+                <span className="font-semibold">{t('play.document')}</span>
+                <select
+                  className="input mt-1"
+                  value={sourceId}
+                  onChange={(e) => setSourceId(e.target.value)}
+                  disabled={busy}
+                >
+                  <option value="">{t('play.noDocument')}</option>
+                  {sources.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.title}
+                    </option>
+                  ))}
+                </select>
+                <Link href="/sources" className="mt-1 inline-block text-xs text-brand underline">
+                  {t('play.addDocument')}
+                </Link>
+              </label>
+              <label className="block text-sm">
+                <span className="font-semibold">{t('play.competitors')}</span>
+                <textarea
+                  className="input mt-1"
+                  rows={3}
+                  dir="ltr"
+                  maxLength={2000}
+                  placeholder="www.competitor.com"
+                  value={competitors}
+                  onChange={(e) => setCompetitors(e.target.value)}
+                  disabled={busy}
+                />
+              </label>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <button className="btn-primary" disabled={busy || business.trim().length < 10}>
+                <Search size={15} aria-hidden /> {busy ? t('strat.working') : t('strat.go')}
               </button>
+              <button
+                type="button"
+                className="btn-ghost"
+                disabled={checking || !website.trim()}
+                onClick={checkSite}
+              >
+                {checking ? t('strat.checkingSite') : t('strat.checkSite')}
+              </button>
+              <p className="text-xs text-muted">{t('strat.cost')}</p>
             </div>
-            <p className="mt-3 text-xs text-muted">{t('strat.honest')}</p>
-          </section>
-
-          {plan.siteError && (
-            <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
-              {t('strat.siteFailed')} {describeError(new Error(plan.siteError))}
-            </p>
-          )}
-          {plan.site && (
-            <section className="card p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <h2 className="font-display text-lg font-semibold">{t('strat.health')}</h2>
-                  <p className="break-all text-xs text-muted" dir="ltr">
-                    {plan.site.url}
-                  </p>
-                </div>
-                <p className="text-3xl font-bold" aria-label={t('strat.health')}>
-                  {plan.site.score}
-                  <span className="text-sm font-normal text-muted">/100</span>
-                </p>
-              </div>
-              {failing.length > 0 ? (
-                <>
-                  <h3 className="mt-3 text-sm font-semibold">{t('strat.fixFirst')}</h3>
-                  <ol className="mt-2 space-y-2">
-                    {failing.map((c) => (
-                      <li key={c.id} className="flex gap-2 text-sm">
-                        <span
-                          className={`mt-0.5 shrink-0 rounded-full px-2 text-[11px] font-semibold ${
-                            c.impact === 1
-                              ? 'bg-red-100 text-red-800'
-                              : c.impact === 2
-                                ? 'bg-amber-100 text-amber-800'
-                                : 'bg-slate-100 text-slate-600'
-                          }`}
-                        >
-                          {t(`site.impact.${c.impact}` as MessageKey)}
-                        </span>
-                        <span>{t(`site.${c.id}` as MessageKey, c.params)}</span>
-                      </li>
-                    ))}
-                  </ol>
-                </>
-              ) : (
-                <p className="mt-3 text-sm text-ok-ink">{t('strat.allGood')}</p>
-              )}
-              <p className="mt-3 text-xs text-muted">
-                {t('strat.passed', { ok: passing.length, total: plan.site.checks.length })}
+            {checkError && (
+              <p className="rounded-lg border border-red-200 bg-danger-soft p-3 text-sm text-danger-ink">
+                {checkError}
               </p>
-            </section>
-          )}
-
-          <Strategies plan={plan} canWrite={canWrite} from={{ sourceId, language }} />
-
-          <section className="card p-6">
-            <h2 className="font-display text-lg font-semibold">{t('strat.articles')}</h2>
-            <p className="text-xs text-muted">{t('strat.articlesHint')}</p>
-            {doneCount > 0 && (
-              <div className="mt-3">
-                <p className="text-sm font-semibold">
-                  {t('strat.progress', { done: doneCount, total: planned.length })}
-                </p>
-                <div
-                  className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-200"
-                  role="progressbar"
-                  aria-valuenow={doneCount}
-                  aria-valuemin={0}
-                  aria-valuemax={planned.length}
-                  aria-label={t('strat.progress', { done: doneCount, total: planned.length })}
-                >
-                  <div
-                    className="h-full rounded-full bg-brand"
-                    style={{ width: `${(doneCount / planned.length) * 100}%` }}
-                  />
-                </div>
-              </div>
             )}
-            <ol className="mt-3 divide-y divide-line">
-              {planned.map((a) => (
-                <li
-                  key={a.title}
-                  className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
-                      <span className="rounded-full bg-brand-soft px-2 py-0.5 text-brand-dark">
-                        {t(`strat.priority.${a.priority}` as MessageKey)}
-                      </span>
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">
-                        {intent(a.intent)}
-                      </span>
-                      {a.done && <StatusBadge status={a.done.status} />}
-                      {a.covered && !a.done && (
-                        <span className="rounded-full bg-green-100 px-2 py-0.5 text-green-800">
-                          <Check size={11} className="inline" aria-hidden /> {t('strat.covered')}
-                        </span>
-                      )}
-                    </p>
-                    <h3 className="mt-1 font-semibold" dir="auto">
-                      {a.title}
-                    </h3>
-                    <p className="text-xs text-muted" dir="auto">
-                      {t('strat.keyword')} <strong>{a.keyword}</strong>
-                    </p>
-                    {a.why && (
-                      <p className="mt-1 text-sm text-slate-600" dir="auto">
-                        {a.why}
-                      </p>
-                    )}
-                    {a.outline.length > 0 && (
-                      <details className="mt-1 text-sm">
-                        <summary className="cursor-pointer text-xs font-semibold text-brand">
-                          {t('strat.outline')}
-                        </summary>
-                        <ul className="mt-1 list-disc ps-5 text-slate-600">
-                          {a.outline.map((o) => (
-                            <li key={o} dir="auto">
-                              {o}
-                            </li>
-                          ))}
-                        </ul>
-                      </details>
-                    )}
-                  </div>
-                  {a.done ? (
-                    <Link href={`/studio/${a.done.id}`} className="btn-ghost btn-sm">
-                      <Check size={14} aria-hidden /> {t('strat.open')}
-                    </Link>
-                  ) : (
-                    canWrite && (
-                      <div className="flex flex-wrap gap-2">
-                        <Link href={briefLink(a.keyword)} className="btn-ghost btn-sm">
-                          <ListChecks size={14} aria-hidden /> {t('brief.prepare')}
-                        </Link>
-                        <Link
-                          href={writeArticleLink(a.title, a.keyword, { sourceId, language })}
-                          className="btn-primary btn-sm"
-                        >
-                          <PenLine size={14} aria-hidden /> {t('strat.write')}
-                        </Link>
-                      </div>
-                    )
-                  )}
-                </li>
-              ))}
-            </ol>
-          </section>
+            {error && (
+              <p className="rounded-lg border border-red-200 bg-danger-soft p-3 text-sm text-danger-ink">
+                {error}
+              </p>
+            )}
+          </form>
+        ) : (
+          <p className="rounded-lg bg-slate-100 p-3 text-sm text-slate-600">
+            {t('studio.readOnly')}
+          </p>
+        )}
 
-          <section className="card p-6">
-            <h2 className="font-display text-lg font-semibold">{t('strat.keywords')}</h2>
-            <p className="text-xs text-muted">{t('strat.keywordsHint')}</p>
-            <div className="mt-3 grid gap-4 md:grid-cols-2">
-              {plan.clusters.map((c) => (
-                <div key={c.name} className="rounded-xl border border-line p-4">
-                  <p className="font-semibold" dir="auto">
-                    {c.name}
-                  </p>
-                  <p className="text-xs text-muted">{intent(c.intent)}</p>
-                  <ul className="mt-2 flex flex-wrap gap-2">
-                    {c.keywords.map((k) => (
-                      <li key={k}>
-                        <button
-                          type="button"
-                          dir="auto"
-                          onClick={() => copy(k)}
-                          className="rounded-full border border-line bg-white px-3 py-1 text-xs hover:border-brand hover:bg-brand-soft"
-                        >
-                          {copied === k ? t('seo.copied') : k}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          </section>
+        {report && currentOrgId && <SiteReport report={report} orgId={currentOrgId} />}
 
-          {plan.quickWins.length > 0 && (
+        {plan && (
+          <>
             <section className="card p-6">
-              <h2 className="font-display text-lg font-semibold">{t('strat.wins')}</h2>
-              <ul className="mt-2 list-disc space-y-1 ps-5 text-sm">
-                {plan.quickWins.map((w) => (
-                  <li key={w} dir="auto">
-                    {w}
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <p className="max-w-2xl text-sm" dir="auto">
+                  {plan.summary}
+                </p>
+                <button type="button" className="btn-ghost btn-sm" onClick={exportCsv}>
+                  <Download size={14} aria-hidden /> {t('strat.export')}
+                </button>
+              </div>
+              <p className="mt-3 text-xs text-muted">{t('strat.honest')}</p>
+            </section>
+
+            {plan.siteError && (
+              <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+                {t('strat.siteFailed')} {describeError(new Error(plan.siteError))}
+              </p>
+            )}
+            {plan.site && (
+              <section className="card p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <h2 className="font-display text-lg font-semibold">{t('strat.health')}</h2>
+                    <p className="break-all text-xs text-muted" dir="ltr">
+                      {plan.site.url}
+                    </p>
+                  </div>
+                  <p className="text-3xl font-bold" aria-label={t('strat.health')}>
+                    {plan.site.score}
+                    <span className="text-sm font-normal text-muted">/100</span>
+                  </p>
+                </div>
+                {failing.length > 0 ? (
+                  <>
+                    <h3 className="mt-3 text-sm font-semibold">{t('strat.fixFirst')}</h3>
+                    <ol className="mt-2 space-y-2">
+                      {failing.map((c) => (
+                        <li key={c.id} className="flex gap-2 text-sm">
+                          <span
+                            className={`mt-0.5 shrink-0 rounded-full px-2 text-[11px] font-semibold ${
+                              c.impact === 1
+                                ? 'bg-red-100 text-red-800'
+                                : c.impact === 2
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            {t(`site.impact.${c.impact}` as MessageKey)}
+                          </span>
+                          <span>{t(`site.${c.id}` as MessageKey, c.params)}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  </>
+                ) : (
+                  <p className="mt-3 text-sm text-ok-ink">{t('strat.allGood')}</p>
+                )}
+                <p className="mt-3 text-xs text-muted">
+                  {t('strat.passed', { ok: passing.length, total: plan.site.checks.length })}
+                </p>
+              </section>
+            )}
+
+            <Strategies plan={plan} canWrite={canWrite} from={{ sourceId, language }} />
+
+            <section className="card p-6">
+              <h2 className="font-display text-lg font-semibold">{t('strat.articles')}</h2>
+              <p className="text-xs text-muted">{t('strat.articlesHint')}</p>
+              {doneCount > 0 && (
+                <div className="mt-3">
+                  <p className="text-sm font-semibold">
+                    {t('strat.progress', { done: doneCount, total: planned.length })}
+                  </p>
+                  <div
+                    className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-200"
+                    role="progressbar"
+                    aria-valuenow={doneCount}
+                    aria-valuemin={0}
+                    aria-valuemax={planned.length}
+                    aria-label={t('strat.progress', { done: doneCount, total: planned.length })}
+                  >
+                    <div
+                      className="h-full rounded-full bg-brand"
+                      style={{ width: `${(doneCount / planned.length) * 100}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+              <ol className="mt-3 divide-y divide-line">
+                {planned.map((a) => (
+                  <li
+                    key={a.title}
+                    className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                        <span className="rounded-full bg-brand-soft px-2 py-0.5 text-brand-dark">
+                          {t(`strat.priority.${a.priority}` as MessageKey)}
+                        </span>
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">
+                          {intent(a.intent)}
+                        </span>
+                        {a.done && <StatusBadge status={a.done.status} />}
+                        {a.covered && !a.done && (
+                          <span className="rounded-full bg-green-100 px-2 py-0.5 text-green-800">
+                            <Check size={11} className="inline" aria-hidden /> {t('strat.covered')}
+                          </span>
+                        )}
+                      </p>
+                      <h3 className="mt-1 font-semibold" dir="auto">
+                        {a.title}
+                      </h3>
+                      <p className="text-xs text-muted" dir="auto">
+                        {t('strat.keyword')} <strong>{a.keyword}</strong>
+                      </p>
+                      {a.why && (
+                        <p className="mt-1 text-sm text-slate-600" dir="auto">
+                          {a.why}
+                        </p>
+                      )}
+                      {a.outline.length > 0 && (
+                        <details className="mt-1 text-sm">
+                          <summary className="cursor-pointer text-xs font-semibold text-brand">
+                            {t('strat.outline')}
+                          </summary>
+                          <ul className="mt-1 list-disc ps-5 text-slate-600">
+                            {a.outline.map((o) => (
+                              <li key={o} dir="auto">
+                                {o}
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      )}
+                    </div>
+                    {a.done ? (
+                      <Link href={`/studio/${a.done.id}`} className="btn-ghost btn-sm">
+                        <Check size={14} aria-hidden /> {t('strat.open')}
+                      </Link>
+                    ) : (
+                      canWrite && (
+                        <div className="flex flex-wrap gap-2">
+                          <Link href={briefLink(a.keyword)} className="btn-ghost btn-sm">
+                            <ListChecks size={14} aria-hidden /> {t('brief.prepare')}
+                          </Link>
+                          <Link
+                            href={writeArticleLink(a.title, a.keyword, { sourceId, language })}
+                            className="btn-primary btn-sm"
+                          >
+                            <PenLine size={14} aria-hidden /> {t('strat.write')}
+                          </Link>
+                        </div>
+                      )
+                    )}
                   </li>
                 ))}
-              </ul>
+              </ol>
             </section>
-          )}
-        </>
-      )}
+
+            <section className="card p-6">
+              <h2 className="font-display text-lg font-semibold">{t('strat.keywords')}</h2>
+              <p className="text-xs text-muted">{t('strat.keywordsHint')}</p>
+              <div className="mt-3 grid gap-4 md:grid-cols-2">
+                {plan.clusters.map((c) => (
+                  <div key={c.name} className="rounded-xl border border-line p-4">
+                    <p className="font-semibold" dir="auto">
+                      {c.name}
+                    </p>
+                    <p className="text-xs text-muted">{intent(c.intent)}</p>
+                    <ul className="mt-2 flex flex-wrap gap-2">
+                      {c.keywords.map((k) => (
+                        <li key={k}>
+                          <button
+                            type="button"
+                            dir="auto"
+                            onClick={() => copy(k)}
+                            className="rounded-full border border-line bg-white px-3 py-1 text-xs hover:border-brand hover:bg-brand-soft"
+                          >
+                            {copied === k ? t('seo.copied') : k}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {plan.quickWins.length > 0 && (
+              <section className="card p-6">
+                <h2 className="font-display text-lg font-semibold">{t('strat.wins')}</h2>
+                <ul className="mt-2 list-disc space-y-1 ps-5 text-sm">
+                  {plan.quickWins.map((w) => (
+                    <li key={w} dir="auto">
+                      {w}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </>
+        )}
+      </div>
+
+      <div hidden={tab !== 'calendar'}>
+        {currentOrgId && (
+          <ContentCalendar
+            key={currentOrgId}
+            orgId={currentOrgId}
+            plan={plan}
+            language={language}
+            documents={sources}
+            documentId={sourceId}
+            canWrite={canWrite}
+          />
+        )}
+      </div>
     </div>
   );
 }

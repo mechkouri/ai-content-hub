@@ -162,6 +162,18 @@ describe('what to do first', () => {
     expect(got.impressions).toBe(2403);
   });
 
+  it('gives one list to work through, the most seen first, saying what each needs', () => {
+    const got = lib.searchAdvice([
+      row('seen, never clicked', 0, 240, 7),
+      row('nearly first', 16, 243, 4),
+      row('far away', 0, 900, 45),
+    ]);
+    expect(got.todo.map((r: { query: string; need: string }) => [r.query, r.need])).toEqual([
+      ['nearly first', 'up'],
+      ['seen, never clicked', 'title'],
+    ]);
+  });
+
   it('keeps each list short', () => {
     const many = Array.from({ length: 30 }, (_, i) => row(`q${i}`, 1, 100 + i, 8));
     expect(lib.searchAdvice(many).close).toHaveLength(10);

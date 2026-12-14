@@ -144,7 +144,12 @@ export function searchAdvice(rows: SearchRow[]) {
     )
     .sort(bySeen)
     .slice(0, SHOWN);
+  const todo = [
+    ...unclicked.map((r) => ({ ...r, need: 'title' as const })),
+    ...close.map((r) => ({ ...r, need: 'up' as const })),
+  ].sort(bySeen);
   return {
+    todo,
     clicks: rows.reduce((n, r) => n + r.clicks, 0),
     impressions: rows.reduce((n, r) => n + r.impressions, 0),
     unclicked,
