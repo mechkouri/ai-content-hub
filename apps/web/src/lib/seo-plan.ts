@@ -167,6 +167,8 @@ export interface SiteReport {
   url: string;
   score: number;
   hasSitemap: boolean;
+  /** Search engines and AI assistants the site's robots.txt shuts out. */
+  blocked?: string[];
   pages: { url: string; title: string; score: number }[];
   problems: { id: string; impact: 1 | 2 | 3; pages: string[] }[];
   duplicateTitles: { title: string; pages: string[] }[];

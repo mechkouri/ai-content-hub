@@ -7,8 +7,8 @@ const good = `<!doctype html><html lang="en"><head>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="canonical" href="https://atlas.example/">
 <meta property="og:title" content="Atlas Bakery"><meta property="og:image" content="/a.jpg">
-<script type="application/ld+json">{"@type":"Bakery"}</script>
-</head><body><h1>Fresh bread in Casablanca</h1><h2>Our pastries</h2>
+<script type="application/ld+json">{"@type":"Bakery","dateModified":"2026-12-01"}</script>
+</head><body><h1>Fresh bread in Casablanca</h1><h2>Our pastries</h2><h2>What time do you open?</h2>
 <img src="a.jpg" alt="Bread"><p>${'bread '.repeat(320)}</p></body></html>`;
 
 const find = (checks: { id: string; ok: boolean }[], id: string) =>
