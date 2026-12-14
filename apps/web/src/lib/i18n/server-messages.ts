@@ -492,6 +492,52 @@ const ENTRIES: readonly Entry[] = [
   ['No time found', 'Aucune heure trouvée', 'لم يُعثر على وقت'],
   ['Unknown time zone', 'Fuseau horaire inconnu', 'منطقة زمنية غير معروفة'],
   [
+    'The search engine did not answer. Try again.',
+    'Le moteur de recherche n’a pas répondu. Réessayez.',
+    'لم يرد محرك البحث. حاول مرة أخرى.',
+  ],
+  [
+    'This website is not in this account. Type the right website, then connect again.',
+    'Ce site n’est pas dans ce compte. Saisissez le bon site, puis reconnectez.',
+    'هذا الموقع غير موجود في هذا الحساب. اكتب الموقع الصحيح ثم أعد الربط.',
+  ],
+  [
+    'This account has no verified website. Verify your website there first.',
+    'Ce compte n’a aucun site validé. Validez d’abord votre site.',
+    'لا يوجد في هذا الحساب موقع موثّق. وثّق موقعك هناك أولاً.',
+  ],
+  [
+    'Bing refused this key. Copy it again.',
+    'Bing a refusé cette clé. Copiez-la à nouveau.',
+    'رفض Bing هذا المفتاح. انسخه من جديد.',
+  ],
+  [
+    'This does not look like a Bing API key.',
+    'Cela ne ressemble pas à une clé API Bing.',
+    'هذا لا يبدو مفتاح API لـ Bing.',
+  ],
+  [
+    'Google is not set up on the server yet.',
+    'Google n’est pas encore configuré sur le serveur.',
+    'لم يتم إعداد Google على الخادم بعد.',
+  ],
+  [
+    'Google refused the sign-in. Connect again.',
+    'Google a refusé la connexion. Reconnectez.',
+    'رفض Google تسجيل الدخول. أعد الربط.',
+  ],
+  [
+    'This Google sign-in has expired. Connect again.',
+    'Cette connexion Google a expiré. Reconnectez.',
+    'انتهت صلاحية تسجيل الدخول هذا. أعد الربط.',
+  ],
+  ['This account is not connected.', 'Ce compte n’est pas connecté.', 'هذا الحساب غير مرتبط.'],
+  [
+    'The connection stopped working. Disconnect and connect again.',
+    'La connexion ne fonctionne plus. Déconnectez puis reconnectez.',
+    'توقف الربط عن العمل. افصله ثم أعد الربط.',
+  ],
+  [
     'The picture search is not available right now',
     'La recherche d’images n’est pas disponible pour le moment',
     'البحث عن الصور غير متاح حاليًا',

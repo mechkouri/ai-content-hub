@@ -50,6 +50,7 @@ model Organization {
   designTemplates DesignTemplate[]
   automationRules AutomationRule[]
   articlePlan     ArticlePlan?
+  searchConnections SearchConnection[]
 }
 
 enum ChannelProvider {
@@ -495,4 +496,20 @@ model ArticlePlan {
   source         Source       @relation(fields: [sourceId], references: [id], onDelete: Cascade)
 
   @@index([enabled, nextRunAt])
+}
+
+/// A link to the organization's own Google Search Console or Bing Webmaster account.
+model SearchConnection {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  /// "google" or "bing"
+  provider       String
+  siteUrl        String
+  /// Key or token, encrypted with ENCRYPTION_KEY. Never returned by the API.
+  credentials    String
+  createdById    String       @db.Uuid
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, provider])
 }
