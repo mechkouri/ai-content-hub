@@ -6,6 +6,7 @@ import type { ContentSummary } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { keptSearches, readSearches, searchAdvice, SearchRow } from '@/lib/search-data';
 import { writeArticleLink, writtenArticle } from '@/lib/seo-plan';
+import { TitleFix } from './title-fix';
 
 const MAX_FILE = 5 * 1024 * 1024;
 
@@ -34,11 +35,16 @@ function readSaved(key: string): Saved {
 
 /** The person's real searches, from their Google or Bing export, and what to do about them. */
 export function SearchData({
+  orgId,
+  website,
   storageKey,
   articles,
   language,
   canWrite,
 }: {
+  orgId: string;
+  /** The website typed in the plan form, to find the page behind a search. */
+  website: string;
   storageKey: string;
   articles: ContentSummary[];
   language: string;
@@ -52,6 +58,8 @@ export function SearchData({
   const [data, setData] = useState<Saved>(EMPTY);
   const [problem, setProblem] = useState(false);
   const [all, setAll] = useState(false);
+  // The search whose title is being fixed.
+  const [fixing, setFixing] = useState('');
 
   // Start on the engine that has a file.
   useEffect(() => {
@@ -191,7 +199,16 @@ export function SearchData({
                       >
                         {t(r.need === 'title' ? 'gsc.needTitle' : 'gsc.needUp')}
                       </span>
-                      {done ? (
+                      {r.need === 'title' && canWrite ? (
+                        <button
+                          type="button"
+                          className="btn-ghost btn-sm"
+                          aria-expanded={fixing === r.query}
+                          onClick={() => setFixing(fixing === r.query ? '' : r.query)}
+                        >
+                          {t('gsc.fix')}
+                        </button>
+                      ) : done ? (
                         <Link href={`/studio/${done.id}`} className="btn-ghost btn-sm">
                           {t('gsc.open')}
                         </Link>
@@ -204,6 +221,9 @@ export function SearchData({
                             {t('gsc.write')}
                           </Link>
                         )
+                      )}
+                      {fixing === r.query && (
+                        <TitleFix orgId={orgId} website={website} query={r.query} />
                       )}
                     </li>
                   );

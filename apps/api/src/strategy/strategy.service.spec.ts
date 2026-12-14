@@ -188,3 +188,30 @@ describe('a plan in the wrong language', () => {
     expect(planCalls(ai)).toHaveLength(1);
   });
 });
+
+describe('the page behind a search', () => {
+  const html = async (url: string) => ({
+    finalUrl: url,
+    contentType: 'text/html',
+    body: '<html><body><a href="/contact/">Contact</a></body></html>',
+  });
+
+  it('is found in the sitemap, using no AI', async () => {
+    const { service, ai } = make(
+      html,
+      '<urlset><loc>https://a.example/fiche-de-reception/</loc></urlset>',
+    );
+    expect(await service.pageFor('https://a.example', 'fiche de reception')).toEqual({
+      url: 'https://a.example/fiche-de-reception/',
+    });
+    expect(ai.generateJson).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the links of the home page, and may find nothing', async () => {
+    const { service } = make(html);
+    expect(await service.pageFor('https://a.example', 'contact')).toEqual({
+      url: 'https://a.example/contact/',
+    });
+    expect(await service.pageFor('https://a.example', 'logiciel haccp')).toEqual({ url: null });
+  });
+});

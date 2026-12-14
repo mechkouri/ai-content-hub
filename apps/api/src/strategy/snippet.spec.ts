@@ -46,3 +46,13 @@ describe('page snippet suggestions', () => {
     expect(p.system).toMatch(/French/);
   });
 });
+
+describe('a title written for one search', () => {
+  it('tells the writer what people type, only when there is a search', () => {
+    const page = pageBrief('<html><body><p>Fiche de reception des marchandises</p></body></html>');
+    expect(buildSnippetPrompt(page, 'fr', 'fiche de reception').prompt).toContain(
+      'People search for: "fiche de reception"',
+    );
+    expect(buildSnippetPrompt(page, 'fr').prompt).not.toContain('People search for');
+  });
+});

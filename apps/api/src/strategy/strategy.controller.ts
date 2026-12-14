@@ -26,7 +26,13 @@ const briefInput = z.object({
   competitorTitle: z.string().trim().max(200).optional(),
   competitorSummary: z.string().trim().max(600).optional(),
 });
-const snippetInput = z.object({ website, language: z.enum(LANGUAGES) });
+const keyword = z.string().trim().min(2).max(200);
+const snippetInput = z.object({
+  website,
+  language: z.enum(LANGUAGES),
+  keyword: keyword.optional(),
+});
+const pageInput = z.object({ website, query: keyword });
 
 @Controller('organizations/:orgId/seo')
 @UseGuards(AuthGuard, OrgAccessGuard)
@@ -58,8 +64,22 @@ export class StrategyController {
   @Post('page-snippet')
   @RequirePermission('content:write')
   snippet(@Param('orgId') orgId: string, @Req() req: AuthenticatedRequest, @Body() body: unknown) {
-    const { website: url, language } = parseBody(snippetInput, body);
-    return this.strategy.suggestSnippet(orgId, req.user.id, url, language);
+    const input = parseBody(snippetInput, body);
+    return this.strategy.suggestSnippet(
+      orgId,
+      req.user.id,
+      input.website,
+      input.language,
+      input.keyword,
+    );
+  }
+
+  /** Which page of the website a search is about. Uses no AI generation. */
+  @Post('find-page')
+  @RequirePermission('content:write')
+  findPage(@Body() body: unknown) {
+    const { website: url, query } = parseBody(pageInput, body);
+    return this.strategy.pageFor(url, query);
   }
 
   /** Checks up to ten pages of the website. Uses no AI generation. */

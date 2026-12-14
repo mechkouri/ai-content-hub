@@ -13,7 +13,16 @@ interface Suggestion {
 }
 
 /** Turns a "title is wrong" finding into text the client can paste. */
-export function PageFix({ orgId, url }: { orgId: string; url: string }) {
+export function PageFix({
+  orgId,
+  url,
+  keyword,
+}: {
+  orgId: string;
+  url: string;
+  /** The search the new title should answer. */
+  keyword?: string;
+}) {
   const { t, locale } = useI18n();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Suggestion | null>(null);
@@ -27,7 +36,7 @@ export function PageFix({ orgId, url }: { orgId: string; url: string }) {
       setResult(
         await apiFetch<Suggestion>(`/organizations/${orgId}/seo/page-snippet`, {
           method: 'POST',
-          body: JSON.stringify({ website: url, language: locale }),
+          body: JSON.stringify({ website: url, language: locale, keyword }),
         }),
       );
     } catch (e) {
