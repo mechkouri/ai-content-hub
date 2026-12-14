@@ -73,6 +73,18 @@ export function SiteReport({ report, orgId }: { report: Report; orgId: string })
         </button>
       )}
 
+      {report.blocked && (
+        <p
+          className={`mt-3 rounded-lg p-3 text-sm ${
+            report.blocked.length ? 'bg-red-50 text-red-800' : 'bg-green-50 text-green-800'
+          }`}
+        >
+          {report.blocked.length
+            ? t('geo.blocked', { names: report.blocked.join(', ') })
+            : t('geo.open')}
+        </p>
+      )}
+
       {!report.hasSitemap && (
         <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
           {t('strat.noSitemap')}

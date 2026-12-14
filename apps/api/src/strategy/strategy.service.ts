@@ -34,6 +34,7 @@ import { buildStrategiesPrompt, cleanStrategies, strategiesSchema } from './stra
 import { LANGUAGE_NAME } from '../studio/content-prompts';
 import { buildPlanPrompt, cleanPlan, PlanInput, planLanguageOk, planSchema } from './plan';
 import { findPage, sitemapUrls } from './find-page';
+import { blockedBots } from './robots';
 import { checkPage } from './page-check';
 import { buildSnippetPrompt, cleanSnippet, pageBrief, snippetSchema, snippetTags } from './snippet';
 import { auditPage, auditScore } from './site-audit';
@@ -133,6 +134,9 @@ export class StrategyService {
     return {
       url: home.finalUrl,
       hasSitemap: !!sitemap?.includes('<loc>'),
+      blocked: blockedBots(
+        (await this.sitemaps(`${new URL(home.finalUrl).origin}/robots.txt`)) ?? '',
+      ),
       unreadable,
       ...combine(checked),
     };

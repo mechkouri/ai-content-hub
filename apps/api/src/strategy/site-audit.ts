@@ -16,6 +16,9 @@ export interface PageAudit {
   headings: string[];
 }
 
+/** A subheading people could have typed as a question, in English, French or Arabic. */
+const QUESTION =
+  /[?؟]$|^(how|what|why|when|which|who|where|comment|pourquoi|quand|quel|quelle|quels|quelles|qu['’]est|كيف|ما |ماذا|لماذا|متى|هل )/i;
 const WEIGHT: Record<Impact, number> = { 1: 4, 2: 2, 3: 1 };
 
 /**
@@ -44,6 +47,15 @@ export function auditPage(html: string, url: string): PageAudit {
     .split(/\s+/)
     .filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 
+  const questions = $('h2, h3')
+    .toArray()
+    .some((el) => QUESTION.test($(el).text().trim()));
+  const dated =
+    meta('meta[property="article:modified_time"]') !== '' ||
+    meta('meta[property="article:published_time"]') !== '' ||
+    $('time[datetime]').length > 0 ||
+    /"date(Modified|Published)"/.test($('script[type="application/ld+json"]').text());
+
   const check = (id: string, impact: Impact, ok: boolean, params?: SiteCheck['params']) => ({
     id,
     impact,
@@ -52,6 +64,7 @@ export function auditPage(html: string, url: string): PageAudit {
   });
   const checks: SiteCheck[] = [
     check('indexable', 1, !robots.includes('noindex')),
+    check('snippet', 1, !/nosnippet|max-snippet\s*:\s*0/.test(robots)),
     check('https', 1, url.startsWith('https://')),
     check('title', 1, title.length >= 25 && title.length <= 65, { n: title.length }),
     check('meta', 1, description.length >= 70 && description.length <= 165, {
@@ -70,6 +83,8 @@ export function auditPage(html: string, url: string): PageAudit {
       meta('meta[property="og:title"]') !== '' && meta('meta[property="og:image"]') !== '',
     ),
     check('canonical', 3, ($('link[rel="canonical"]').attr('href') ?? '').trim() !== ''),
+    check('questions', 3, questions),
+    check('dated', 3, dated),
   ];
   checks.sort((a, b) => Number(a.ok) - Number(b.ok) || a.impact - b.impact);
   return { checks, title: title.slice(0, 200), headings };
