@@ -24,7 +24,7 @@ const bingInput = z.object({
     .regex(/^[A-Za-z0-9]{16,128}$/, 'This does not look like a Bing API key.'),
   website,
 });
-const googleInput = z.object({
+const signInInput = z.object({
   code: z.string().min(1).max(2000),
   state: z.string().min(1).max(2000),
   website,
@@ -53,21 +53,33 @@ export class SearchConnectController {
     return this.connections.connectBing(orgId, req.user.id, b.apiKey, b.website);
   }
 
-  @Post('google/start')
+  @Post(':provider/start')
   @RequirePermission('channel:write')
-  googleStart(@Param('orgId') orgId: string, @Req() req: AuthenticatedRequest) {
-    return this.connections.googleStart(orgId, req.user.id);
+  start(
+    @Param('orgId') orgId: string,
+    @Param('provider') name: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.connections.signInStart(orgId, req.user.id, provider(name));
   }
 
-  @Post('google/finish')
+  @Post(':provider/finish')
   @RequirePermission('channel:write')
-  googleFinish(
+  finish(
     @Param('orgId') orgId: string,
+    @Param('provider') name: string,
     @Req() req: AuthenticatedRequest,
     @Body() body: unknown,
   ) {
-    const b = parseBody(googleInput, body);
-    return this.connections.googleFinish(orgId, req.user.id, b.code, b.state, b.website);
+    const b = parseBody(signInInput, body);
+    return this.connections.signInFinish(
+      orgId,
+      req.user.id,
+      provider(name),
+      b.code,
+      b.state,
+      b.website,
+    );
   }
 
   @Get(':provider/searches')

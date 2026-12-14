@@ -14,9 +14,27 @@ export const SEARCH_FETCH = Symbol('SEARCH_FETCH');
 export type SearchProvider = 'google' | 'bing';
 
 const BING = 'https://ssl.bing.com/webmaster/api.svc/json';
+/** The address Microsoft shows for calls made after signing in. */
+const BING_SIGNED = 'https://www.bing.com/webmaster/api.svc/json';
 const GOOGLE_API = 'https://www.googleapis.com/webmasters/v3';
-const GOOGLE_TOKEN = 'https://oauth2.googleapis.com/token';
-const SCOPE = 'https://www.googleapis.com/auth/webmasters.readonly';
+/** Where each engine signs a person in. Only reading is asked for. */
+const SIGN_IN: Record<
+  'google' | 'bing',
+  { page: string; token: string; scope: string; extra: Record<string, string> }
+> = {
+  google: {
+    page: 'https://accounts.google.com/o/oauth2/v2/auth',
+    token: 'https://oauth2.googleapis.com/token',
+    scope: 'https://www.googleapis.com/auth/webmasters.readonly',
+    extra: { access_type: 'offline', prompt: 'consent' },
+  },
+  bing: {
+    page: 'https://www.bing.com/webmasters/oauth/authorize',
+    token: 'https://www.bing.com/webmasters/oauth/token',
+    scope: 'webmaster.read',
+    extra: {},
+  },
+};
 /** How long a person has to finish signing in at Google. */
 const SIGN_IN_MS = 15 * 60 * 1000;
 const DAYS = 90;
@@ -29,16 +47,24 @@ export class SearchConnectService {
     @Inject(SEARCH_FETCH) private readonly http: typeof fetch,
   ) {}
 
-  private google() {
+  /** The sign-in settings of one engine, or null while the server does not have them. */
+  private signIn(provider: SearchProvider) {
     const env = loadEnv();
-    return env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
-      ? {
-          id: env.GOOGLE_CLIENT_ID,
-          secret: env.GOOGLE_CLIENT_SECRET,
-          // Google sends the person back to the web app, where they are signed in.
-          redirect: `${env.WEB_ORIGIN.replace(/\/+$/, '')}/seo`,
-        }
-      : null;
+    const [id, secret] =
+      provider === 'google'
+        ? [env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET]
+        : [env.BING_CLIENT_ID, env.BING_CLIENT_SECRET];
+    // The engine sends the person back to the web app, where they are signed in.
+    const redirect = `${env.WEB_ORIGIN.replace(/\/+$/, '')}/seo`;
+    return id && secret ? { id, secret, redirect, ...SIGN_IN[provider] } : null;
+  }
+
+  private ready(provider: SearchProvider) {
+    const settings = this.signIn(provider);
+    if (!settings) {
+      throw new BadRequestException('This sign-in is not set up on the server yet.');
+    }
+    return settings;
   }
 
   /** What is connected, without any secret. */
@@ -47,7 +73,11 @@ export class SearchConnectService {
       where: { organizationId: orgId },
       select: { provider: true, siteUrl: true },
     });
-    return { connected, googleReady: !!this.google() };
+    return {
+      connected,
+      googleReady: !!this.signIn('google'),
+      bingReady: !!this.signIn('bing'),
+    };
   }
 
   /** Never follows redirects and never echoes the address: it carries the key. */
@@ -92,83 +122,103 @@ export class SearchConnectService {
     );
   }
 
-  async connectBing(orgId: string, userId: string, apiKey: string, website?: string) {
-    const body = (await this.json(`${BING}/GetUserSites?apikey=${encodeURIComponent(apiKey)}`)) as {
+  private async bingSites(url: string, init?: RequestInit) {
+    const body = (await this.json(url, init)) as {
       d?: { Url: string; IsVerified: boolean }[];
     } | null;
-    if (!body) throw new UnprocessableEntityException('Bing refused this key. Copy it again.');
-    const sites = (body.d ?? []).filter((s) => s.IsVerified).map((s) => s.Url);
+    return body && (body.d ?? []).filter((s) => s.IsVerified).map((s) => s.Url);
+  }
+
+  async connectBing(orgId: string, userId: string, apiKey: string, website?: string) {
+    const sites = await this.bingSites(`${BING}/GetUserSites?apikey=${encodeURIComponent(apiKey)}`);
+    if (!sites) throw new UnprocessableEntityException('Bing refused this key. Copy it again.');
     return this.save(orgId, userId, 'bing', this.chooseSite(sites, website), { apiKey });
   }
 
-  /** The Google page where the person allows us to read their searches. */
-  googleStart(orgId: string, userId: string) {
-    const google = this.google();
-    if (!google) throw new BadRequestException('Google is not set up on the server yet.');
+  /** The Google or Bing page where the person allows us to read their searches. */
+  signInStart(orgId: string, userId: string, provider: SearchProvider) {
+    const settings = this.ready(provider);
     const state = this.secrets.encrypt({
       orgId,
       userId,
+      provider,
       until: String(Date.now() + SIGN_IN_MS),
     });
     const query = new URLSearchParams({
-      client_id: google.id,
-      redirect_uri: google.redirect,
+      client_id: settings.id,
+      redirect_uri: settings.redirect,
       response_type: 'code',
-      scope: SCOPE,
-      access_type: 'offline',
-      prompt: 'consent',
+      scope: settings.scope,
+      ...settings.extra,
       state,
     });
-    return { url: `https://accounts.google.com/o/oauth2/v2/auth?${query}` };
+    return { url: `${settings.page}?${query}` };
   }
 
-  private async token(fields: Record<string, string>) {
-    const google = this.google();
-    if (!google) throw new BadRequestException('Google is not set up on the server yet.');
-    const body = (await this.json(GOOGLE_TOKEN, {
+  private async token(provider: SearchProvider, fields: Record<string, string>) {
+    const settings = this.ready(provider);
+    const body = (await this.json(settings.token, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
-        client_id: google.id,
-        client_secret: google.secret,
+        client_id: settings.id,
+        client_secret: settings.secret,
         ...fields,
       }),
     })) as { access_token?: string; refresh_token?: string } | null;
     if (!body?.access_token) {
-      throw new UnprocessableEntityException('Google refused the sign-in. Connect again.');
+      throw new UnprocessableEntityException('The sign-in was refused. Connect again.');
     }
     return { access: body.access_token, refresh: body.refresh_token };
   }
 
   /**
    * Finishes the sign-in. The state must have been made for this organization AND this person, so nobody can be
-   * tricked into linking their Google account to someone else's organization.
+   * tricked into linking their own account to someone else's organization.
    */
-  async googleFinish(orgId: string, userId: string, code: string, state: string, website?: string) {
+  async signInFinish(
+    orgId: string,
+    userId: string,
+    provider: SearchProvider,
+    code: string,
+    state: string,
+    website?: string,
+  ) {
     let made: Record<string, string> = {};
     try {
       made = this.secrets.decrypt(state);
     } catch {
       /* altered */
     }
-    if (made.orgId !== orgId || made.userId !== userId || Number(made.until) < Date.now()) {
-      throw new BadRequestException('This Google sign-in has expired. Connect again.');
+    if (
+      made.orgId !== orgId ||
+      made.userId !== userId ||
+      made.provider !== provider ||
+      Number(made.until) < Date.now()
+    ) {
+      throw new BadRequestException('This sign-in has expired. Connect again.');
     }
-    const { access, refresh } = await this.token({
+    const { access, refresh } = await this.token(provider, {
       code,
       grant_type: 'authorization_code',
-      redirect_uri: this.google()!.redirect,
+      redirect_uri: this.ready(provider).redirect,
     });
     if (!refresh) {
-      throw new UnprocessableEntityException('Google refused the sign-in. Connect again.');
+      throw new UnprocessableEntityException('The sign-in was refused. Connect again.');
     }
-    const body = (await this.json(`${GOOGLE_API}/sites`, {
-      headers: { Authorization: `Bearer ${access}` },
-    })) as { siteEntry?: { siteUrl: string; permissionLevel: string }[] } | null;
-    const sites = (body?.siteEntry ?? [])
-      .filter((s) => s.permissionLevel !== 'siteUnverifiedUser')
-      .map((s) => s.siteUrl);
-    return this.save(orgId, userId, 'google', this.chooseSite(sites, website), {
+    const headers = { Authorization: `Bearer ${access}` };
+    let sites: string[] | null;
+    if (provider === 'bing') {
+      sites = await this.bingSites(`${BING_SIGNED}/GetUserSites`, { headers });
+    } else {
+      const body = (await this.json(`${GOOGLE_API}/sites`, { headers })) as {
+        siteEntry?: { siteUrl: string; permissionLevel: string }[];
+      } | null;
+      sites = (body?.siteEntry ?? [])
+        .filter((s) => s.permissionLevel !== 'siteUnverifiedUser')
+        .map((s) => s.siteUrl);
+    }
+    return this.save(orgId, userId, provider, this.chooseSite(sites ?? [], website), {
       refreshToken: refresh,
     });
   }
@@ -185,25 +235,39 @@ export class SearchConnectService {
     const row = await this.find(orgId, provider);
     const secret = this.secrets.decrypt(row.credentials);
     const refused = 'The connection stopped working. Disconnect and connect again.';
+    let access = '';
+    if (secret.refreshToken) {
+      const fresh = await this.token(provider, {
+        grant_type: 'refresh_token',
+        refresh_token: secret.refreshToken,
+      });
+      access = fresh.access;
+      // An engine may replace the long token; the old one then stops working.
+      if (fresh.refresh && fresh.refresh !== secret.refreshToken) {
+        await this.save(orgId, row.createdById, provider, row.siteUrl, {
+          refreshToken: fresh.refresh,
+        });
+      }
+    }
+    const headers = { Authorization: `Bearer ${access}` };
     let rows: SearchRow[];
     if (provider === 'bing') {
-      const body = await this.json(
-        `${BING}/GetQueryStats?siteUrl=${encodeURIComponent(row.siteUrl)}&apikey=${encodeURIComponent(secret.apiKey!)}`,
-      );
+      const site = `siteUrl=${encodeURIComponent(row.siteUrl)}`;
+      const body = secret.apiKey
+        ? await this.json(
+            `${BING}/GetQueryStats?${site}&apikey=${encodeURIComponent(secret.apiKey)}`,
+          )
+        : await this.json(`${BING_SIGNED}/GetQueryStats?${site}`, { headers });
       if (!body) throw new UnprocessableEntityException(refused);
       rows = bingRows(body);
     } else {
-      const { access } = await this.token({
-        grant_type: 'refresh_token',
-        refresh_token: secret.refreshToken!,
-      });
       const day = (ago: number) =>
         new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
       const body = await this.json(
         `${GOOGLE_API}/sites/${encodeURIComponent(row.siteUrl)}/searchAnalytics/query`,
         {
           method: 'POST',
-          headers: { Authorization: `Bearer ${access}`, 'Content-Type': 'application/json' },
+          headers: { ...headers, 'Content-Type': 'application/json' },
           body: JSON.stringify({
             startDate: day(DAYS),
             endDate: day(1),
