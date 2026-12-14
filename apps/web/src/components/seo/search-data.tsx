@@ -17,6 +17,7 @@ import {
 } from '@/lib/search-data';
 import { writeArticleLink, writtenArticle } from '@/lib/seo-plan';
 import { TitleFix } from './title-fix';
+import { SearchConnect } from './search-connect';
 
 const MAX_FILE = 5 * 1024 * 1024;
 
@@ -113,6 +114,17 @@ export function SearchData({
     }
   }
 
+  /** Searches read from a connected account are kept like those of a file. */
+  function receive(from: Engine, found: SearchRow[]) {
+    const next = nextSaved(readSaved(keyOf(from)), keptSearches(found), new Date().toISOString());
+    try {
+      localStorage.setItem(keyOf(from), JSON.stringify(next));
+    } catch {
+      /* a saved list is a convenience only */
+    }
+    if (from === engine) setData(next);
+  }
+
   async function open(file: File) {
     const found =
       file.size <= MAX_FILE
@@ -169,6 +181,16 @@ export function SearchData({
           </p>
         )}
       </div>
+
+      <SearchConnect
+        key={`${orgId}.${engine}`}
+        orgId={orgId}
+        engine={engine}
+        website={website}
+        canWrite={canWrite}
+        onRows={receive}
+        onEngine={setEngine}
+      />
 
       {problem && (
         <p role="alert" className="text-sm text-red-600">

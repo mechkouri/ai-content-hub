@@ -1,4 +1,5 @@
 import { StrategyModule } from './strategy/strategy.module';
+import { SearchConnectModule } from './search-connect/search-connect.module';
 import { Module } from '@nestjs/common';
 import { AiModule } from './ai/ai.module';
 import { AnalyticsModule } from './analytics/analytics.module';
@@ -31,6 +32,7 @@ import { StorageModule } from './storage/storage.module';
     AnalyticsModule,
     StockModule,
     StrategyModule,
+    SearchConnectModule,
   ],
   controllers: [HealthController],
 })
