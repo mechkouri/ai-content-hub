@@ -12,6 +12,26 @@ const MAX_FILE = 5 * 1024 * 1024;
 const ENGINES = { google: 'Google', bing: 'Bing' } as const;
 type Engine = keyof typeof ENGINES;
 
+const FIRST = 5;
+
+interface Saved {
+  rows: SearchRow[];
+  at: string;
+}
+const EMPTY: Saved = { rows: [], at: '' };
+
+/** The first version kept only the rows. A saved list is a convenience: anything unreadable is empty. */
+function readSaved(key: string): Saved {
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? 'null');
+    if (Array.isArray(saved)) return { rows: saved, at: '' };
+    if (Array.isArray(saved?.rows)) return saved;
+  } catch {
+    /* nothing saved */
+  }
+  return EMPTY;
+}
+
 /** The person's real searches, from their Google or Bing export, and what to do about them. */
 export function SearchData({
   storageKey,
@@ -24,27 +44,31 @@ export function SearchData({
   language: string;
   canWrite: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [engine, setEngine] = useState<Engine>('google');
   // Each engine keeps its own list.
-  const key = `${storageKey}.${engine}`;
-  const [rows, setRows] = useState<SearchRow[]>([]);
+  const keyOf = (e: Engine) => `${storageKey}.${e}`;
+  const key = keyOf(engine);
+  const [data, setData] = useState<Saved>(EMPTY);
   const [problem, setProblem] = useState(false);
+  const [all, setAll] = useState(false);
+
+  // Start on the engine that has a file.
+  useEffect(() => {
+    const has = (e: Engine) => readSaved(keyOf(e)).rows.length > 0;
+    setEngine(!has('google') && has('bing') ? 'bing' : 'google');
+  }, [storageKey]);
 
   // Kept in this browser only, like the plan.
   useEffect(() => {
-    setRows([]);
+    setData(readSaved(key));
     setProblem(false);
-    try {
-      const saved = JSON.parse(localStorage.getItem(key) ?? '[]');
-      if (Array.isArray(saved)) setRows(saved);
-    } catch {
-      /* a saved list is a convenience only */
-    }
+    setAll(false);
   }, [key]);
 
-  function keep(next: SearchRow[]) {
-    setRows(next);
+  function keep(rows: SearchRow[]) {
+    const next = rows.length ? { rows, at: new Date().toISOString() } : EMPTY;
+    setData(next);
     try {
       localStorage.setItem(key, JSON.stringify(next));
     } catch {
@@ -58,22 +82,32 @@ export function SearchData({
         ? await readSearches(file.name, new Uint8Array(await file.arrayBuffer()))
         : [];
     setProblem(found.length === 0);
-    if (found.length) {
-      keep(keptSearches(found));
-    }
+    if (found.length) keep(keptSearches(found));
   }
 
+  const { rows, at } = data;
   const advice = searchAdvice(rows);
-  const lists = [
-    { title: t('gsc.unclicked'), hint: t('gsc.unclickedHint'), items: advice.unclicked },
-    { title: t('gsc.close'), hint: t('gsc.closeHint'), items: advice.close },
-  ];
+  const number = (n: number) => n.toLocaleString(locale);
+  const picker = (label: string, className: string) => (
+    <label className={`${className} cursor-pointer`}>
+      {label}
+      <input
+        type="file"
+        accept=".zip,.csv"
+        className="sr-only"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (file) void open(file);
+        }}
+      />
+    </label>
+  );
 
   return (
     <section className="card space-y-4 p-6">
-      <div>
-        <h2 className="font-display text-lg font-semibold">{t('gsc.title')}</h2>
-        <div className="my-2 flex gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex gap-2">
           {(Object.keys(ENGINES) as Engine[]).map((e) => (
             <button
               key={e}
@@ -86,88 +120,107 @@ export function SearchData({
             </button>
           ))}
         </div>
-        <p className="text-sm text-muted">{t(engine === 'bing' ? 'gsc.howBing' : 'gsc.how')}</p>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="btn-ghost btn-sm cursor-pointer">
-          {t('gsc.choose')}
-          <input
-            type="file"
-            accept=".zip,.csv"
-            className="sr-only"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = '';
-              if (file) void open(file);
-            }}
-          />
-        </label>
         {rows.length > 0 && (
-          <button type="button" className="btn-ghost btn-sm" onClick={() => keep([])}>
-            {t('gsc.clear')}
-          </button>
+          <p className="flex flex-wrap items-center gap-3 text-xs text-muted">
+            {at && t('gsc.updated', { date: new Date(at).toLocaleDateString(locale) })}
+            {picker(t('gsc.change'), 'font-semibold text-brand underline')}
+            <button type="button" className="underline" onClick={() => keep([])}>
+              {t('gsc.clear')}
+            </button>
+          </p>
         )}
       </div>
+
       {problem && (
         <p role="alert" className="text-sm text-red-600">
           {t('gsc.unreadable')}
         </p>
       )}
-      {rows.length > 0 && (
-        <>
-          <p className="text-sm font-semibold">
-            {t('gsc.totals', {
-              engine: ENGINES[engine],
-              clicks: advice.clicks,
-              impressions: advice.impressions,
-            })}
+
+      {rows.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-line p-6 text-center">
+          <h2 className="font-display text-lg font-semibold">{t('gsc.title')}</h2>
+          <p className="mx-auto mb-4 mt-1 max-w-md text-sm text-muted">
+            {t(engine === 'bing' ? 'gsc.howBing' : 'gsc.how')}
           </p>
-          {lists.every((l) => l.items.length === 0) && (
-            <p className="text-sm text-muted">{t('gsc.nothing')}</p>
-          )}
-          {lists
-            .filter((l) => l.items.length > 0)
-            .map((list) => (
-              <div key={list.title}>
-                <h3 className="font-semibold">{list.title}</h3>
-                <p className="text-xs text-muted">{list.hint}</p>
-                <ul className="mt-2 divide-y divide-slate-100">
-                  {list.items.map((r) => {
-                    const done = writtenArticle({ title: r.query, keyword: r.query }, articles);
-                    return (
-                      <li key={r.query} className="flex flex-wrap items-center gap-2 py-2">
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm" dir="auto">
-                            {r.query}
-                          </p>
-                          <p className="text-xs text-muted">
-                            {t('gsc.row', {
-                              position: r.position.toFixed(1),
-                              impressions: r.impressions,
-                              clicks: r.clicks,
-                            })}
-                          </p>
-                        </div>
-                        {done ? (
-                          <Link href={`/studio/${done.id}`} className="btn-ghost btn-sm">
-                            {t('gsc.open')}
-                          </Link>
-                        ) : (
-                          canWrite && (
-                            <Link
-                              href={writeArticleLink(r.query, r.query, { language })}
-                              className="btn-ghost btn-sm"
-                            >
-                              {t('gsc.write')}
-                            </Link>
-                          )
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
+          {picker(t('gsc.choose'), 'btn-primary inline-flex')}
+        </div>
+      ) : (
+        <>
+          <dl className="grid grid-cols-3 gap-3">
+            {[
+              [t('gsc.views'), advice.impressions],
+              [t('gsc.clicks'), advice.clicks],
+              [t('gsc.searches'), rows.length],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-lg bg-slate-100 p-3">
+                <dt className="text-xs text-muted">{label}</dt>
+                <dd className="text-2xl font-semibold">{number(value as number)}</dd>
               </div>
             ))}
+          </dl>
+
+          {advice.todo.length === 0 ? (
+            <p className="text-sm text-muted">{t('gsc.nothing')}</p>
+          ) : (
+            <div>
+              <h2 className="font-semibold">{t('gsc.first')}</h2>
+              <ul className="mt-2 divide-y divide-line">
+                {(all ? advice.todo : advice.todo.slice(0, FIRST)).map((r) => {
+                  const done = writtenArticle({ title: r.query, keyword: r.query }, articles);
+                  return (
+                    <li key={r.query} className="flex flex-wrap items-center gap-3 py-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium" dir="auto">
+                          {r.query}
+                        </p>
+                        <p className="text-xs text-muted">
+                          {t(r.need === 'title' ? 'gsc.rowTitle' : 'gsc.rowUp', {
+                            position: Math.round(r.position),
+                            impressions: number(r.impressions),
+                            clicks: number(r.clicks),
+                          })}
+                        </p>
+                      </div>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          r.need === 'title'
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-green-100 text-green-800'
+                        }`}
+                      >
+                        {t(r.need === 'title' ? 'gsc.needTitle' : 'gsc.needUp')}
+                      </span>
+                      {done ? (
+                        <Link href={`/studio/${done.id}`} className="btn-ghost btn-sm">
+                          {t('gsc.open')}
+                        </Link>
+                      ) : (
+                        canWrite && (
+                          <Link
+                            href={writeArticleLink(r.query, r.query, { language })}
+                            className="btn-ghost btn-sm"
+                          >
+                            {t('gsc.write')}
+                          </Link>
+                        )
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              {advice.todo.length > FIRST && (
+                <button
+                  type="button"
+                  className="mt-2 text-sm font-semibold text-brand"
+                  onClick={() => setAll(!all)}
+                >
+                  {all ? t('gsc.less') : t('gsc.all', { count: advice.todo.length })}
+                </button>
+              )}
+              <p className="mt-3 text-xs text-muted">{t('gsc.legend')}</p>
+            </div>
+          )}
         </>
       )}
     </section>
