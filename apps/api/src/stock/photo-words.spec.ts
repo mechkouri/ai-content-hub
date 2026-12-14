@@ -12,6 +12,12 @@ describe('search words for free photos', () => {
     expect(photoWordsPrompt(ideas).prompt).toContain('English');
   });
 
+  it('asks to start with the place or trade, and to avoid words with two meanings', () => {
+    const { prompt } = photoWordsPrompt(ideas);
+    expect(prompt).toContain('Start with the place or trade');
+    expect(prompt).toContain('workstation');
+  });
+
   it('keeps one clean description per picture, empty when there is none', () => {
     expect(
       photoAlts(ideas, {

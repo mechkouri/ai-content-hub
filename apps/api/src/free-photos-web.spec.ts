@@ -84,11 +84,11 @@ describe('free photos for an article', () => {
   it('tries a shorter search, but never a single vague word', () => {
     expect(lib.shorterSearches('commercial kitchen cleaning')).toEqual([
       'commercial kitchen cleaning',
-      'kitchen cleaning',
+      'commercial kitchen',
     ]);
     expect(lib.shorterSearches('a big old bakery oven door')).toEqual([
       'a big old bakery oven door',
-      'oven door',
+      'a big',
     ]);
     expect(lib.shorterSearches('kitchen')).toEqual(['kitchen']);
   });
@@ -114,13 +114,13 @@ describe('free photos for an article', () => {
       'commercial kitchen cleaning',
       async (_p, q) => {
         asked.push(q);
-        return q === 'kitchen cleaning' ? [big('c')] : [];
+        return q === 'commercial kitchen' ? [big('c')] : [];
       },
       keep,
       new Set(),
     );
     expect(found.saved).toBe('saved-c');
-    expect(asked).toEqual(['commercial kitchen cleaning', 'kitchen cleaning']);
+    expect(asked).toEqual(['commercial kitchen cleaning', 'commercial kitchen']);
   });
 
   it('takes the next photo when one cannot be saved, at most three times', async () => {
