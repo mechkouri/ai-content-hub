@@ -205,3 +205,33 @@ describe('the weekly list', () => {
     expect(weeklyItems({ articles: [{ title: 'Bakery in [city]' }] })).toEqual([]);
   });
 });
+
+describe('writing a planned article from the plan document', () => {
+  const lib = require('../../web/src/lib/seo-plan') as {
+    writeArticleLink: (t: string, k: string, from?: unknown) => string;
+    strategyArticleLink: (title: string, s: unknown, from?: unknown) => string;
+  };
+  const params = (link: string) => new URL(link, 'https://a.example').searchParams;
+  const doc = '705ba23a-3044-4109-9b13-89de74c0f328';
+
+  it('carries the plan document and language', () => {
+    const p = params(lib.writeArticleLink('Titre', 'mot', { sourceId: doc, language: 'fr' }));
+    expect(p.get('sourceId')).toBe(doc);
+    expect(p.get('language')).toBe('fr');
+    expect(p.get('topic')).toBe('Titre');
+  });
+
+  it('leaves them out when the plan has none', () => {
+    const p = params(lib.writeArticleLink('Titre', 'mot', { sourceId: '', language: '' }));
+    expect(p.has('sourceId')).toBe(false);
+    expect(p.has('language')).toBe(false);
+  });
+
+  it('carries them from a strategy too', () => {
+    const s = { goal: 'g', steps: ['x'] };
+    const p = params(lib.strategyArticleLink('Titre', s, { sourceId: doc, language: 'ar' }));
+    expect(p.get('sourceId')).toBe(doc);
+    expect(p.get('language')).toBe('ar');
+    expect(p.get('instructions')).toBe('g x');
+  });
+});

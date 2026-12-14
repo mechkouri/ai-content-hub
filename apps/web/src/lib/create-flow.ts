@@ -30,6 +30,23 @@ export function whatIsMissing(s: {
   return s.kinds === 0 ? 'kind' : null;
 }
 
+/** The language asked for in the address, when it is one the drafts can be written in. */
+export const linkLanguage = (value: string | null) =>
+  value === 'fr' || value === 'ar' || value === 'en' ? value : '';
+
+/**
+ * Written from a saved document, the planned title only reaches the AI through the instructions. Figures are
+ * removed, because instructions count as confirmed when the article is checked, and the AI wrote the title.
+ */
+export function topicInstructions(topic: string, instructions: string, fromDocument: boolean) {
+  if (!fromDocument) return instructions;
+  const title = topic
+    .replace(/\p{Nd}+/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return `${title}. ${instructions}`.trim().slice(0, 500);
+}
+
 export interface DraftSettings {
   /** Empty means the same language as the text. */
   language: string;

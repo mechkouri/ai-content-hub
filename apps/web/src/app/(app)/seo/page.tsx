@@ -400,7 +400,7 @@ export default function SeoPlanPage() {
             </section>
           )}
 
-          <Strategies plan={plan} canWrite={canWrite} />
+          <Strategies plan={plan} canWrite={canWrite} from={{ sourceId, language }} />
 
           <section className="card p-6">
             <h2 className="font-display text-lg font-semibold">{t('strat.articles')}</h2>
@@ -483,7 +483,7 @@ export default function SeoPlanPage() {
                           <ListChecks size={14} aria-hidden /> {t('brief.prepare')}
                         </Link>
                         <Link
-                          href={writeArticleLink(a.title, a.keyword)}
+                          href={writeArticleLink(a.title, a.keyword, { sourceId, language })}
                           className="btn-primary btn-sm"
                         >
                           <PenLine size={14} aria-hidden /> {t('strat.write')}

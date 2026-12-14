@@ -115,3 +115,33 @@ describe('which saved document is selected', () => {
     expect(lib.pickSource('', '', [])).toBe('');
   });
 });
+
+describe('opening the create page from the SEO plan', () => {
+  const { linkLanguage, topicInstructions } = require('../../web/src/lib/create-flow') as {
+    linkLanguage: (v: string | null) => string;
+    topicInstructions: (topic: string, instructions: string, fromDocument: boolean) => string;
+  };
+
+  it('keeps only a known language', () => {
+    expect(linkLanguage('fr')).toBe('fr');
+    expect(linkLanguage('ar')).toBe('ar');
+    expect(linkLanguage('de')).toBe('');
+    expect(linkLanguage(null)).toBe('');
+  });
+
+  it('tells the AI the article topic when it writes from a saved document', () => {
+    const out = topicInstructions('Les 5 étapes de l’inspection', 'Réponse courte', true);
+    expect(out).toContain('étapes de l’inspection');
+    expect(out).toContain('Réponse courte');
+    // figures typed as instructions count as confirmed, and the plan title was written by the AI
+    expect(out).not.toMatch(/\d/);
+  });
+
+  it('keeps the instructions alone when the topic is in the typed text', () => {
+    expect(topicInstructions('Titre', 'Réponse courte', false)).toBe('Réponse courte');
+  });
+
+  it('stays within 500 characters', () => {
+    expect(topicInstructions('T', 'x'.repeat(600), true).length).toBeLessThanOrEqual(500);
+  });
+});
