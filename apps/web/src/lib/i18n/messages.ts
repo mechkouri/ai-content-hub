@@ -864,14 +864,16 @@ export const en = {
   'ap.source': 'Pictures from',
   'ap.sourceAi': 'Made by AI',
   'ap.sourceFree': 'Free photos from the internet',
-  'gsc.title': 'Your Google searches',
+  'gsc.title': 'Your real searches',
   'gsc.how':
     'In Google Search Console, open Performance, click Export, choose Download CSV, then add that file here. It stays in your browser.',
+  'gsc.howBing':
+    'In Bing Webmaster Tools, open Search Performance, choose Keywords, download the file, then add it here. It stays in your browser.',
   'gsc.choose': 'Add the file',
   'gsc.clear': 'Remove',
   'gsc.unreadable':
-    'No searches found in this file. Add the zip from Search Console, or its Queries file.',
-  'gsc.totals': 'In Google, views: {impressions} · clicks: {clicks}',
+    'No searches found in this file. Add the export of your searches or keywords, not of your pages.',
+  'gsc.totals': 'In {engine}, views: {impressions} · clicks: {clicks}',
   'gsc.nothing': 'Nothing stands out yet. Come back when your site has more searches.',
   'gsc.unclicked': 'Seen but not clicked',
   'gsc.unclickedHint':
@@ -2504,14 +2506,16 @@ export const fr: Messages = {
   'ap.source': 'Images',
   'ap.sourceAi': 'Créées par l’IA',
   'ap.sourceFree': 'Photos gratuites d’internet',
-  'gsc.title': 'Vos recherches Google',
+  'gsc.title': 'Vos vraies recherches',
   'gsc.how':
     'Dans Google Search Console, ouvrez Performances, cliquez sur Exporter, choisissez Télécharger au format CSV, puis ajoutez ce fichier ici. Il reste dans votre navigateur.',
+  'gsc.howBing':
+    'Dans Bing Webmaster Tools, ouvrez Performances de recherche, choisissez Mots clés, téléchargez le fichier, puis ajoutez-le ici. Il reste dans votre navigateur.',
   'gsc.choose': 'Ajouter le fichier',
   'gsc.clear': 'Retirer',
   'gsc.unreadable':
-    'Aucune recherche trouvée dans ce fichier. Ajoutez le zip de Search Console, ou son fichier Requêtes.',
-  'gsc.totals': 'Dans Google, affichages : {impressions} · clics : {clicks}',
+    'Aucune recherche trouvée dans ce fichier. Ajoutez l’export de vos requêtes ou mots clés, pas celui des pages.',
+  'gsc.totals': 'Dans {engine}, affichages : {impressions} · clics : {clicks}',
   'gsc.nothing':
     'Rien ne ressort pour le moment. Revenez quand votre site aura plus de recherches.',
   'gsc.unclicked': 'Vu mais pas cliqué',
@@ -4127,14 +4131,16 @@ export const ar: Messages = {
   'ap.source': 'مصدر الصور',
   'ap.sourceAi': 'من إنشاء الذكاء الاصطناعي',
   'ap.sourceFree': 'صور مجانية من الإنترنت',
-  'gsc.title': 'عمليات البحث في Google',
+  'gsc.title': 'عمليات البحث الحقيقية',
   'gsc.how':
     'في Google Search Console افتح «الأداء» ثم «تصدير» واختر تنزيل CSV، ثم أضف الملف هنا. يبقى الملف في متصفحك.',
+  'gsc.howBing':
+    'في Bing Webmaster Tools افتح «أداء البحث» ثم «الكلمات الرئيسية» ونزّل الملف، ثم أضفه هنا. يبقى الملف في متصفحك.',
   'gsc.choose': 'أضف الملف',
   'gsc.clear': 'إزالة',
   'gsc.unreadable':
-    'لم يتم العثور على عمليات بحث في هذا الملف. أضف ملف zip من Search Console أو ملف طلبات البحث.',
-  'gsc.totals': 'في Google، الظهور: {impressions} · النقرات: {clicks}',
+    'لم يتم العثور على عمليات بحث في هذا الملف. أضف ملف طلبات البحث أو الكلمات الرئيسية، وليس ملف الصفحات.',
+  'gsc.totals': 'في {engine}، الظهور: {impressions} · النقرات: {clicks}',
   'gsc.nothing': 'لا شيء بارز بعد. عد عندما يحصل موقعك على عمليات بحث أكثر.',
   'gsc.unclicked': 'تظهر ولا يُنقر عليك',
   'gsc.unclickedHint': 'أنت في الصفحة الأولى. عنوان ووصف أوضح قد يجلبان زيارات.',
