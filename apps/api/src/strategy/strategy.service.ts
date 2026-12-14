@@ -33,16 +33,18 @@ import { fitMeta } from '../studio/fit-meta';
 import { buildStrategiesPrompt, cleanStrategies, strategiesSchema } from './strategies';
 import { LANGUAGE_NAME } from '../studio/content-prompts';
 import { buildPlanPrompt, cleanPlan, PlanInput, planLanguageOk, planSchema } from './plan';
+import { findPage, sitemapUrls } from './find-page';
 import { buildSnippetPrompt, cleanSnippet, pageBrief, snippetSchema, snippetTags } from './snippet';
 import { auditPage, auditScore } from './site-audit';
 import { CheckedPage, combine, pickPages } from './site-crawl';
 
 /** Reads a site's sitemap, or null when there is none. */
-export type SitemapFetcher = (origin: string) => Promise<string | null>;
+export type SitemapFetcher = (originOrMap: string) => Promise<string | null>;
 export const SITEMAP_FETCHER = Symbol('SITEMAP_FETCHER');
-export const defaultSitemapFetcher: SitemapFetcher = async (origin) => {
+export const defaultSitemapFetcher: SitemapFetcher = async (from) => {
   try {
-    const found = await safeFetchText(`${origin}/sitemap.xml`, {
+    const url = new URL(from).pathname === '/' ? `${from.replace(/\/$/, '')}/sitemap.xml` : from;
+    const found = await safeFetchText(url, {
       allowedTypes: null,
       timeoutMs: 5000,
     });
@@ -54,6 +56,8 @@ export const defaultSitemapFetcher: SitemapFetcher = async (origin) => {
 
 /** The home page plus this many others: enough to see patterns without loading the client's site much. */
 const MORE_PAGES = 9;
+/** Sitemaps read from a sitemap index when looking for one page. */
+const MORE_MAPS = 5;
 /** A slow website must not keep the request open for minutes. */
 const TIME_BUDGET_MS = 40_000;
 
@@ -133,11 +137,33 @@ export class StrategyService {
     };
   }
 
+  /** The website's page a search is about: from its sitemap, else from its home page links. No AI. */
+  async pageFor(website: string, query: string) {
+    const home = await this.load(website);
+    const origin = new URL(home.finalUrl).origin;
+    const first = sitemapUrls((await this.sitemaps(origin)) ?? '');
+    const pages = [...first.pages];
+    // Bigger sites list their sitemaps first (WordPress does): read the ones on the same site.
+    for (const map of first.maps.filter((m) => m.startsWith(`${origin}/`)).slice(0, MORE_MAPS)) {
+      pages.push(...sitemapUrls((await this.sitemaps(map)) ?? '').pages);
+    }
+    const sameSite = pages.filter((u) => u.startsWith(`${origin}/`));
+    const found =
+      findPage(query, sameSite) ?? findPage(query, pickPages(home.finalUrl, home.body, null, 200));
+    return { url: found };
+  }
+
   /**
    * A better title and description for one page, written from what the page says, with the lines to paste.
    * Uses one AI generation. The page's own language wins over the screen language.
    */
-  async suggestSnippet(orgId: string, userId: string, url: string, fallback: Language) {
+  async suggestSnippet(
+    orgId: string,
+    userId: string,
+    url: string,
+    fallback: Language,
+    keyword?: string,
+  ) {
     const loaded = await this.load(url);
     const page = pageBrief(loaded.body);
     if (page.text.length < 40) {
@@ -149,7 +175,7 @@ export class StrategyService {
       { orgId, userId },
       {
         step: 'write',
-        ...buildSnippetPrompt(page, language),
+        ...buildSnippetPrompt(page, language, keyword),
         temperature: 0.5,
         schema: snippetSchema,
       },

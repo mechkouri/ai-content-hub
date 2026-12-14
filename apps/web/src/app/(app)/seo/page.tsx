@@ -214,6 +214,8 @@ export default function SeoPlanPage() {
       {/* Every part stays in the page, so changing tab loses nothing that was typed or loaded. */}
       <div hidden={tab !== 'searches'}>
         <SearchData
+          orgId={currentOrgId ?? ''}
+          website={website}
           storageKey={`aich.searches.${currentOrgId}`}
           articles={articles}
           language={language}
