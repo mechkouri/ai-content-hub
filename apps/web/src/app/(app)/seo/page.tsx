@@ -9,6 +9,7 @@ import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
 import { SearchData } from '@/components/seo/search-data';
+import { planSearches } from '@/lib/search-data';
 import { SiteReport } from '@/components/seo/site-report';
 import { Strategies } from '@/components/seo/strategies';
 import { ContentCalendar } from '@/components/seo/content-calendar';
@@ -106,7 +107,20 @@ export default function SeoPlanPage() {
     setBusy(true);
     const site = website.trim();
     const rivals = competitors.split(/\s+/).filter(Boolean).slice(0, 3).map(fullAddress);
+    const searches = planSearches(
+      ['google', 'bing'].map((engine) => {
+        try {
+          const saved = JSON.parse(
+            localStorage.getItem(`aich.searches.${currentOrgId}.${engine}`) ?? 'null',
+          );
+          return Array.isArray(saved) ? saved : (saved?.rows ?? []);
+        } catch {
+          return [];
+        }
+      }),
+    );
     const input = {
+      ...(searches.length ? { searches } : {}),
       ...(sourceId ? { sourceId } : {}),
       ...(rivals.length ? { competitors: rivals } : {}),
       business: business.trim(),
