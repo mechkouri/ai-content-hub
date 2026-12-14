@@ -1,7 +1,8 @@
 /**
- * The Google Search Console export, read in the browser: the file never leaves the person's computer, and no
- * Google account has to be connected. Columns are read by position, because their names follow the language of
- * the export: search, clicks, impressions, CTR, position.
+ * The export of Google Search Console or Bing Webmaster Tools, read in the browser: the file never leaves the
+ * person's computer, and no account has to be connected. Columns are mostly found by place, because their names
+ * follow the language of the export: search, two counts, CTR, position. The two engines order the counts
+ * differently, but clicks are never more than impressions, which tells them apart.
  */
 
 export interface SearchRow {
@@ -44,14 +45,18 @@ const count = (s: string) => Number(s.replace(/\D/g, ''));
 /** The searches in one table, or none when it lists pages, dates or something else. */
 function searchRows(text: string): SearchRow[] {
   const out: SearchRow[] = [];
-  for (const cells of csvRows(text).slice(1)) {
+  const [header = [], ...table] = csvRows(text);
+  // Bing can give two positions: where the page was seen counts, not where it was clicked.
+  const seenAt = header.findIndex((h) => /impression/i.test(h) && /posi/i.test(h));
+  for (const cells of table) {
     if (cells.length < 5) continue;
     const query = cells[0].trim();
     if (!query) continue;
     if (/^https?:\/\//i.test(query) || /^\d{4}-\d{2}-\d{2}$/.test(query)) return [];
-    const position = Number(cells[4].replace(',', '.'));
+    const position = Number(cells[seenAt > 0 ? seenAt : cells.length - 1].replace(',', '.'));
     if (!/\d/.test(cells[2]) || !Number.isFinite(position) || position <= 0) continue;
-    out.push({ query, clicks: count(cells[1]), impressions: count(cells[2]), position });
+    const counts = [count(cells[1]), count(cells[2])];
+    out.push({ query, clicks: Math.min(...counts), impressions: Math.max(...counts), position });
   }
   return out;
 }
@@ -91,7 +96,7 @@ async function unzip(bytes: Uint8Array): Promise<{ name: string; text: string }[
   return files;
 }
 
-const SEARCHES_FILE = /quer|requ[eê]t|استعلام|طلب/i;
+const SEARCHES_FILE = /quer|keyword|requ[eê]t|استعلام|طلب/i;
 
 /** The searches from the downloaded zip or from one of its CSV files; empty when there are none to read. */
 export async function readSearches(filename: string, bytes: Uint8Array): Promise<SearchRow[]> {

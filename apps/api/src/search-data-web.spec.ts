@@ -97,6 +97,24 @@ describe('reading a Search Console export', () => {
   });
 });
 
+describe('reading a Bing Webmaster Tools export', () => {
+  const row = { query: 'haccp', clicks: 7, impressions: 300, position: 6.5 };
+
+  it('reads impressions listed before clicks', async () => {
+    const csv = `"Keyword","Impressions","Clicks","CTR","Avg. Position"
+"haccp","300","7","2.33%","6.5"
+`;
+    expect(await lib.readSearches('site_KeywordReport.csv', enc(csv))).toEqual([row]);
+  });
+
+  it('takes the position where the page was seen, not where it was clicked', async () => {
+    const csv = `Keyword,Impressions,Clicks,CTR,Avg. Impression Position,Avg. Click Position
+haccp,300,7,2.33%,6.5,0
+`;
+    expect(await lib.readSearches('report.csv', enc(csv))).toEqual([row]);
+  });
+});
+
 describe('what to do first', () => {
   const row = (query: string, clicks: number, impressions: number, position: number) => ({
     query,

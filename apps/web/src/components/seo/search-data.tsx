@@ -10,7 +10,10 @@ import { writeArticleLink, writtenArticle } from '@/lib/seo-plan';
 const MAX_FILE = 5 * 1024 * 1024;
 const MAX_KEPT = 500;
 
-/** The person's real Google searches, from their Search Console export, and what to do about them. */
+const ENGINES = { google: 'Google', bing: 'Bing' } as const;
+type Engine = keyof typeof ENGINES;
+
+/** The person's real searches, from their Google or Bing export, and what to do about them. */
 export function SearchData({
   storageKey,
   articles,
@@ -23,6 +26,9 @@ export function SearchData({
   canWrite: boolean;
 }) {
   const { t } = useI18n();
+  const [engine, setEngine] = useState<Engine>('google');
+  // Each engine keeps its own list.
+  const key = `${storageKey}.${engine}`;
   const [rows, setRows] = useState<SearchRow[]>([]);
   const [problem, setProblem] = useState(false);
 
@@ -31,17 +37,17 @@ export function SearchData({
     setRows([]);
     setProblem(false);
     try {
-      const saved = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
+      const saved = JSON.parse(localStorage.getItem(key) ?? '[]');
       if (Array.isArray(saved)) setRows(saved);
     } catch {
       /* a saved list is a convenience only */
     }
-  }, [storageKey]);
+  }, [key]);
 
   function keep(next: SearchRow[]) {
     setRows(next);
     try {
-      localStorage.setItem(storageKey, JSON.stringify(next));
+      localStorage.setItem(key, JSON.stringify(next));
     } catch {
       /* a saved list is a convenience only */
     }
@@ -68,7 +74,20 @@ export function SearchData({
     <section className="card space-y-4 p-6">
       <div>
         <h2 className="font-display text-lg font-semibold">{t('gsc.title')}</h2>
-        <p className="text-sm text-muted">{t('gsc.how')}</p>
+        <div className="my-2 flex gap-2">
+          {(Object.keys(ENGINES) as Engine[]).map((e) => (
+            <button
+              key={e}
+              type="button"
+              aria-pressed={engine === e}
+              className={engine === e ? 'btn-primary btn-sm' : 'btn-ghost btn-sm'}
+              onClick={() => setEngine(e)}
+            >
+              {ENGINES[e]}
+            </button>
+          ))}
+        </div>
+        <p className="text-sm text-muted">{t(engine === 'bing' ? 'gsc.howBing' : 'gsc.how')}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <label className="btn-ghost btn-sm cursor-pointer">
@@ -98,7 +117,11 @@ export function SearchData({
       {rows.length > 0 && (
         <>
           <p className="text-sm font-semibold">
-            {t('gsc.totals', { clicks: advice.clicks, impressions: advice.impressions })}
+            {t('gsc.totals', {
+              engine: ENGINES[engine],
+              clicks: advice.clicks,
+              impressions: advice.impressions,
+            })}
           </p>
           {lists.every((l) => l.items.length === 0) && (
             <p className="text-sm text-muted">{t('gsc.nothing')}</p>
