@@ -214,3 +214,9 @@ export function splitChanged<T extends { query: string }>(
       .sort((a, b) => b.at.localeCompare(a.at)),
   };
 }
+
+/** The searches worth building a plan around, from the lists kept for each engine. */
+export function planSearches(lists: SearchRow[][], max = 20): string[] {
+  const seen = lists.flat().sort((a, b) => b.impressions - a.impressions);
+  return [...new Set(seen.map((r) => r.query.slice(0, 200)))].slice(0, max);
+}

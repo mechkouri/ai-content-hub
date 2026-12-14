@@ -34,6 +34,7 @@ import { buildStrategiesPrompt, cleanStrategies, strategiesSchema } from './stra
 import { LANGUAGE_NAME } from '../studio/content-prompts';
 import { buildPlanPrompt, cleanPlan, PlanInput, planLanguageOk, planSchema } from './plan';
 import { findPage, sitemapUrls } from './find-page';
+import { comparePages } from './compare';
 import { blockedBots } from './robots';
 import { checkPage } from './page-check';
 import { buildSnippetPrompt, cleanSnippet, pageBrief, snippetSchema, snippetTags } from './snippet';
@@ -70,6 +71,7 @@ export interface PlanRequest {
   website?: string;
   sourceId?: string;
   competitors?: string[];
+  searches?: string[];
   language: Language;
 }
 
@@ -162,6 +164,15 @@ export class StrategyService {
   async checkPage(url: string, query: string) {
     const loaded = await this.load(url);
     return { url: loaded.finalUrl, ...checkPage(loaded.body, query) };
+  }
+
+  /** Your page beside a competitor's page for one search. No AI. */
+  async compare(query: string, competitor: string, website?: string) {
+    const [mine, theirs] = await Promise.all([
+      website ? this.load(website) : null,
+      this.load(competitor),
+    ]);
+    return comparePages(mine?.body ?? null, theirs.body, query);
   }
 
   /**
@@ -295,6 +306,7 @@ export class StrategyService {
       competitors: competitors
         .filter((c) => !c.error)
         .map((c) => ({ title: c.title, headings: c.headings })),
+      searches: input.searches,
       siteName: org?.name ?? '',
       website: site ? { title: site.title, headings: site.headings } : undefined,
     };

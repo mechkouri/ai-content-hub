@@ -15,6 +15,7 @@ const planInput = z.object({
   website: website.optional(),
   sourceId: z.string().uuid().optional(),
   competitors: z.array(website).max(3).optional(),
+  searches: z.array(z.string().trim().min(1).max(200)).max(20).optional(),
   language: z.enum(LANGUAGES),
 });
 const auditInput = z.object({ website });
@@ -33,6 +34,7 @@ const snippetInput = z.object({
   keyword: keyword.optional(),
 });
 const pageInput = z.object({ website, query: keyword });
+const compareInput = z.object({ website: website.optional(), competitor: website, query: keyword });
 
 @Controller('organizations/:orgId/seo')
 @UseGuards(AuthGuard, OrgAccessGuard)
@@ -58,6 +60,14 @@ export class StrategyController {
   @RequirePermission('content:write')
   audit(@Body() body: unknown) {
     return this.strategy.audit(parseBody(auditInput, body).website);
+  }
+
+  /** Your page beside the one above you. No AI. */
+  @Post('compare')
+  @RequirePermission('content:write')
+  compare(@Body() body: unknown) {
+    const input = parseBody(compareInput, body);
+    return this.strategy.compare(input.query, input.competitor, input.website);
   }
 
   /** A better title and description for one page. Uses one AI generation. */
