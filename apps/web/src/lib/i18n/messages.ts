@@ -868,7 +868,7 @@ export const en = {
   'gsc.how':
     'In Google Search Console, open Performance, click Export, choose Download CSV, then add that file here. It stays in your browser.',
   'gsc.howBing':
-    'In Bing Webmaster Tools, open Search Performance, choose Keywords, download the file, then add it here. It stays in your browser.',
+    'In Bing Webmaster Tools, open Search Performance, choose Keywords, download the file, then add it here. Its name contains KeywordReport. It stays in your browser.',
   'gsc.choose': 'Add the file',
   'gsc.clear': 'Remove',
   'gsc.unreadable':
@@ -2510,7 +2510,7 @@ export const fr: Messages = {
   'gsc.how':
     'Dans Google Search Console, ouvrez Performances, cliquez sur Exporter, choisissez Télécharger au format CSV, puis ajoutez ce fichier ici. Il reste dans votre navigateur.',
   'gsc.howBing':
-    'Dans Bing Webmaster Tools, ouvrez Performances de recherche, choisissez Mots clés, téléchargez le fichier, puis ajoutez-le ici. Il reste dans votre navigateur.',
+    'Dans Bing Webmaster Tools, ouvrez Performances de recherche, choisissez Mots clés, téléchargez le fichier, puis ajoutez-le ici. Son nom contient KeywordReport. Il reste dans votre navigateur.',
   'gsc.choose': 'Ajouter le fichier',
   'gsc.clear': 'Retirer',
   'gsc.unreadable':
@@ -4135,7 +4135,7 @@ export const ar: Messages = {
   'gsc.how':
     'في Google Search Console افتح «الأداء» ثم «تصدير» واختر تنزيل CSV، ثم أضف الملف هنا. يبقى الملف في متصفحك.',
   'gsc.howBing':
-    'في Bing Webmaster Tools افتح «أداء البحث» ثم «الكلمات الرئيسية» ونزّل الملف، ثم أضفه هنا. يبقى الملف في متصفحك.',
+    'في Bing Webmaster Tools افتح «أداء البحث» ثم «الكلمات الرئيسية» ونزّل الملف، ثم أضفه هنا. يحتوي اسمه على KeywordReport. يبقى الملف في متصفحك.',
   'gsc.choose': 'أضف الملف',
   'gsc.clear': 'إزالة',
   'gsc.unreadable':
