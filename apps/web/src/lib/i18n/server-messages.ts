@@ -512,6 +512,11 @@ const ENTRIES: readonly Entry[] = [
     'لم يتم إعداد Pexels على الخادم (PEXELS_API_KEY مفقود)',
   ],
   [
+    'Pixabay is not set up on the server (missing PIXABAY_API_KEY)',
+    'Pixabay n’est pas configuré sur le serveur (PIXABAY_API_KEY manquante)',
+    'لم يتم إعداد Pixabay على الخادم (PIXABAY_API_KEY مفقود)',
+  ],
+  [
     'Only https picture addresses can be imported',
     'Seules les adresses d’images en https peuvent être importées',
     'يمكن استيراد عناوين الصور بـ https فقط',

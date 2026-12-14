@@ -5,6 +5,7 @@ import sharp from 'sharp';
 import request from 'supertest';
 import { AppModule } from '../app.module';
 import { TOKEN_VERIFIER } from '../auth/auth.types';
+import { AiService } from '../ai/ai.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { StockImagesService } from './stock-images.service';
 
@@ -32,15 +33,17 @@ const openverse = (over: Record<string, unknown> = {}) => ({
 });
 
 describe('free picture search', () => {
-  const make = (fetchFn: any, pexelsKey?: string) =>
-    new StockImagesService({} as any, { fetchFn, pexelsKey });
+  const make = (fetchFn: any, pexelsKey = '', pixabayKey = '') =>
+    new StockImagesService({} as any, { fetchFn, pexelsKey, pixabayKey });
 
-  it('offers Openverse always and Pexels only with a key', () => {
+  it('offers Openverse always, and Pexels and Pixabay only with a key', () => {
     expect(make(jest.fn()).providers()).toEqual([
       { id: 'openverse', name: 'Openverse', available: true, needsKey: false },
       { id: 'pexels', name: 'Pexels', available: false, needsKey: true },
+      { id: 'pixabay', name: 'Pixabay', available: false, needsKey: true },
     ]);
     expect(make(jest.fn(), 'k'.repeat(20)).providers()[1].available).toBe(true);
+    expect(make(jest.fn(), '', 'k'.repeat(20)).providers()[2].available).toBe(true);
   });
 
   it('searches Openverse for pictures a business may use, and prepares the credit', async () => {
@@ -61,9 +64,11 @@ describe('free picture search', () => {
     expect(url.origin + url.pathname).toBe('https://api.openverse.org/v1/images/');
     expect(url.searchParams.get('q')).toBe('campus life');
     expect(url.searchParams.get('page')).toBe('2');
-    expect(url.searchParams.get('license_type')).toBe('commercial');
+    // Free for a business, and no "share alike" or "no changes" licence: pictures are resized and converted.
+    expect(url.searchParams.get('license')).toBe('by,cc0,pdm');
     expect(url.searchParams.get('mature')).toBe('false');
-    expect(url.searchParams.get('source')).toBe('stocksnap,rawpixel'); // only sources that allow downloads
+    // Only sources that allow downloads; Wikimedia adds real places, buildings and food.
+    expect(url.searchParams.get('source')).toBe('stocksnap,rawpixel,wikimedia');
     expect(url.searchParams.get('page_size')).toBe('20'); // the most Openverse allows without an account
 
     expect(out.map((i) => i.id)).toEqual(['abc-1', 'cc0', 'pd']);
@@ -117,6 +122,54 @@ describe('free picture search', () => {
     const ov = jest.fn(async () => json({ results: [] }));
     await make(ov, 'secret-key-1234').search('openverse', 'anything');
     expect(JSON.stringify(ov.mock.calls)).not.toContain('secret-key-1234');
+  });
+
+  it('searches Pixabay with the key, and only lists photos to copy to the server', async () => {
+    const fetchFn = jest.fn(async () =>
+      json({
+        hits: [
+          {
+            id: 7,
+            pageURL: 'https://pixabay.com/photos/kitchen-7/',
+            tags: 'kitchen, chef, <b>restaurant</b>',
+            previewURL: 'https://cdn.pixabay.com/photo/7_150.jpg',
+            webformatURL: 'https://pixabay.com/get/7_640.jpg',
+            largeImageURL: 'https://pixabay.com/get/7_1280.jpg',
+            imageWidth: 6000,
+            imageHeight: 4000,
+            user: 'Ana',
+          },
+          { id: 8, largeImageURL: 'http://insecure.example/8.jpg' },
+        ],
+      }),
+    );
+    const out = await make(fetchFn, '', 'pix-key-123456').search('pixabay', 'kitchen', 2);
+    const url = new URL(String((fetchFn.mock.calls[0] as any[])[0]));
+    expect(url.origin + url.pathname).toBe('https://pixabay.com/api/');
+    expect(url.searchParams.get('key')).toBe('pix-key-123456');
+    expect(url.searchParams.get('q')).toBe('kitchen');
+    expect(url.searchParams.get('image_type')).toBe('photo');
+    expect(url.searchParams.get('safesearch')).toBe('true');
+    expect(url.searchParams.get('page')).toBe('2');
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({
+      id: '7',
+      provider: 'pixabay',
+      title: 'kitchen, chef, restaurant',
+      alt: 'kitchen, chef, restaurant',
+      thumbnail: 'https://pixabay.com/get/7_640.jpg',
+      imageUrl: 'https://pixabay.com/get/7_1280.jpg',
+      width: 6000,
+      creator: 'Ana',
+      license: 'Pixabay licence',
+      creditRequired: false,
+      credit: 'Photo: Ana · Pixabay',
+      sourceUrl: 'https://pixabay.com/photos/kitchen-7/',
+    });
+    const ov = jest.fn(async () => json({ results: [] }));
+    await make(ov, '', 'pix-key-123456').search('openverse', 'anything');
+    expect(JSON.stringify(ov.mock.calls)).not.toContain('pix-key-123456');
+    await expect(make(jest.fn()).search('pixabay', 'kitchen')).rejects.toThrow(/PIXABAY_API_KEY/);
   });
 
   it('refuses Pexels without a key, and short or long searches', async () => {
@@ -262,6 +315,7 @@ describe('picture search API', () => {
     search: jest.fn(async () => [{ id: 'x' }]),
     import: jest.fn(async () => ({ asset: { id: 'a' }, width: 10, height: 10 })),
   };
+  const ai = { generateJson: jest.fn() };
   const prismaMock: any = {
     user: { upsert: jest.fn().mockResolvedValue({}) },
     membership: {
@@ -283,6 +337,8 @@ describe('picture search API', () => {
       .useValue(prismaMock)
       .overrideProvider(StockImagesService)
       .useValue(fake)
+      .overrideProvider(AiService)
+      .useValue(ai)
       .overrideProvider(TOKEN_VERIFIER)
       .useValue({
         verify: async (t: string) => {
@@ -332,6 +388,8 @@ describe('picture search API', () => {
     await get('').expect(400);
     await get('?q=a').expect(400);
     await get('?q=campus&provider=getty').expect(400);
+    await get('?q=campus&provider=pixabay').expect(200);
+    fake.search.mockClear();
     await get('?q=campus&page=0').expect(400);
     await get('?q=campus&page=51').expect(400);
     expect(fake.search).not.toHaveBeenCalled();
@@ -350,6 +408,44 @@ describe('picture search API', () => {
     expect(fake.import).toHaveBeenCalledWith(ORG, U_EDITOR, {
       imageUrl: 'https://a.example/x.png',
       title: 'Campus',
+    });
+  });
+
+  describe('search words for the pictures of an article', () => {
+    const post = (b: object, user = U_EDITOR) =>
+      request(app.getHttpServer()).post(`${base}/words`).set('Authorization', as(user)).send(b);
+
+    it('asks the AI once for all the pictures, in the name of the person and organization', async () => {
+      ai.generateJson.mockReset();
+      ai.generateJson.mockImplementation(async (_c: any, o: any) => ({
+        data: o.schema.parse({
+          queries: [
+            { picture: 1, words: 'clean kitchen' },
+            { picture: 2, words: 'thermometer' },
+          ],
+        }),
+      }));
+      const res = await post({ ideas: ['Cuisine propre', 'Relevé des températures'] }).expect(201);
+      expect(res.body).toEqual({ queries: ['clean kitchen', 'thermometer'] });
+      expect(ai.generateJson).toHaveBeenCalledTimes(1);
+      expect(ai.generateJson.mock.calls[0][0]).toEqual({ orgId: ORG, userId: U_EDITOR });
+    });
+
+    it('still answers with words from the ideas when the AI fails', async () => {
+      ai.generateJson.mockReset();
+      ai.generateJson.mockRejectedValue(new Error('limit'));
+      const res = await post({ ideas: ['Cuisine propre'] }).expect(201);
+      expect(res.body).toEqual({ queries: ['Cuisine propre'] });
+    });
+
+    it('checks who asks and what is sent', async () => {
+      ai.generateJson.mockReset();
+      await post({ ideas: ['x'] }, U_VIEWER).expect(403);
+      await post({}).expect(400);
+      await post({ ideas: [] }).expect(400);
+      await post({ ideas: Array(6).fill('idea') }).expect(400);
+      await post({ ideas: ['x'.repeat(601)] }).expect(400);
+      expect(ai.generateJson).not.toHaveBeenCalled();
     });
   });
 });

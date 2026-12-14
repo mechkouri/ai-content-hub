@@ -14,7 +14,7 @@ import { FetchedBytes, safeFetchImage } from '../sources/safe-fetch';
 import { detectImageType } from '../storage/image-type';
 import { slugify } from '../studio/content-schemas';
 
-export type StockProvider = 'openverse' | 'pexels';
+export type StockProvider = 'openverse' | 'pexels' | 'pixabay';
 
 export interface StockImage {
   id: string;
@@ -42,6 +42,7 @@ export interface StockDeps {
   fetchFn?: typeof fetch;
   download?: (url: string) => Promise<FetchedBytes>;
   pexelsKey?: string | undefined;
+  pixabayKey?: string | undefined;
 }
 
 const LICENSE_LABEL = (code: string, version?: string) => {
@@ -91,10 +92,15 @@ export class StockImagesService {
     return this.deps.pexelsKey !== undefined ? this.deps.pexelsKey : loadEnv().PEXELS_API_KEY;
   }
 
+  private get pixabayKey() {
+    return this.deps.pixabayKey !== undefined ? this.deps.pixabayKey : loadEnv().PIXABAY_API_KEY;
+  }
+
   providers() {
     return [
       { id: 'openverse' as const, name: 'Openverse', available: true, needsKey: false },
       { id: 'pexels' as const, name: 'Pexels', available: !!this.pexelsKey, needsKey: true },
+      { id: 'pixabay' as const, name: 'Pixabay', available: !!this.pixabayKey, needsKey: true },
     ];
   }
 
@@ -126,6 +132,7 @@ export class StockImagesService {
       throw new BadRequestException('Type 2 to 100 characters to search');
     const p = Math.min(50, Math.max(1, Math.floor(page)));
     if (provider === 'pexels') return this.searchPexels(q, p);
+    if (provider === 'pixabay') return this.searchPixabay(q, p);
     return this.searchOpenverse(q, p);
   }
 
@@ -136,10 +143,13 @@ export class StockImagesService {
         q,
         page: String(page),
         page_size: '20', // the most Openverse allows without an account
-        license_type: 'commercial', // may be used on a business website
+        // May be used on a business website, and may be resized and converted: no "share alike" or "no changes"
+        // licences. Attribution (BY) is given by the credit line.
+        license: 'by,cc0,pdm',
         // Only sources whose pictures a server may download. Others (Flickr, for one) refuse automated downloads,
-        // and this app does not try to get around that. Add a free Pexels key for a wider choice.
-        source: 'stocksnap,rawpixel',
+        // and this app does not try to get around that. Wikimedia adds real places, buildings and food. Add a
+        // free Pexels or Pixabay key for a wider choice.
+        source: 'stocksnap,rawpixel,wikimedia',
         mature: 'false',
       });
     const body = await this.getJson(url);
@@ -203,6 +213,53 @@ export class StockImagesService {
         creditRequired: false, // free to use without a credit; given anyway as good practice
         credit: `Photo: ${creator || 'Pexels'} · Pexels`,
         alt: clean(r.alt, 125),
+      });
+    }
+    return out;
+  }
+
+  /**
+   * Pixabay asks that pictures are copied to the server rather than linked to: {@link import} does that. Its
+   * licence needs no credit; one is given anyway.
+   */
+  private async searchPixabay(q: string, page: number): Promise<StockImage[]> {
+    const key = this.pixabayKey;
+    if (!key)
+      throw new UnprocessableEntityException(
+        'Pixabay is not set up on the server (missing PIXABAY_API_KEY)',
+      );
+    const url =
+      'https://pixabay.com/api/?' +
+      new URLSearchParams({
+        key,
+        q,
+        image_type: 'photo',
+        safesearch: 'true',
+        page: String(page),
+        per_page: '24',
+      });
+    const body = await this.getJson(url);
+    const out: StockImage[] = [];
+    for (const r of Array.isArray(body?.hits) ? body.hits : []) {
+      const imageUrl = httpsUrl(r?.largeImageURL);
+      const thumbnail = httpsUrl(r?.webformatURL || r?.previewURL) || imageUrl;
+      if (!imageUrl || !r.id) continue;
+      const creator = clean(r.user, 80);
+      const tags = clean(r.tags, 120);
+      out.push({
+        id: String(r.id),
+        provider: 'pixabay',
+        title: tags,
+        thumbnail,
+        imageUrl,
+        width: Number.isFinite(r.imageWidth) ? Number(r.imageWidth) : null,
+        height: Number.isFinite(r.imageHeight) ? Number(r.imageHeight) : null,
+        creator,
+        license: 'Pixabay licence',
+        sourceUrl: httpsUrl(r.pageURL),
+        creditRequired: false,
+        credit: `Photo: ${creator || 'Pixabay'} · Pixabay`,
+        alt: clean(tags, 125),
       });
     }
     return out;
