@@ -12,6 +12,8 @@ import {
   nextSaved,
   SavedSearches,
   searchChanges,
+  Changed,
+  splitChanged,
 } from '@/lib/search-data';
 import { writeArticleLink, writtenArticle } from '@/lib/seo-plan';
 import { TitleFix } from './title-fix';
@@ -24,6 +26,16 @@ type Engine = keyof typeof ENGINES;
 const FIRST = 5;
 
 const EMPTY: SavedSearches = { rows: [], at: '' };
+
+function readChanged(key: string): Changed {
+  try {
+    const saved = JSON.parse(localStorage.getItem(`${key}.changed`) ?? '{}');
+    if (saved && typeof saved === 'object' && !Array.isArray(saved)) return saved;
+  } catch {
+    /* nothing saved */
+  }
+  return {};
+}
 
 /** The first version kept only the rows. A saved list is a convenience: anything unreadable is empty. */
 function readSaved(key: string): SavedSearches {
@@ -65,6 +77,8 @@ export function SearchData({
   // The search whose title is being fixed.
   const [fixing, setFixing] = useState('');
 
+  const [marked, setMarked] = useState<Changed>({});
+
   // Start on the engine that has a file.
   useEffect(() => {
     const has = (e: Engine) => readSaved(keyOf(e)).rows.length > 0;
@@ -74,6 +88,7 @@ export function SearchData({
   // Kept in this browser only, like the plan.
   useEffect(() => {
     setData(readSaved(key));
+    setMarked(readChanged(key));
     setProblem(false);
     setAll(false);
   }, [key]);
@@ -83,6 +98,16 @@ export function SearchData({
     setData(next);
     try {
       localStorage.setItem(key, JSON.stringify(next));
+    } catch {
+      /* a saved list is a convenience only */
+    }
+  }
+
+  function mark(next: Changed) {
+    setMarked(next);
+    setFixing('');
+    try {
+      localStorage.setItem(`${key}.changed`, JSON.stringify(next));
     } catch {
       /* a saved list is a convenience only */
     }
@@ -100,6 +125,7 @@ export function SearchData({
   const { rows, at, before } = data;
   const changes = before ? searchChanges(rows, before.rows) : null;
   const advice = searchAdvice(rows);
+  const { todo, changed } = splitChanged(advice.todo, rows, marked);
   const number = (n: number) => n.toLocaleString(locale);
   const picker = (label: string, className: string) => (
     <label className={`${className} cursor-pointer`}>
@@ -210,13 +236,13 @@ export function SearchData({
             </div>
           )}
 
-          {advice.todo.length === 0 ? (
+          {todo.length === 0 ? (
             <p className="text-sm text-muted">{t('gsc.nothing')}</p>
           ) : (
             <div>
               <h2 className="font-semibold">{t('gsc.first')}</h2>
               <ul className="mt-2 divide-y divide-line">
-                {(all ? advice.todo : advice.todo.slice(0, FIRST)).map((r) => {
+                {(all ? todo : todo.slice(0, FIRST)).map((r) => {
                   const done = writtenArticle({ title: r.query, keyword: r.query }, articles);
                   return (
                     <li key={r.query} className="flex flex-wrap items-center gap-3 py-3">
@@ -264,6 +290,20 @@ export function SearchData({
                           </Link>
                         )
                       )}
+                      {canWrite && (
+                        <button
+                          type="button"
+                          className="text-xs font-semibold text-muted underline"
+                          onClick={() =>
+                            mark({
+                              ...marked,
+                              [r.query]: { at: new Date().toISOString(), clicks: r.clicks },
+                            })
+                          }
+                        >
+                          {t('gsc.iDid')}
+                        </button>
+                      )}
                       {fixing === r.query && (
                         <TitleFix orgId={orgId} website={website} query={r.query} />
                       )}
@@ -271,16 +311,51 @@ export function SearchData({
                   );
                 })}
               </ul>
-              {advice.todo.length > FIRST && (
+              {todo.length > FIRST && (
                 <button
                   type="button"
                   className="mt-2 text-sm font-semibold text-brand"
                   onClick={() => setAll(!all)}
                 >
-                  {all ? t('gsc.less') : t('gsc.all', { count: advice.todo.length })}
+                  {all ? t('gsc.less') : t('gsc.all', { count: todo.length })}
                 </button>
               )}
               <p className="mt-3 text-xs text-muted">{t('gsc.legend')}</p>
+            </div>
+          )}
+          {changed.length > 0 && (
+            <div>
+              <h2 className="font-semibold">{t('gsc.changedTitle')}</h2>
+              <ul className="mt-2 divide-y divide-line">
+                {changed.map((r) => (
+                  <li key={r.query} className="flex flex-wrap items-center gap-3 py-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium" dir="auto">
+                        {r.query}
+                      </p>
+                      <p className="text-xs text-muted">
+                        {t(r.now === null ? 'gsc.changedGone' : 'gsc.changedRow', {
+                          date: new Date(r.at).toLocaleDateString(locale),
+                          then: number(r.then),
+                          now: number(r.now ?? 0),
+                        })}
+                      </p>
+                    </div>
+                    {canWrite && (
+                      <button
+                        type="button"
+                        className="text-xs font-semibold text-muted underline"
+                        onClick={() => {
+                          const { [r.query]: _, ...rest } = marked;
+                          mark(rest);
+                        }}
+                      >
+                        {t('gsc.putBack')}
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
         </>

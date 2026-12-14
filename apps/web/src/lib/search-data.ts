@@ -196,3 +196,21 @@ export function searchChanges(rows: SearchRow[], before: SearchRow[]) {
       .slice(0, CHANGES_SHOWN),
   };
 }
+
+/** Searches whose page the person says they changed, with the clicks it had on that day. */
+export type Changed = Record<string, { at: string; clicks: number }>;
+
+export function splitChanged<T extends { query: string }>(
+  todo: T[],
+  rows: SearchRow[],
+  changed: Changed,
+) {
+  const now = new Map(rows.map((r) => [r.query, r.clicks]));
+  const has = (query: string) => Object.prototype.hasOwnProperty.call(changed, query);
+  return {
+    todo: todo.filter((r) => !has(r.query)),
+    changed: Object.entries(changed)
+      .map(([query, c]) => ({ query, at: c.at, then: c.clicks, now: now.get(query) ?? null }))
+      .sort((a, b) => b.at.localeCompare(a.at)),
+  };
+}
