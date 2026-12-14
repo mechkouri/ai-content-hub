@@ -1,4 +1,5 @@
 import {
+  Logger,
   BadRequestException,
   HttpException,
   Inject,
@@ -309,6 +310,10 @@ export class StockImagesService {
       got = await download(url);
     } catch (e) {
       if (e instanceof FetchFailedError || e instanceof UnsafeUrlError) {
+        // The person gets one plain message; the reason is only useful to whoever runs the server.
+        new Logger('StockImages').warn(
+          `Picture download from ${new URL(url).host} failed: ${e.message}`,
+        );
         throw new UnprocessableEntityException('That picture could not be downloaded');
       }
       throw e;
