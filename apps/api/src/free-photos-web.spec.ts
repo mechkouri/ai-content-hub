@@ -123,7 +123,7 @@ describe('free photos for an article', () => {
     expect(asked).toEqual(['commercial kitchen cleaning', 'commercial kitchen']);
   });
 
-  it('takes the next photo when one cannot be saved, at most three times', async () => {
+  it('takes the next photo when one cannot be saved, at most twice per site', async () => {
     const used = new Set<string>();
     const found = await lib.takePhoto(
       ['openverse'],
@@ -149,9 +149,24 @@ describe('free photos for an article', () => {
       },
       new Set(),
     );
-    expect(tries).toBe(3);
+    expect(tries).toBe(2);
     expect(none.photo).toBeNull();
     expect((none.error as Error).message).toBe('too large');
+  });
+
+  it('moves to the next site when one keeps refusing downloads', async () => {
+    const found = await lib.takePhoto(
+      ['pixabay', 'openverse'],
+      'commercial kitchen cleaning',
+      async (provider) => ['1', '2', '3'].map((id) => ({ ...big(provider + id), provider })),
+      async (p) => {
+        if (p.provider === 'pixabay') throw new Error('refused');
+        return 'saved';
+      },
+      new Set(),
+    );
+    expect(found.photo.id).toBe('openverse1');
+    expect(found.error).toBeNull();
   });
 
   it('reports no error when the sites just have nothing', async () => {

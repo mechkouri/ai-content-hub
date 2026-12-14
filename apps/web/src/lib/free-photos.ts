@@ -41,7 +41,7 @@ export function shorterSearches(words: string): string[] {
   return [...new Set([w, w.slice(0, 2)].map((x) => x.join(' ')))].filter(Boolean);
 }
 
-const MAX_FAILED_SAVES = 3;
+const MAX_FAILED_SAVES_PER_SITE = 2;
 
 /**
  * Finds one photo not used yet and saves it: the full search on every site first, then shorter searches. A site
@@ -58,9 +58,11 @@ export async function takePhoto<
   used: Set<string>,
 ): Promise<{ photo: T | null; saved?: S; error: unknown }> {
   let error: unknown = null;
-  let failedSaves = 0;
+  const failedSaves = new Map<string, number>();
   for (const q of shorterSearches(words)) {
     for (const provider of order) {
+      // A site can refuse downloads from our server for a while: after two refusals the other sites are used.
+      if ((failedSaves.get(provider) ?? 0) >= MAX_FAILED_SAVES_PER_SITE) continue;
       let found: T[];
       try {
         found = await search(provider, q);
@@ -74,7 +76,9 @@ export async function takePhoto<
           return { photo, saved: await save(photo), error: null };
         } catch (e) {
           error = e;
-          if (++failedSaves >= MAX_FAILED_SAVES) return { photo: null, error };
+          const failed = (failedSaves.get(provider) ?? 0) + 1;
+          failedSaves.set(provider, failed);
+          if (failed >= MAX_FAILED_SAVES_PER_SITE) break;
         }
       }
     }
