@@ -213,3 +213,27 @@ describe('what changed since the last file', () => {
     expect(got.down.map((r: any) => [r.query, r.clicks])).toEqual([['b', -7]]);
   });
 });
+
+describe('pages the person says they changed', () => {
+  const row = (query: string, clicks: number) => ({ query, clicks, impressions: 100, position: 5 });
+
+  it('leave the to-do list and keep the clicks they had then', () => {
+    const todo = [row('a', 1), row('b', 2)];
+    const got = lib.splitChanged(todo, [row('a', 6), row('b', 2)], {
+      a: { at: '2026-12-14', clicks: 1 },
+    });
+    expect(got.todo.map((r: any) => r.query)).toEqual(['b']);
+    expect(got.changed).toEqual([{ query: 'a', at: '2026-12-14', then: 1, now: 6 }]);
+  });
+
+  it('stay listed, newest first, when a newer file no longer has them', () => {
+    const got = lib.splitChanged([], [], {
+      old: { at: '2026-11-01', clicks: 3 },
+      new: { at: '2026-12-01', clicks: 0 },
+    });
+    expect(got.changed.map((r: any) => [r.query, r.now])).toEqual([
+      ['new', null],
+      ['old', null],
+    ]);
+  });
+});
