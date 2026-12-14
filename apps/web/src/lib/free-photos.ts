@@ -32,10 +32,13 @@ export function pickPhoto<
   return good ?? fresh[0] ?? null;
 }
 
-/** Long searches often find nothing on the sites without a key, so words are dropped from the front. */
+/**
+ * Long searches often find nothing on the sites without a key, so a second search keeps the last two words (the
+ * subject in English). Never a single word: "office" alone gives any building, and no photo beats a wrong one.
+ */
 export function shorterSearches(words: string): string[] {
   const w = words.split(/\s+/).filter(Boolean);
-  return [...new Set([w, w.slice(-2), w.slice(-1)].map((x) => x.join(' ')))].filter(Boolean);
+  return [...new Set([w, w.slice(-2)].map((x) => x.join(' ')))].filter(Boolean);
 }
 
 const MAX_FAILED_SAVES = 3;
