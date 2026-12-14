@@ -5,7 +5,9 @@ import {
   Get,
   NotFoundException,
   Param,
+  Patch,
   Post,
+  Query,
   Req,
   Res,
   UploadedFile,
@@ -14,6 +16,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
+import { z } from 'zod';
 import { AuthGuard } from '../auth/auth.guard';
 import { AuthenticatedRequest } from '../auth/auth.types';
 import { parseBody } from '../common/parse';
@@ -88,14 +91,25 @@ export class BrandController {
     @Param('orgId') orgId: string,
     @Req() req: AuthenticatedRequest,
     @UploadedFile() file?: { buffer: Buffer; originalname: string },
+    @Query('photos') photos?: string,
+    // A separate field: file names in the upload itself lose accents and Arabic.
+    @Body('name') name?: unknown,
   ) {
-    return this.media.upload(orgId, req.user.id, file);
+    const photo = photos ? { name: typeof name === 'string' ? name : undefined } : undefined;
+    return this.media.upload(orgId, req.user.id, file, photo);
   }
 
   @Get('media')
   @RequirePermission('media:read')
-  listMedia(@Param('orgId') orgId: string) {
-    return this.media.list(orgId);
+  listMedia(@Param('orgId') orgId: string, @Query('photos') photos?: string) {
+    return photos ? this.media.photos(orgId) : this.media.list(orgId);
+  }
+
+  @Patch('media/:id')
+  @RequirePermission('media:write')
+  rename(@Param('orgId') orgId: string, @Param('id') id: string, @Body() body: unknown) {
+    const { name } = parseBody(z.object({ name: z.string().trim().min(1).max(100) }), body);
+    return this.media.rename(orgId, uuidParam(id), name);
   }
 
   @Get('media/:id/content')

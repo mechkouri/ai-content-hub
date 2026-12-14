@@ -9,8 +9,10 @@ import { randomUUID } from 'crypto';
 import { detectImageType, sanitizeFilename } from '../storage/image-type';
 import { STORAGE, StorageProvider } from '../storage/storage';
 import { PrismaService } from '../prisma/prisma.service';
+import { hasName } from './photo-pick';
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+const PHOTOS = 'photos/';
 
 @Injectable()
 export class MediaService {
@@ -19,7 +21,13 @@ export class MediaService {
     @Inject(STORAGE) private readonly storage: StorageProvider,
   ) {}
 
-  async upload(orgId: string, userId: string, file?: { buffer: Buffer; originalname: string }) {
+  async upload(
+    orgId: string,
+    userId: string,
+    file?: { buffer: Buffer; originalname: string },
+    /** The client's own photo: kept apart so the app can choose it for articles. */
+    photo?: { name?: string },
+  ) {
     if (!file?.buffer?.length) throw new BadRequestException('A non-empty "file" is required');
     if (file.buffer.length > MAX_UPLOAD_BYTES)
       throw new PayloadTooLargeException('Max file size is 5 MB');
@@ -27,13 +35,13 @@ export class MediaService {
     const type = detectImageType(file.buffer);
     if (!type) throw new BadRequestException('Only PNG, JPEG, WebP and GIF images are allowed');
 
-    const storageKey = `${orgId}/${randomUUID()}.${type.ext}`;
+    const storageKey = `${orgId}/${photo ? PHOTOS : ''}${randomUUID()}.${type.ext}`;
     await this.storage.put(storageKey, file.buffer);
     try {
       return await this.prisma.mediaAsset.create({
         data: {
           organizationId: orgId,
-          filename: sanitizeFilename(file.originalname),
+          filename: sanitizeFilename(photo?.name || file.originalname),
           mimeType: type.mime,
           sizeBytes: file.buffer.length,
           storageKey,
@@ -82,6 +90,24 @@ export class MediaService {
       where: { organizationId: orgId },
       orderBy: { createdAt: 'desc' },
       take: 200,
+    });
+  }
+
+  /** The client's own photos, each saying whether its name tells what it shows. */
+  async photos(orgId: string) {
+    const found = await this.prisma.mediaAsset.findMany({
+      where: { organizationId: orgId, storageKey: { startsWith: `${orgId}/${PHOTOS}` } },
+      orderBy: { createdAt: 'desc' },
+      take: 1000,
+    });
+    return found.map((a) => ({ ...a, named: hasName(a.filename) }));
+  }
+
+  async rename(orgId: string, id: string, name: string) {
+    const asset = await this.find(orgId, id);
+    return this.prisma.mediaAsset.update({
+      where: { id: asset.id },
+      data: { filename: sanitizeFilename(name) },
     });
   }
 

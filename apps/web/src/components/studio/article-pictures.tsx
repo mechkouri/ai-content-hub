@@ -4,7 +4,13 @@ import { ImagePlus, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch, ArticleContent, MediaAsset } from '@/lib/api';
-import { hasPictures, pictureIdeas, PlacedPicture, placePictures } from '@/lib/article-pictures';
+import {
+  hasPictures,
+  pictureIdeas,
+  PlacedPicture,
+  placePictures,
+  removePictures,
+} from '@/lib/article-pictures';
 import { describeError } from '@/lib/errors';
 import { providerOrder, takePhoto } from '@/lib/free-photos';
 import { useI18n } from '@/lib/i18n';
@@ -109,6 +115,32 @@ export function ArticlePictures({
     [orgId, language, t],
   );
 
+  /** The client's own photos, chosen by what they are named after. Ideas nothing fits are skipped. */
+  const chooseMine = useCallback(
+    async (ideas: ReturnType<typeof pictureIdeas>, placed: PlacedPicture[]) => {
+      setProgress(t('ap.choosing'));
+      const { picks, named } = await apiFetch<{
+        picks: ({ assetId: string; alt: string } | null)[];
+        named: number;
+      }>(`/organizations/${orgId}/stock-images/pick-own`, {
+        method: 'POST',
+        body: JSON.stringify({ ideas: ideas.map((i) => i.prompt), language }),
+      });
+      picks.forEach((p, i) => {
+        if (p) {
+          placed.push({
+            assetId: p.assetId,
+            alt: p.alt || ideas[i].alt,
+            section: ideas[i].section,
+          });
+        }
+      });
+      if (!named) return t('ap.noMine');
+      return placed.length < ideas.length ? t('ap.noFit') : '';
+    },
+    [orgId, language, t],
+  );
+
   /** Draws each picture with the AI; a limit reached half way keeps the pictures already made. */
   const drawPictures = useCallback(
     async (ideas: ReturnType<typeof pictureIdeas>, placed: PlacedPicture[]) => {
@@ -133,12 +165,14 @@ export function ArticlePictures({
     started.current = true;
     setNote('');
     setMade(false);
-    const ideas = pictureIdeas(article);
+    // With pictures already there, the new ones take their place; if none is found the old ones stay.
+    const text = has ? removePictures(article) : article;
+    const ideas = pictureIdeas(text);
     const placed: PlacedPicture[] = [];
     let reason = '';
     try {
-      reason =
-        source === 'free' ? await findPhotos(ideas, placed) : await drawPictures(ideas, placed);
+      const fill = source === 'mine' ? chooseMine : source === 'free' ? findPhotos : drawPictures;
+      reason = await fill(ideas, placed);
     } catch (e) {
       reason = describeError(e);
     }
@@ -146,8 +180,17 @@ export function ArticlePictures({
       try {
         await apiFetch(base, {
           method: 'PATCH',
-          body: JSON.stringify({ content: placePictures(article, placed) }),
+          body: JSON.stringify({ content: placePictures(text, placed) }),
         });
+        if (has) {
+          // The old featured picture makes room for the new one.
+          const old = await apiFetch<{ assetId: string }[]>(`${base}/images`).catch(() => []);
+          for (const image of old) {
+            await apiFetch(`${base}/images/${image.assetId}`, { method: 'DELETE' }).catch(
+              () => undefined,
+            );
+          }
+        }
         // The first one also becomes the featured picture (used when the article is published).
         await apiFetch(`${base}/images`, {
           method: 'POST',
@@ -159,15 +202,17 @@ export function ArticlePictures({
       }
     }
     setNote(
-      !placed.length
-        ? t('ap.none', { reason })
-        : reason
-          ? t('ap.partial', { n: placed.length, total: ideas.length, reason })
-          : '',
+      source === 'mine'
+        ? reason
+        : !placed.length
+          ? t('ap.none', { reason })
+          : reason
+            ? t('ap.partial', { n: placed.length, total: ideas.length, reason })
+            : '',
     );
     setProgress('');
     await onChanged();
-  }, [article, base, onChanged, t, source, findPhotos, drawPictures]);
+  }, [article, base, onChanged, t, source, has, chooseMine, findPhotos, drawPictures]);
 
   useEffect(() => {
     if (auto && canMake && source && !has && !dirty && !started.current) make();
@@ -185,10 +230,39 @@ export function ArticlePictures({
           </div>
         </div>
       ) : has ? (
-        <p className="text-xs text-muted">{made ? t('ap.done') : t('ap.has')}</p>
+        <>
+          <p className="text-xs text-muted">{made ? t('ap.done') : t('ap.has')}</p>
+          {canMake && (
+            <details className="text-sm">
+              <summary className="cursor-pointer font-semibold text-brand">
+                {t('ap.change')}
+              </summary>
+              <div className="mt-2 space-y-2">
+                <PictureSourceChoice
+                  name={`picture-change-${contentId}`}
+                  source={source}
+                  onChange={setSource}
+                />
+                <button
+                  type="button"
+                  className="btn-ghost w-full"
+                  onClick={make}
+                  disabled={dirty || !source}
+                >
+                  {t('ap.replace')}
+                </button>
+                <p className="text-[11px] text-muted">
+                  {dirty ? t('ap.saveFirst') : t('ap.replaceHint')}
+                </p>
+              </div>
+            </details>
+          )}
+        </>
       ) : (
         <>
-          <p className="text-xs text-muted">{t(source === 'free' ? 'ap.hintFree' : 'ap.hint')}</p>
+          <p className="text-xs text-muted">
+            {t(source === 'free' ? 'ap.hintFree' : source === 'mine' ? 'ap.hintMine' : 'ap.hint')}
+          </p>
           {canMake && (
             <>
               <PictureSourceChoice
@@ -203,7 +277,13 @@ export function ArticlePictures({
                 disabled={dirty || !source}
               >
                 <ImagePlus size={15} aria-hidden />{' '}
-                {t(source === 'free' ? 'ap.findPhotos' : 'ap.make')}
+                {t(
+                  source === 'free'
+                    ? 'ap.findPhotos'
+                    : source === 'mine'
+                      ? 'ap.useMine'
+                      : 'ap.make',
+                )}
               </button>
               {dirty && <p className="text-[11px] text-amber-700">{t('ap.saveFirst')}</p>}
             </>

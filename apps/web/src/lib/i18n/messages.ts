@@ -857,6 +857,30 @@ export const en = {
   'det.flagHint':
     'These are not in your confirmed details, so they may be invented. They are highlighted in the text. Fix or remove them, or add them to the document if they are correct, then press “Check again”.',
   'det.pictures': 'Pictures',
+  'ap.sourceMine': 'My photos',
+  'ap.sourceMineHint': 'The app picks the ones that fit the article.',
+  'ap.addMine': 'Add photos',
+  'ap.hintMine': 'The app chooses from your photos the ones that fit this article.',
+  'ap.useMine': 'Use my photos',
+  'ap.choosing': 'Choosing from your photos…',
+  'ap.noMine':
+    'You have no named photo yet. Add photos on the Media page and say what each one shows.',
+  'ap.noFit': 'Some places have no picture: none of your photos fits them.',
+  'ap.change': 'Change the pictures',
+  'ap.replace': 'Replace the pictures',
+  'ap.replaceHint': 'The new pictures take the place of the current ones.',
+  'mine.title': 'My photos',
+  'mine.subtitle':
+    'Add your own photos once. When you write an article, the app picks the ones that fit.',
+  'mine.folder': 'Add a folder',
+  'mine.photos': 'Add photos',
+  'mine.adding': 'Adding photo {n} of {total}…',
+  'mine.added': 'Added: {n}. Skipped: {skipped}.',
+  'mine.unnamed':
+    'Photos without a useful name: {n} (orange box). Say what they show so the app can choose them.',
+  'mine.empty':
+    'No photo yet. Add a folder, or drop photos here. Folder names help: a folder called "kitchen" tells the app what is inside.',
+  'mine.what': 'What does this photo show?',
   'ap.title': 'Pictures for this article',
   'ap.hint':
     'Draws 2 or 3 pictures with AI and puts them in the text. You can change or remove each one in the editor.',
@@ -2542,6 +2566,30 @@ export const fr: Messages = {
   'det.flagHint':
     'Ces éléments ne figurent pas dans vos informations confirmées, ils peuvent donc être inventés. Ils sont surlignés dans le texte. Corrigez-les ou supprimez-les, ou ajoutez-les au document s’ils sont corrects, puis appuyez sur « Revérifier ».',
   'det.pictures': 'Images',
+  'ap.sourceMine': 'Mes photos',
+  'ap.sourceMineHint': 'L’application choisit celles qui conviennent à l’article.',
+  'ap.addMine': 'Ajouter des photos',
+  'ap.hintMine': 'L’application choisit parmi vos photos celles qui conviennent à cet article.',
+  'ap.useMine': 'Utiliser mes photos',
+  'ap.choosing': 'Choix parmi vos photos…',
+  'ap.noMine':
+    'Vous n’avez pas encore de photo nommée. Ajoutez des photos sur la page Médias et dites ce que chacune montre.',
+  'ap.noFit': 'Certains emplacements restent sans image : aucune de vos photos ne convient.',
+  'ap.change': 'Changer les images',
+  'ap.replace': 'Remplacer les images',
+  'ap.replaceHint': 'Les nouvelles images prennent la place des actuelles.',
+  'mine.title': 'Mes photos',
+  'mine.subtitle':
+    'Ajoutez vos photos une fois. Quand vous écrivez un article, l’application choisit celles qui conviennent.',
+  'mine.folder': 'Ajouter un dossier',
+  'mine.photos': 'Ajouter des photos',
+  'mine.adding': 'Ajout de la photo {n} sur {total}…',
+  'mine.added': 'Ajoutées : {n}. Ignorées : {skipped}.',
+  'mine.unnamed':
+    'Photos sans nom utile : {n} (cadre orange). Dites ce qu’elles montrent pour que l’application puisse les choisir.',
+  'mine.empty':
+    'Aucune photo pour l’instant. Ajoutez un dossier, ou déposez des photos ici. Le nom des dossiers aide : un dossier « cuisine » dit à l’application ce qu’il contient.',
+  'mine.what': 'Que montre cette photo ?',
   'ap.title': 'Images de cet article',
   'ap.hint':
     'Crée 2 ou 3 images avec l’IA et les place dans le texte. Vous pouvez changer ou supprimer chacune dans l’éditeur.',
@@ -4210,6 +4258,27 @@ export const ar: Messages = {
   'det.flagHint':
     'هذه التفاصيل غير موجودة في معلوماتك المؤكدة، لذا قد تكون مختلقة. وقد تم تمييزها في النص. صحّحها أو احذفها، أو أضفها إلى المستند إن كانت صحيحة، ثم اضغط «إعادة التحقق».',
   'det.pictures': 'الصور',
+  'ap.sourceMine': 'صوري',
+  'ap.sourceMineHint': 'يختار التطبيق ما يناسب المقال منها.',
+  'ap.addMine': 'أضف صوراً',
+  'ap.hintMine': 'يختار التطبيق من صورك ما يناسب هذا المقال.',
+  'ap.useMine': 'استخدم صوري',
+  'ap.choosing': 'جارٍ الاختيار من صورك…',
+  'ap.noMine': 'ليست لديك صورة مسمّاة بعد. أضف صوراً في صفحة الوسائط واذكر ما تعرضه كل واحدة.',
+  'ap.noFit': 'بعض المواضع بلا صورة: لا توجد بين صورك صورة تناسبها.',
+  'ap.change': 'تغيير الصور',
+  'ap.replace': 'استبدل الصور',
+  'ap.replaceHint': 'تحلّ الصور الجديدة محلّ الحالية.',
+  'mine.title': 'صوري',
+  'mine.subtitle': 'أضف صورك مرة واحدة. عند كتابة مقال يختار التطبيق ما يناسبه.',
+  'mine.folder': 'أضف مجلداً',
+  'mine.photos': 'أضف صوراً',
+  'mine.adding': 'جارٍ إضافة الصورة {n} من {total}…',
+  'mine.added': 'أضيفت: {n}. تم تجاهل: {skipped}.',
+  'mine.unnamed': 'صور بلا اسم مفيد: {n} (إطار برتقالي). اذكر ما تعرضه ليتمكن التطبيق من اختيارها.',
+  'mine.empty':
+    'لا توجد صور بعد. أضف مجلداً أو اسحب الصور إلى هنا. أسماء المجلدات تساعد: مجلد باسم «المطبخ» يخبر التطبيق بما فيه.',
+  'mine.what': 'ماذا تعرض هذه الصورة؟',
   'ap.title': 'صور هذا المقال',
   'ap.hint':
     'ينشئ صورتين أو ثلاث صور بالذكاء الاصطناعي ويضعها في النص. يمكنك تغيير كل صورة أو حذفها في المحرر.',

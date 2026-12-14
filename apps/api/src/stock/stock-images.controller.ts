@@ -4,6 +4,7 @@ import { AuthGuard } from '../auth/auth.guard';
 import { AuthenticatedRequest } from '../auth/auth.types';
 import { parseBody } from '../common/parse';
 import { OrgAccessGuard, RequirePermission } from '../organizations/org-access.guard';
+import { PhotoPickService } from './photo-pick.service';
 import { MAX_IDEAS } from './photo-words';
 import { PhotoWordsService } from './photo-words.service';
 import { StockImagesService } from './stock-images.service';
@@ -28,6 +29,7 @@ export class StockImagesController {
   constructor(
     private readonly stock: StockImagesService,
     private readonly words: PhotoWordsService,
+    private readonly own: PhotoPickService,
   ) {}
 
   @Get('providers')
@@ -53,6 +55,14 @@ export class StockImagesController {
   ) {
     const b = parseBody(wordsSchema, body);
     return this.words.words(orgId, req.user.id, b.ideas, b.language);
+  }
+
+  /** The client's own photo for each picture of an article (one AI generation for all of them). */
+  @Post('pick-own')
+  @RequirePermission('media:read')
+  pickOwn(@Param('orgId') orgId: string, @Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    const b = parseBody(wordsSchema, body);
+    return this.own.pick(orgId, req.user.id, b.ideas, b.language);
   }
 
   @Post('import')

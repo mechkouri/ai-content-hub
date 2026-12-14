@@ -2,6 +2,7 @@
 
 import { ChangeEvent, DragEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { AuthImage } from '@/components/auth-image';
+import { MyPhotos } from '@/components/my-photos';
 import { apiFetch, canDeleteMedia, canUploadMedia, MediaAsset } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
 import { describeError } from '@/lib/errors';
@@ -67,6 +68,8 @@ export default function MediaPage() {
   }
 
   const canUpload = canUploadMedia(currentRole);
+  // Own photos have their own section above.
+  const others = assets?.filter((a) => !a.storageKey?.includes('/photos/')) ?? null;
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
     setDragging(false);
@@ -75,6 +78,14 @@ export default function MediaPage() {
 
   return (
     <div className="space-y-4">
+      {currentOrgId && (
+        <MyPhotos
+          key={currentOrgId}
+          orgId={currentOrgId}
+          canUpload={canUpload}
+          canDelete={canDeleteMedia(currentRole)}
+        />
+      )}
       <section className="card p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -115,9 +126,9 @@ export default function MediaPage() {
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
       >
-        {assets === null ? (
+        {others === null ? (
           <p className="text-sm text-slate-500">{t('common.loading')}</p>
-        ) : assets.length === 0 ? (
+        ) : others.length === 0 ? (
           <div className="py-10 text-center text-sm text-slate-500">
             <p className="text-3xl">🖼️</p>
             <p className="mt-2 font-semibold text-slate-700">{t('media.none')}</p>
@@ -125,7 +136,7 @@ export default function MediaPage() {
           </div>
         ) : (
           <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-            {assets.map((a) => (
+            {others.map((a) => (
               <li key={a.id} className="group overflow-hidden rounded-xl border border-slate-200">
                 <AuthImage
                   orgId={currentOrgId!}
