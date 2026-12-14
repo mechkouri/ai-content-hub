@@ -56,3 +56,24 @@ describe('a title written for one search', () => {
     expect(buildSnippetPrompt(page, 'fr').prompt).not.toContain('People search for');
   });
 });
+
+describe('promises the page does not keep', () => {
+  const page = pageBrief(
+    '<html><body><h1>Fiche de réception</h1><p>Comment contrôler vos livraisons. Exemple à télécharger.</p></body></html>',
+  );
+  const clean = (...descriptions: string[]) =>
+    cleanSnippet({ titles: [], descriptions }, page).descriptions;
+  const pad = (s: string) =>
+    `${s} Contrôlez chaque livraison avec méthode et gardez une trace claire pour votre équipe.`;
+
+  it('drops text offering templates or free things the page never mentions', () => {
+    expect(clean(pad('Optimisez avec nos modèles prêts à l’emploi.'))).toEqual([]);
+    expect(clean(pad('Une fiche gratuite pour votre équipe.'))).toEqual([]);
+    expect(clean(pad('النماذج متوفرة لكم.'))).toEqual([]);
+  });
+
+  it('keeps what the page does offer, and plain advice', () => {
+    expect(clean(pad('Téléchargez un exemple.'))).toHaveLength(1);
+    expect(clean(pad('Apprenez à remplir la fiche.'))).toHaveLength(1);
+  });
+});
