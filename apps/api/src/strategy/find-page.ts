@@ -6,7 +6,7 @@ const SMALL = new Set(
   ),
 );
 
-const words = (s: string) =>
+export const words = (s: string) =>
   s
     .normalize('NFD')
     .replace(/\p{M}/gu, '')

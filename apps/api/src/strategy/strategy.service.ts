@@ -34,6 +34,7 @@ import { buildStrategiesPrompt, cleanStrategies, strategiesSchema } from './stra
 import { LANGUAGE_NAME } from '../studio/content-prompts';
 import { buildPlanPrompt, cleanPlan, PlanInput, planLanguageOk, planSchema } from './plan';
 import { findPage, sitemapUrls } from './find-page';
+import { checkPage } from './page-check';
 import { buildSnippetPrompt, cleanSnippet, pageBrief, snippetSchema, snippetTags } from './snippet';
 import { auditPage, auditScore } from './site-audit';
 import { CheckedPage, combine, pickPages } from './site-crawl';
@@ -151,6 +152,12 @@ export class StrategyService {
     const found =
       findPage(query, sameSite) ?? findPage(query, pickPages(home.finalUrl, home.body, null, 200));
     return { url: found };
+  }
+
+  /** What one page is missing for one search. No AI. */
+  async checkPage(url: string, query: string) {
+    const loaded = await this.load(url);
+    return { url: loaded.finalUrl, ...checkPage(loaded.body, query) };
   }
 
   /**
