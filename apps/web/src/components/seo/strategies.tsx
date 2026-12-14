@@ -3,10 +3,19 @@
 import Link from 'next/link';
 import { useI18n } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
-import { SeoPlan, strategyArticleLink } from '@/lib/seo-plan';
+import { PlanOrigin, SeoPlan, strategyArticleLink } from '@/lib/seo-plan';
 
 /** The detailed strategies, what competitors cover, and the topics still unanswered. */
-export function Strategies({ plan, canWrite }: { plan: SeoPlan; canWrite: boolean }) {
+export function Strategies({
+  plan,
+  canWrite,
+  from,
+}: {
+  plan: SeoPlan;
+  canWrite: boolean;
+  /** The plan's document and language, so its articles are written from them. */
+  from: PlanOrigin;
+}) {
   const { t } = useI18n();
   const label = (k: string) => t(`play.${k}` as MessageKey);
   const competitors = plan.competitors ?? [];
@@ -56,7 +65,7 @@ export function Strategies({ plan, canWrite }: { plan: SeoPlan; canWrite: boolea
                           <span dir="auto">{x}</span>
                           {canWrite && (
                             <Link
-                              href={strategyArticleLink(x, s)}
+                              href={strategyArticleLink(x, s, from)}
                               className="text-xs font-semibold text-brand underline"
                             >
                               {t('strat.write')}

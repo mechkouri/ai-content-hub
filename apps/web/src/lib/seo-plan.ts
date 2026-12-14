@@ -64,9 +64,19 @@ export function planToCsv(plan: SeoPlan, header: [string, string, string, string
   return csvText(rows);
 }
 
+/** What the plan was made from: the article is written from the same document, in the same language. */
+export interface PlanOrigin {
+  sourceId?: string;
+  language?: string;
+}
+
 /** Where "Write this article" leads: the quick create box, with the topic and keyword filled in. */
-export const writeArticleLink = (title: string, keyword: string) =>
-  `/studio?${new URLSearchParams({ topic: title, keyword }).toString()}`;
+export function writeArticleLink(title: string, keyword: string, from: PlanOrigin = {}): string {
+  const params = new URLSearchParams({ topic: title, keyword });
+  if (from.sourceId) params.set('sourceId', from.sourceId);
+  if (from.language) params.set('language', from.language);
+  return `/studio?${params.toString()}`;
+}
 
 /** Two keywords are the same search when only capitals, accents or spaces differ; articles keep 80 characters. */
 const keywordKey = (s: string) => plain(s.slice(0, 80)).trim();
@@ -201,9 +211,13 @@ export function strategyInstructions(s: { goal: string; steps: string[] }): stri
     .slice(0, 500);
 }
 
-export function strategyArticleLink(title: string, s: { goal: string; steps: string[] }): string {
+export function strategyArticleLink(
+  title: string,
+  s: { goal: string; steps: string[] },
+  from: PlanOrigin = {},
+): string {
   const instructions = strategyInstructions(s);
-  return `${writeArticleLink(title, title)}&${new URLSearchParams({ instructions }).toString()}`;
+  return `${writeArticleLink(title, title, from)}&${new URLSearchParams({ instructions }).toString()}`;
 }
 
 /** What to write week by week: the strategies' titles taken in turn, or else the planned articles. */

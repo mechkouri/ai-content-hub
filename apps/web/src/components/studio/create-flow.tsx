@@ -24,7 +24,9 @@ import {
   DraftSettings,
   draftOptions,
   isLink,
+  linkLanguage,
   pickSource,
+  topicInstructions,
   whatIsMissing,
 } from '@/lib/create-flow';
 import { DICTATE_EVENT } from '@/lib/dictation';
@@ -98,7 +100,11 @@ export function CreateFlow({
     if (topic) {
       setKinds(['ARTICLE']);
       set('keyword')(params.get('keyword')?.slice(0, 80) ?? '');
-      set('instructions')(params.get('instructions')?.slice(0, 500) ?? '');
+      set('instructions')(
+        topicInstructions(topic, params.get('instructions')?.slice(0, 500) ?? '', !!wanted),
+      );
+      const language = linkLanguage(params.get('language'));
+      if (language) set('language')(language);
       setTopicTitle(topic.slice(0, 150));
       setText(t('qc.topicTemplate', { topic: topic.replace(/[[\]]/g, '') }));
       // "Write this article" from the prepared brief: the article follows it.
