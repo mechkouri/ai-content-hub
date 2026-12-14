@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { PICTURE_SOURCE_KEY, PictureSource, pictureSource } from '@/lib/free-photos';
 import { useI18n } from '@/lib/i18n';
@@ -45,13 +46,21 @@ export function PictureSourceChoice({
   return (
     <fieldset className="space-y-1.5" disabled={disabled}>
       <legend className="text-xs font-semibold">{t('ap.source')}</legend>
-      {(['ai', 'free'] as const).map((s) => (
+      {(['mine', 'free', 'ai'] as const).map((s) => (
         <label key={s} className="flex items-center gap-2 text-sm">
           <input type="radio" name={name} checked={source === s} onChange={() => onChange(s)} />
-          {t(s === 'ai' ? 'ap.sourceAi' : 'ap.sourceFree')}
+          {t(s === 'ai' ? 'ap.sourceAi' : s === 'free' ? 'ap.sourceFree' : 'ap.sourceMine')}
         </label>
       ))}
       {source === 'free' && <p className="text-[11px] text-muted">{t('ap.sourceFreeHint')}</p>}
+      {source === 'mine' && (
+        <p className="text-[11px] text-muted">
+          {t('ap.sourceMineHint')}{' '}
+          <Link href="/media" target="_blank" className="font-semibold text-brand underline">
+            {t('ap.addMine')} ↗
+          </Link>
+        </p>
+      )}
     </fieldset>
   );
 }

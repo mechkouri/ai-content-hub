@@ -97,3 +97,24 @@ export function hasPictures(
   ];
   return texts.some((t) => (t ?? '').split(/\n{2,}/).some((p) => parsePicture(p) !== null));
 }
+
+/** The article without its pictures, to put other ones in. The original is unchanged. */
+export function removePictures(a: ArticleContent): ArticleContent {
+  const strip = (text: string) =>
+    (text ?? '')
+      .split(/\n{2,}/)
+      .filter((p) => parsePicture(p) === null)
+      .join('\n\n');
+  return {
+    ...a,
+    introduction: strip(a.introduction),
+    conclusion: strip(a.conclusion),
+    sections: a.sections.map((s) => ({
+      ...s,
+      body: strip(s.body),
+      ...(s.subsections
+        ? { subsections: s.subsections.map((x) => ({ ...x, body: strip(x.body) })) }
+        : {}),
+    })),
+  };
+}

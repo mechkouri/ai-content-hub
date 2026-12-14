@@ -243,7 +243,7 @@ export class WordPressPublisher implements Publisher {
     needUrl = false,
   ): Promise<{ id: number; url: string }> {
     const media = `${siteUrl}/wp-json/wp/v2/media`;
-    const filename = m.filename.replace(/[\r\n"\\]/g, '_') || 'image';
+    const filename = m.filename.replace(/[^\x20-\x7e]|["\\]/g, '_') || 'image';
     const up = await this.call(media, {
       method: 'POST',
       headers: { ...headers, 'Content-Disposition': `attachment; filename="${filename}"` },

@@ -1,13 +1,13 @@
 // Free photos for an article, chosen without a person: which sites to search and which result to take. Pure code,
 // the pictures card does the searching and copying.
 
-export type PictureSource = 'ai' | 'free';
+export type PictureSource = 'ai' | 'free' | 'mine';
 
 /** Where the choice between AI pictures and free photos is remembered on this device. */
 export const PICTURE_SOURCE_KEY = 'aich.pictureSource';
 
 export const pictureSource = (saved: string | null): PictureSource =>
-  saved === 'free' ? 'free' : 'ai';
+  saved === 'free' || saved === 'mine' ? saved : 'ai';
 
 /** Sites with their own key have more and better photos; Openverse (no key) comes last. */
 const ORDER = ['pexels', 'pixabay', 'openverse'];

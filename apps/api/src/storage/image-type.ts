@@ -27,7 +27,7 @@ export function detectImageType(buf: Buffer): ImageType | null {
 export function sanitizeFilename(name: string): string {
   const base = name.split(/[\\/]/).pop() ?? 'file';
   const cleaned = base
-    .replace(/[^\w .-]/g, '_')
+    .replace(/[^\p{L}\p{M}\p{N}_ .-]/gu, '_')
     .replace(/^\.+/, '')
     .slice(0, 100)
     .trim();

@@ -102,6 +102,7 @@ export interface MemberRow {
 
 export interface MediaAsset {
   id: string;
+  storageKey?: string;
   filename: string;
   mimeType: string;
   sizeBytes: number;
