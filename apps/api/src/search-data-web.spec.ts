@@ -115,6 +115,29 @@ haccp,300,7,2.33%,6.5,0
   });
 });
 
+describe('real exports', () => {
+  it('keeps the file when a few people searched for a web address or a date', async () => {
+    const csv = `\uFEFF"Keyword","Impressions","Clicks","CTR","Avg. Position"\r
+"normes haccp","207","4","1.93%","6.7343"\r
+"dluo","197","0","0%","8.41"\r
+"https://example.com/a.pdf","1","0","0%","9"\r
+"2026-12-01","1","0","0%","5"\r
+"haccp","90","1","1.11%","3"\r
+`;
+    const rows = await lib.readSearches('site_KeywordReport.csv', enc(csv));
+    expect(rows).toHaveLength(5);
+  });
+
+  it('keeps every search of a long export, so the totals are right', async () => {
+    const lines = Array.from({ length: 1048 }, (_, i) => `search ${i},10,1,10%,5`);
+    const rows = await lib.readSearches(
+      'Queries.csv',
+      enc(['Keyword,Impressions,Clicks,CTR,Position', ...lines].join('\n')),
+    );
+    expect(lib.keptSearches(rows)).toHaveLength(1048);
+  });
+});
+
 describe('what to do first', () => {
   const row = (query: string, clicks: number, impressions: number, position: number) => ({
     query,
