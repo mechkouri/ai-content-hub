@@ -581,7 +581,11 @@ export default function ContentDetailPage() {
               canMake={canWrite}
               auto={autoPictures}
               dirty={dirty}
-              onChanged={load}
+              onChanged={async () => {
+                await load();
+                // The featured picture changed too: its box reads the list again.
+                setSlidesMade((n) => n + 1);
+              }}
             />
           )}
 
