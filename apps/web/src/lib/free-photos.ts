@@ -31,3 +31,26 @@ export function pickPhoto<
   );
   return good ?? fresh[0] ?? null;
 }
+
+/**
+ * Searches the sites in turn until one gives a photo not used yet. A site that fails is skipped; its error is
+ * only reported when no site gave a photo.
+ */
+export async function findPhoto<
+  T extends { id: string; provider: string; width: number | null; height: number | null },
+>(
+  order: string[],
+  search: (provider: string) => Promise<T[]>,
+  used: Set<string>,
+): Promise<{ photo: T | null; error: unknown }> {
+  let error: unknown = null;
+  for (const provider of order) {
+    try {
+      const photo = pickPhoto(await search(provider), used);
+      if (photo) return { photo, error: null };
+    } catch (e) {
+      error = e;
+    }
+  }
+  return { photo: null, error };
+}

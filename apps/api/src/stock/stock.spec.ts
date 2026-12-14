@@ -179,6 +179,25 @@ describe('free picture search', () => {
     await expect(svc.search('openverse', 'x'.repeat(101))).rejects.toThrow(/2 to 100/);
   });
 
+  it('gives slow Openverse searches a second try, but not the other sites', async () => {
+    const flaky = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('timeout'))
+      .mockResolvedValue(json({ results: [openverse()] }));
+    await expect(make(flaky).search('openverse', 'kitchen')).resolves.toHaveLength(1);
+    expect(flaky).toHaveBeenCalledTimes(2);
+
+    const down = jest.fn().mockRejectedValue(new Error('timeout'));
+    await expect(make(down).search('openverse', 'kitchen')).rejects.toThrow(/not available/);
+    expect(down).toHaveBeenCalledTimes(2);
+
+    const other = jest.fn().mockRejectedValue(new Error('timeout'));
+    await expect(make(other, 'k'.repeat(20)).search('pexels', 'kitchen')).rejects.toThrow(
+      /not available/,
+    );
+    expect(other).toHaveBeenCalledTimes(1);
+  });
+
   it('turns outside failures into clear answers', async () => {
     const e = (f: any) => make(f).search('openverse', 'campus');
     await expect(e(jest.fn().mockRejectedValue(new Error('offline')))).rejects.toThrow(
@@ -425,8 +444,12 @@ describe('picture search API', () => {
           ],
         }),
       }));
-      const res = await post({ ideas: ['Cuisine propre', 'Relevé des températures'] }).expect(201);
-      expect(res.body).toEqual({ queries: ['clean kitchen', 'thermometer'] });
+      const res = await post({
+        ideas: ['Cuisine propre', 'Relevé des températures'],
+        language: 'fr',
+      }).expect(201);
+      expect(res.body).toEqual({ queries: ['clean kitchen', 'thermometer'], alts: ['', ''] });
+      expect(ai.generateJson.mock.calls[0][1].prompt).toContain('French');
       expect(ai.generateJson).toHaveBeenCalledTimes(1);
       expect(ai.generateJson.mock.calls[0][0]).toEqual({ orgId: ORG, userId: U_EDITOR });
     });
@@ -435,7 +458,7 @@ describe('picture search API', () => {
       ai.generateJson.mockReset();
       ai.generateJson.mockRejectedValue(new Error('limit'));
       const res = await post({ ideas: ['Cuisine propre'] }).expect(201);
-      expect(res.body).toEqual({ queries: ['Cuisine propre'] });
+      expect(res.body).toEqual({ queries: ['Cuisine propre'], alts: [''] });
     });
 
     it('checks who asks and what is sent', async () => {
@@ -445,6 +468,7 @@ describe('picture search API', () => {
       await post({ ideas: [] }).expect(400);
       await post({ ideas: Array(6).fill('idea') }).expect(400);
       await post({ ideas: ['x'.repeat(601)] }).expect(400);
+      await post({ ideas: ['x'], language: 'de' }).expect(400);
       expect(ai.generateJson).not.toHaveBeenCalled();
     });
   });

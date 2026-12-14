@@ -10,6 +10,11 @@ const lib = require('../../web/src/lib/free-photos') as {
     used: Set<string>,
   ) => T | null;
   pictureSource: (saved: string | null) => 'ai' | 'free';
+  findPhoto: (
+    order: string[],
+    search: (p: string) => Promise<any[]>,
+    used: Set<string>,
+  ) => Promise<{ photo: any; error: unknown }>;
 };
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const pictures = require('../../web/src/lib/article-pictures') as {
@@ -68,6 +73,33 @@ describe('free photos for an article', () => {
     expect(lib.pictureSource('ai')).toBe('ai');
     expect(lib.pictureSource(null)).toBe('ai');
     expect(lib.pictureSource('other')).toBe('ai');
+  });
+
+  it('moves to the next site when one fails, and reports no error if a photo is found', async () => {
+    const found = await lib.findPhoto(
+      ['pexels', 'openverse'],
+      async (p) => {
+        if (p === 'pexels') throw new Error('down');
+        return [photo('a', 2000, 1000, 'openverse')];
+      },
+      new Set(),
+    );
+    expect(found.photo.id).toBe('a');
+    expect(found.error).toBeNull();
+  });
+
+  it('reports the error when no site gives a photo, and none when they are just empty', async () => {
+    const down = await lib.findPhoto(
+      ['openverse'],
+      async () => {
+        throw new Error('down');
+      },
+      new Set(),
+    );
+    expect(down.photo).toBeNull();
+    expect((down.error as Error).message).toBe('down');
+    const empty = await lib.findPhoto(['pexels', 'openverse'], async () => [], new Set());
+    expect(empty).toEqual({ photo: null, error: null });
   });
 
   it('writes the credit of a free photo as its caption', () => {
