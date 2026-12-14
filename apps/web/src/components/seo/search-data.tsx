@@ -4,7 +4,15 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import type { ContentSummary } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
-import { keptSearches, readSearches, searchAdvice, SearchRow } from '@/lib/search-data';
+import {
+  keptSearches,
+  readSearches,
+  searchAdvice,
+  SearchRow,
+  nextSaved,
+  SavedSearches,
+  searchChanges,
+} from '@/lib/search-data';
 import { writeArticleLink, writtenArticle } from '@/lib/seo-plan';
 import { TitleFix } from './title-fix';
 
@@ -15,14 +23,10 @@ type Engine = keyof typeof ENGINES;
 
 const FIRST = 5;
 
-interface Saved {
-  rows: SearchRow[];
-  at: string;
-}
-const EMPTY: Saved = { rows: [], at: '' };
+const EMPTY: SavedSearches = { rows: [], at: '' };
 
 /** The first version kept only the rows. A saved list is a convenience: anything unreadable is empty. */
-function readSaved(key: string): Saved {
+function readSaved(key: string): SavedSearches {
   try {
     const saved = JSON.parse(localStorage.getItem(key) ?? 'null');
     if (Array.isArray(saved)) return { rows: saved, at: '' };
@@ -55,7 +59,7 @@ export function SearchData({
   // Each engine keeps its own list.
   const keyOf = (e: Engine) => `${storageKey}.${e}`;
   const key = keyOf(engine);
-  const [data, setData] = useState<Saved>(EMPTY);
+  const [data, setData] = useState<SavedSearches>(EMPTY);
   const [problem, setProblem] = useState(false);
   const [all, setAll] = useState(false);
   // The search whose title is being fixed.
@@ -75,7 +79,7 @@ export function SearchData({
   }, [key]);
 
   function keep(rows: SearchRow[]) {
-    const next = rows.length ? { rows, at: new Date().toISOString() } : EMPTY;
+    const next = rows.length ? nextSaved(data, rows, new Date().toISOString()) : EMPTY;
     setData(next);
     try {
       localStorage.setItem(key, JSON.stringify(next));
@@ -93,7 +97,8 @@ export function SearchData({
     if (found.length) keep(keptSearches(found));
   }
 
-  const { rows, at } = data;
+  const { rows, at, before } = data;
+  const changes = before ? searchChanges(rows, before.rows) : null;
   const advice = searchAdvice(rows);
   const number = (n: number) => n.toLocaleString(locale);
   const picker = (label: string, className: string) => (
@@ -157,16 +162,53 @@ export function SearchData({
         <>
           <dl className="grid grid-cols-3 gap-3">
             {[
-              [t('gsc.views'), advice.impressions],
-              [t('gsc.clicks'), advice.clicks],
-              [t('gsc.searches'), rows.length],
-            ].map(([label, value]) => (
+              [t('gsc.views'), advice.impressions, changes?.views],
+              [t('gsc.clicks'), advice.clicks, changes?.clicks],
+              [t('gsc.searches'), rows.length, changes?.searches],
+            ].map(([label, value, change]) => (
               <div key={label} className="rounded-lg bg-slate-100 p-3">
                 <dt className="text-xs text-muted">{label}</dt>
                 <dd className="text-2xl font-semibold">{number(value as number)}</dd>
+                {!!change && (
+                  <dd
+                    className={`text-xs font-semibold ${(change as number) > 0 ? 'text-green-700' : 'text-red-700'}`}
+                    dir="ltr"
+                  >
+                    {(change as number) > 0 ? '+' : ''}
+                    {number(change as number)}
+                  </dd>
+                )}
               </div>
             ))}
           </dl>
+
+          {changes && before && (
+            <div className="rounded-xl border border-line p-4">
+              <h2 className="font-semibold">
+                {before.at
+                  ? t('gsc.since', { date: new Date(before.at).toLocaleDateString(locale) })
+                  : t('gsc.sinceLast')}
+              </h2>
+              {changes.up.length + changes.down.length === 0 && (
+                <p className="mt-1 text-sm text-muted">{t('gsc.same')}</p>
+              )}
+              <ul className="mt-2 space-y-1 text-sm">
+                {[...changes.up, ...changes.down].map((r) => (
+                  <li key={r.query} className="flex justify-between gap-3">
+                    <span dir="auto">{r.query}</span>
+                    <span
+                      className={`shrink-0 font-semibold ${r.clicks > 0 ? 'text-green-700' : 'text-red-700'}`}
+                    >
+                      {t(r.clicks > 0 ? 'gsc.gained' : 'gsc.lost', {
+                        count: number(Math.abs(r.clicks)),
+                        now: number(r.now),
+                      })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {advice.todo.length === 0 ? (
             <p className="text-sm text-muted">{t('gsc.nothing')}</p>
