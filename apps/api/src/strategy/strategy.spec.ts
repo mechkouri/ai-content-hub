@@ -106,3 +106,89 @@ describe('plan', () => {
     expect(p.system).toMatch(/Arabic/);
   });
 });
+
+describe('a plan in correct French', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const plan = require('./plan') as typeof import('./plan') & {
+    frenchApostrophes: (s: string) => string;
+    planLanguageOk: (
+      p: { summary: string; articles: { why: string }[]; quickWins: string[] },
+      l: string,
+    ) => boolean;
+  };
+
+  it('puts back the apostrophes a model left out', () => {
+    expect(plan.frenchApostrophes('Qu est ce que le HACCP')).toBe("Qu'est ce que le HACCP");
+    expect(plan.frenchApostrophes('Ajoute la page d accueil et l adresse de l application')).toBe(
+      "Ajoute la page d'accueil et l'adresse de l'application",
+    );
+    expect(plan.frenchApostrophes('c est simple, n hésitez pas, s il faut, j ai, lorsqu on')).toBe(
+      "c'est simple, n'hésitez pas, s'il faut, j'ai, lorsqu'on",
+    );
+    // Nothing else changes.
+    expect(plan.frenchApostrophes('Plan de nettoyage en boucherie à Casablanca')).toBe(
+      'Plan de nettoyage en boucherie à Casablanca',
+    );
+    expect(plan.frenchApostrophes('vitamine D en hiver, la lettre l majuscule')).toBe(
+      'vitamine D en hiver, la lettre l majuscule',
+    );
+  });
+
+  it('repairs every French text of the plan, and leaves other languages alone', () => {
+    const raw = {
+      summary: 'Mettez en avant l application.',
+      clusters: [
+        {
+          name: 'hygiène d une cuisine',
+          intent: 'informational',
+          keywords: ['qu est ce que le HACCP'],
+        },
+      ],
+      articles: [
+        {
+          title: 'Qu est ce que le HACCP',
+          keyword: 'qu est ce que le HACCP',
+          intent: 'informational',
+          why: 'Répond à l inquiétude.',
+          outline: ['L essentiel'],
+          priority: 1,
+        },
+      ],
+      quickWins: ['Ajoute l adresse'],
+    } as any;
+    const fr = plan.cleanPlan(raw, [], 'fr');
+    expect(fr.summary).toBe("Mettez en avant l'application.");
+    expect(fr.clusters[0].name).toBe("hygiène d'une cuisine");
+    expect(fr.articles[0]).toMatchObject({
+      title: "Qu'est ce que le HACCP",
+      keyword: "qu'est ce que le HACCP",
+      why: "Répond à l'inquiétude.",
+      outline: ["L'essentiel"],
+    });
+    expect(fr.quickWins).toEqual(["Ajoute l'adresse"]);
+    expect(plan.cleanPlan(raw, [], 'en').articles[0].title).toBe('Qu est ce que le HACCP');
+  });
+
+  it('notices a plan written in the wrong language', () => {
+    const english = {
+      summary: 'Focus on local searches for HACCP software in Casablanca and on the main features.',
+      articles: [{ why: 'Addresses a high-concern topic for local restaurant owners.' }],
+      quickWins: ['Add the city to the home page title'],
+    };
+    const french = {
+      summary: "Concentrez-vous sur les recherches locales et sur les fonctions de l'application.",
+      articles: [{ why: 'Répond à une inquiétude des restaurateurs de la ville.' }],
+      quickWins: ['Ajoutez la ville dans le titre de la page'],
+    };
+    expect(plan.planLanguageOk(english, 'fr')).toBe(false);
+    expect(plan.planLanguageOk(french, 'fr')).toBe(true);
+    expect(plan.planLanguageOk(english, 'en')).toBe(true);
+  });
+
+  it('names the language in each field and asks for normal punctuation', () => {
+    const p = plan.buildPlanPrompt({ business: 'Boulangerie', language: 'fr', siteName: 'Atlas' });
+    expect(p.system).toMatch(/"summary":"two plain sentences in French/);
+    expect(p.system).toMatch(/apostrophes/);
+    expect(p.prompt).toMatch(/in French/);
+  });
+});

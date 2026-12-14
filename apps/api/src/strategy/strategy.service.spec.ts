@@ -136,3 +136,55 @@ describe('StrategyService', () => {
     expect(ai.generateJson).not.toHaveBeenCalled();
   });
 });
+
+describe('a plan in the wrong language', () => {
+  const fr = { business: 'Une boulangerie à Casablanca', language: 'fr' as const };
+  const english = {
+    ...answer,
+    summary:
+      'Focus on local searches and show the main features of the bakery to the people of the city.',
+  };
+  const french = {
+    ...answer,
+    summary:
+      'Mettez en avant les recherches locales et les produits de la boulangerie pour les gens de la ville.',
+  };
+  const replies = (plans: object[]) => {
+    const { service, ai } = make(async () => {
+      throw new Error('no site');
+    });
+    let n = 0;
+    ai.generateJson.mockImplementation(async (_ctx: unknown, o: any) => ({
+      data: o.schema.parse(
+        o.system.includes('STRATEGIES') ? plays : plans[Math.min(n++, plans.length - 1)],
+      ),
+      model: 'fake',
+      provider: 'fake',
+    }));
+    return { service, ai };
+  };
+  const planCalls = (ai: any) =>
+    ai.generateJson.mock.calls.filter((c: any[]) => !c[1].system.includes('STRATEGIES'));
+
+  it('is asked again once, firmly, in the right language', async () => {
+    const { service, ai } = replies([english, french]);
+    const out = await service.plan('org1', 'u1', fr);
+    expect(out.summary).toBe(french.summary);
+    const calls = planCalls(ai);
+    expect(calls).toHaveLength(2);
+    expect(calls[1][1].prompt).toMatch(/French/);
+  });
+
+  it('is not asked a third time', async () => {
+    const { service, ai } = replies([english, english]);
+    const out = await service.plan('org1', 'u1', fr);
+    expect(out.summary).toBe(english.summary);
+    expect(planCalls(ai)).toHaveLength(2);
+  });
+
+  it('is asked only once when the language is right', async () => {
+    const { service, ai } = replies([french]);
+    await service.plan('org1', 'u1', fr);
+    expect(planCalls(ai)).toHaveLength(1);
+  });
+});

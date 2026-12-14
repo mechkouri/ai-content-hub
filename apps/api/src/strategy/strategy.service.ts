@@ -31,7 +31,8 @@ import {
 } from './brief';
 import { fitMeta } from '../studio/fit-meta';
 import { buildStrategiesPrompt, cleanStrategies, strategiesSchema } from './strategies';
-import { buildPlanPrompt, cleanPlan, PlanInput, planSchema } from './plan';
+import { LANGUAGE_NAME } from '../studio/content-prompts';
+import { buildPlanPrompt, cleanPlan, PlanInput, planLanguageOk, planSchema } from './plan';
 import { buildSnippetPrompt, cleanSnippet, pageBrief, snippetSchema, snippetTags } from './snippet';
 import { auditPage, auditScore } from './site-audit';
 import { CheckedPage, combine, pickPages } from './site-crawl';
@@ -261,10 +262,26 @@ export class StrategyService {
       website: site ? { title: site.title, headings: site.headings } : undefined,
     };
     const { system, prompt, maxTokens } = buildPlanPrompt(data);
-    const out = await this.ai.generateJson(
-      { orgId, userId },
-      { step: 'write', system, prompt, maxTokens, temperature: 0.4, schema: planSchema },
-    );
+    const ask = (extra = '') =>
+      this.ai.generateJson(
+        { orgId, userId },
+        {
+          step: 'write',
+          system,
+          prompt: prompt + extra,
+          maxTokens,
+          temperature: 0.4,
+          schema: planSchema,
+        },
+      );
+    let out = await ask();
+    // Free models sometimes answer in English: asked once more, firmly; the second answer is kept either way.
+    if (!planLanguageOk(cleanPlan(out.data, [], input.language), input.language)) {
+      const name = LANGUAGE_NAME[input.language];
+      out = await ask(
+        `\n\nYour previous answer was not in ${name}. Write every sentence, title and name in ${name}.`,
+      ).catch(() => out);
+    }
     // A second answer, so a long reply that fails does not lose the plan.
     let strategies: ReturnType<typeof cleanStrategies> = { strategies: [], gaps: [] };
     let strategiesError: string | null = null;
@@ -289,6 +306,7 @@ export class StrategyService {
       ...cleanPlan(
         out.data,
         written.map((w) => w.title),
+        input.language,
       ),
       site,
       siteError,
