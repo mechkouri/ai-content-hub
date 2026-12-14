@@ -27,6 +27,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       - run: pnpm --filter @aich/database validate
+      - run: pnpm --filter @aich/database generate
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
