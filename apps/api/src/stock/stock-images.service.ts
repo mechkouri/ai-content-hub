@@ -10,7 +10,12 @@ import {
 import sharp from 'sharp';
 import { MediaService } from '../brand/media.service';
 import { loadEnv } from '../config/env';
-import { FetchedBytes, safeFetchImage } from '../sources/safe-fetch';
+import {
+  FetchedBytes,
+  FetchFailedError,
+  safeFetchImage,
+  UnsafeUrlError,
+} from '../sources/safe-fetch';
 import { detectImageType } from '../storage/image-type';
 import { slugify } from '../studio/content-schemas';
 
@@ -70,6 +75,21 @@ const httpsUrl = (v: unknown): string => {
   }
 };
 
+const WIKIMEDIA_WIDTH = 1920;
+
+/**
+ * Wikimedia originals are often too large to download. It serves copies at fixed widths (1920 is one of them):
+ * .../commons/a/ab/Name.jpg becomes .../commons/thumb/a/ab/Name.jpg/1920px-Name.jpg.
+ */
+function downloadable(url: string, width: number | null): string {
+  const m =
+    /^(https:\/\/upload\.wikimedia\.org\/wikipedia\/commons)\/([0-9a-f]\/[0-9a-f]{2})\/([^/?#]+\.(?:jpe?g|png))$/i.exec(
+      url,
+    );
+  if (!m || !width || width <= WIKIMEDIA_WIDTH) return url;
+  return `${m[1]}/thumb/${m[2]}/${m[3]}/${WIKIMEDIA_WIDTH}px-${m[3]}`;
+}
+
 const MIN_WIDTH = 300;
 const MAX_IMPORT_WIDTH = 1600;
 
@@ -110,7 +130,7 @@ export class StockImagesService {
     { timeoutMs = 10_000, tries = 1 } = {},
   ) {
     let res: Response | null = null;
-    for (let i = 0; i < tries && !res; i++) {
+    for (let i = 0; i < tries && (!res || res.status >= 500); i++) {
       try {
         res = await this.fetchFn(url, {
           headers: { Accept: 'application/json', 'User-Agent': 'AIContentHub/1.0', ...headers },
@@ -164,7 +184,8 @@ export class StockImagesService {
     const body = await this.getJson(url, {}, { timeoutMs: 20_000, tries: 2 });
     const out: StockImage[] = [];
     for (const r of Array.isArray(body?.results) ? body.results : []) {
-      const imageUrl = httpsUrl(r.url);
+      const original = httpsUrl(r.url);
+      const imageUrl = downloadable(original, Number.isFinite(r.width) ? Number(r.width) : null);
       const thumbnail = httpsUrl(r.thumbnail) || imageUrl;
       if (!imageUrl || !r.id) continue;
       const license = LICENSE_LABEL(
@@ -283,7 +304,15 @@ export class StockImagesService {
     const url = httpsUrl(input.imageUrl);
     if (!url) throw new BadRequestException('Only https picture addresses can be imported');
     const download = this.deps.download ?? ((u: string) => safeFetchImage(u));
-    const got = await download(url);
+    let got: FetchedBytes;
+    try {
+      got = await download(url);
+    } catch (e) {
+      if (e instanceof FetchFailedError || e instanceof UnsafeUrlError) {
+        throw new UnprocessableEntityException('That picture could not be downloaded');
+      }
+      throw e;
+    }
     const raw = Buffer.from(got.bytes);
     if (!detectImageType(raw)) {
       throw new UnprocessableEntityException(

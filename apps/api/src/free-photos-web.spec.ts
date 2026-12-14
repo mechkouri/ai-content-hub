@@ -10,11 +10,14 @@ const lib = require('../../web/src/lib/free-photos') as {
     used: Set<string>,
   ) => T | null;
   pictureSource: (saved: string | null) => 'ai' | 'free';
-  findPhoto: (
+  takePhoto: (
     order: string[],
-    search: (p: string) => Promise<any[]>,
+    words: string,
+    search: (p: string, q: string) => Promise<any[]>,
+    save: (photo: any) => Promise<string>,
     used: Set<string>,
-  ) => Promise<{ photo: any; error: unknown }>;
+  ) => Promise<{ photo: any; saved?: string; error: unknown }>;
+  shorterSearches: (words: string) => string[];
 };
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const pictures = require('../../web/src/lib/article-pictures') as {
@@ -75,30 +78,92 @@ describe('free photos for an article', () => {
     expect(lib.pictureSource('other')).toBe('ai');
   });
 
-  it('moves to the next site when one fails, and reports no error if a photo is found', async () => {
-    const found = await lib.findPhoto(
-      ['pexels', 'openverse'],
-      async (p) => {
-        if (p === 'pexels') throw new Error('down');
-        return [photo('a', 2000, 1000, 'openverse')];
-      },
-      new Set(),
-    );
-    expect(found.photo.id).toBe('a');
-    expect(found.error).toBeNull();
+  const big = (id: string, provider = 'openverse') => photo(id, 2000, 1000, provider);
+  const keep = async (p: { id: string }) => `saved-${p.id}`;
+
+  it('tries shorter searches, dropping the first words', () => {
+    expect(lib.shorterSearches('commercial kitchen cleaning')).toEqual([
+      'commercial kitchen cleaning',
+      'kitchen cleaning',
+      'cleaning',
+    ]);
+    expect(lib.shorterSearches('a big old bakery oven door')).toEqual([
+      'a big old bakery oven door',
+      'oven door',
+      'door',
+    ]);
+    expect(lib.shorterSearches('kitchen')).toEqual(['kitchen']);
   });
 
-  it('reports the error when no site gives a photo, and none when they are just empty', async () => {
-    const down = await lib.findPhoto(
+  it('moves to the next site when one fails, and reports no error if a photo is saved', async () => {
+    const found = await lib.takePhoto(
+      ['pexels', 'openverse'],
+      'kitchen',
+      async (p) => {
+        if (p === 'pexels') throw new Error('down');
+        return [big('a')];
+      },
+      keep,
+      new Set(),
+    );
+    expect(found).toMatchObject({ saved: 'saved-a', error: null });
+  });
+
+  it('searches with fewer words when nothing is found', async () => {
+    const asked: string[] = [];
+    const found = await lib.takePhoto(
       ['openverse'],
+      'commercial kitchen cleaning',
+      async (_p, q) => {
+        asked.push(q);
+        return q === 'cleaning' ? [big('c')] : [];
+      },
+      keep,
+      new Set(),
+    );
+    expect(found.saved).toBe('saved-c');
+    expect(asked).toEqual(['commercial kitchen cleaning', 'kitchen cleaning', 'cleaning']);
+  });
+
+  it('takes the next photo when one cannot be saved, at most three times', async () => {
+    const used = new Set<string>();
+    const found = await lib.takePhoto(
+      ['openverse'],
+      'kitchen',
+      async () => [big('a'), big('b')],
+      async (p) => {
+        if (p.id === 'a') throw new Error('too large');
+        return 'saved';
+      },
+      used,
+    );
+    expect(found.photo.id).toBe('b');
+    expect([...used]).toEqual(['openverse:a', 'openverse:b']);
+
+    let tries = 0;
+    const none = await lib.takePhoto(
+      ['openverse'],
+      'kitchen',
+      async () => [big('1'), big('2'), big('3'), big('4'), big('5')],
       async () => {
-        throw new Error('down');
+        tries++;
+        throw new Error('too large');
       },
       new Set(),
     );
-    expect(down.photo).toBeNull();
-    expect((down.error as Error).message).toBe('down');
-    const empty = await lib.findPhoto(['pexels', 'openverse'], async () => [], new Set());
+    expect(tries).toBe(3);
+    expect(none.photo).toBeNull();
+    expect((none.error as Error).message).toBe('too large');
+  });
+
+  it('reports no error when the sites just have nothing', async () => {
+    const empty = await lib.takePhoto(
+      ['pexels', 'openverse'],
+      'x y',
+      async () => [],
+      keep,
+      new Set(),
+    );
     expect(empty).toEqual({ photo: null, error: null });
   });
 

@@ -7,6 +7,7 @@ import { AppModule } from '../app.module';
 import { TOKEN_VERIFIER } from '../auth/auth.types';
 import { AiService } from '../ai/ai.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { FetchFailedError } from '../sources/safe-fetch';
 import { StockImagesService } from './stock-images.service';
 
 const ORG = '11111111-1111-4111-8111-111111111111';
@@ -198,6 +199,40 @@ describe('free picture search', () => {
     expect(other).toHaveBeenCalledTimes(1);
   });
 
+  it('asks Wikimedia for a 1920 pixel copy of very large photos, which can be downloaded', async () => {
+    const wiki = (id: string, width: number, file: string) =>
+      openverse({
+        id,
+        width,
+        source: 'wikimedia',
+        url: `https://upload.wikimedia.org/wikipedia/commons/a/a5/${file}`,
+      });
+    const fetchFn = jest.fn(async () =>
+      json({
+        results: [
+          wiki('big', 6000, 'Caf%C3%A9_kitchen.jpg'),
+          wiki('small', 1600, 'Small.jpg'),
+          openverse({ id: 'other', width: 6000 }),
+        ],
+      }),
+    );
+    const out = await make(fetchFn).search('openverse', 'kitchen');
+    expect(out.map((i) => i.imageUrl)).toEqual([
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Caf%C3%A9_kitchen.jpg/1920px-Caf%C3%A9_kitchen.jpg',
+      'https://upload.wikimedia.org/wikipedia/commons/a/a5/Small.jpg',
+      openverse().url,
+    ]);
+  });
+
+  it('tries Openverse again when it answers with a server error', async () => {
+    const flaky = jest
+      .fn()
+      .mockResolvedValueOnce(json({}, 503))
+      .mockResolvedValue(json({ results: [openverse()] }));
+    await expect(make(flaky).search('openverse', 'kitchen')).resolves.toHaveLength(1);
+    expect(flaky).toHaveBeenCalledTimes(2);
+  });
+
   it('turns outside failures into clear answers', async () => {
     const e = (f: any) => make(f).search('openverse', 'campus');
     await expect(e(jest.fn().mockRejectedValue(new Error('offline')))).rejects.toThrow(
@@ -313,6 +348,17 @@ describe('importing a free picture', () => {
       make(broken).import(ORG, U_EDITOR, { imageUrl: 'https://a.example/x.png', title: 't' }),
     ).rejects.toThrow(/could not be read/);
     expect(media.addProcessed).not.toHaveBeenCalled();
+  });
+
+  it('says so when a picture cannot be downloaded, instead of failing', async () => {
+    const svc = new StockImagesService({} as any, {
+      download: async () => {
+        throw new FetchFailedError('The image is too large');
+      },
+    });
+    await expect(
+      svc.import(ORG, U_EDITOR, { imageUrl: 'https://a.example/x.jpg', title: 't' }),
+    ).rejects.toMatchObject({ status: 422, message: 'That picture could not be downloaded' });
   });
 
   it('falls back to a plain file name', async () => {

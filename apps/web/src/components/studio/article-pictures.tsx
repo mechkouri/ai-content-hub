@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch, ArticleContent, MediaAsset } from '@/lib/api';
 import { hasPictures, pictureIdeas, PlacedPicture, placePictures } from '@/lib/article-pictures';
 import { describeError } from '@/lib/errors';
-import { findPhoto, providerOrder } from '@/lib/free-photos';
+import { providerOrder, takePhoto } from '@/lib/free-photos';
 import { useI18n } from '@/lib/i18n';
 import { PictureSourceChoice, usePictureSource } from './picture-source';
 
@@ -79,33 +79,30 @@ export function ArticlePictures({
       let missing = false;
       for (let i = 0; i < ideas.length; i++) {
         setProgress(t('ap.finding', { n: i + 1, total: ideas.length }));
-        const { photo, error } = await findPhoto(
+        const { photo, saved, error } = await takePhoto(
           order,
-          (provider) =>
-            apiFetch<FreePhoto[]>(`${stock}?${new URLSearchParams({ q: queries[i], provider })}`),
+          queries[i],
+          (provider, q) =>
+            apiFetch<FreePhoto[]>(`${stock}?${new URLSearchParams({ q, provider })}`),
+          (p) =>
+            apiFetch<{ asset: MediaAsset }>(`${stock}/import`, {
+              method: 'POST',
+              body: JSON.stringify({ imageUrl: p.imageUrl, title: p.title || queries[i] }),
+            }),
           used,
         );
         if (error) reason = describeError(error);
-        if (!photo) {
+        if (!photo || !saved) {
           missing = true;
           continue;
         }
-        used.add(`${photo.provider}:${photo.id}`);
-        try {
-          const r = await apiFetch<{ asset: MediaAsset }>(`${stock}/import`, {
-            method: 'POST',
-            body: JSON.stringify({ imageUrl: photo.imageUrl, title: photo.title || queries[i] }),
-          });
-          placed.push({
-            assetId: r.asset.id,
-            // Describes the photo that was searched, not the picture the writer imagined.
-            alt: alts?.[i] || ideas[i].alt,
-            section: ideas[i].section,
-            caption: photo.credit,
-          });
-        } catch (e) {
-          reason = describeError(e);
-        }
+        placed.push({
+          assetId: saved.asset.id,
+          // Describes the photo that was searched, not the picture the writer imagined.
+          alt: alts?.[i] || ideas[i].alt,
+          section: ideas[i].section,
+          caption: photo.credit,
+        });
       }
       return reason || (missing ? t('ap.noPhoto') : '');
     },
@@ -191,7 +188,7 @@ export function ArticlePictures({
         <p className="text-xs text-muted">{made ? t('ap.done') : t('ap.has')}</p>
       ) : (
         <>
-          <p className="text-xs text-muted">{t('ap.hint')}</p>
+          <p className="text-xs text-muted">{t(source === 'free' ? 'ap.hintFree' : 'ap.hint')}</p>
           {canMake && (
             <>
               <PictureSourceChoice
