@@ -3,6 +3,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ScheduleAll } from '@/components/studio/schedule-all';
 import { ScheduleBox } from '@/components/studio/schedule-box';
 import { apiFetch, canScheduleContent, CONTENT_KINDS, ContentSummary } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
@@ -226,6 +227,9 @@ export default function CalendarPage() {
 
         <aside className="card h-fit p-4">
           <h2 className="font-display text-base font-semibold">{t('cal.unscheduled')}</h2>
+          {canSchedule && currentOrgId && (
+            <ScheduleAll orgId={currentOrgId} items={unscheduled} onChanged={load} />
+          )}
           {unscheduled.length === 0 ? (
             <p className="mt-2 text-sm text-muted">{t('cal.nothingWaiting')}</p>
           ) : (
