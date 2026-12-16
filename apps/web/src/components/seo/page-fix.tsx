@@ -5,16 +5,11 @@ import { useState } from 'react';
 import { apiFetch } from '@/lib/api';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
+import { Picked, pickSnippet } from '@/lib/pick-snippet';
 import { cutForSearch, searchAddress } from '@/lib/search-preview';
 import { useWritten } from '@/lib/use-written';
 
-interface Suggestion {
-  titles: string[];
-  descriptions: string[];
-  tags: string | null;
-  headings?: string[];
-  headingTag?: string | null;
-}
+type Suggestion = Picked;
 
 /** Turns a "title is wrong" finding into text the client can paste. */
 export function PageFix({
@@ -67,23 +62,32 @@ export function PageFix({
     }
   }
 
-  const list = (label: string, items: string[]) =>
+  type Field = 'title' | 'description' | 'heading';
+  // One choice each: the preview and the lines to paste follow it.
+  const list = (label: string, field: Field, items: string[]) =>
     items.length > 0 && (
-      <div>
-        <p className="font-semibold">{label}</p>
-        <ul className="list-disc ps-5">
-          {items.map((i) => (
-            <li key={i} dir="auto">
-              {i}
-            </li>
-          ))}
-        </ul>
-      </div>
+      <fieldset>
+        <legend className="font-semibold">{label}</legend>
+        {items.map((item, i) => (
+          <label key={item} className="flex cursor-pointer items-start gap-2 py-0.5">
+            <input
+              type="radio"
+              className="mt-1"
+              name={`${field}.${url}.${keyword ?? ''}`}
+              checked={(result?.picked?.[field] ?? 0) === i}
+              onChange={() => result && setResult(pickSnippet(result, field, i))}
+            />
+            <span dir="auto">{item}</span>
+          </label>
+        ))}
+      </fieldset>
     );
 
   const titles = (heading ? result?.headings : result?.titles) ?? [];
   const descriptions = (heading ? [] : result?.descriptions) ?? [];
   const tags = (heading ? result?.headingTag : result?.tags) ?? null;
+  const title = titles[result?.picked?.title ?? 0];
+  const description = descriptions[result?.picked?.description ?? 0];
 
   return (
     <div className="mb-2 mt-1 break-normal" dir={locale === 'ar' ? 'rtl' : 'ltr'}>
@@ -95,17 +99,17 @@ export function PageFix({
       {result && (
         <div className="mt-2 space-y-2 rounded-lg border border-line bg-surface p-3 text-slate-700">
           {!titles.length && !descriptions.length && <p>{t('fix.none')}</p>}
-          {list(t(heading ? 'fix.headings' : 'fix.titles'), titles)}
-          {list(t('fix.descriptions'), descriptions)}
-          {!!titles.length && !!descriptions.length && (
+          {list(t(heading ? 'fix.headings' : 'fix.titles'), heading ? 'heading' : 'title', titles)}
+          {list(t('fix.descriptions'), 'description', descriptions)}
+          {title && description && (
             <div>
               <p className="font-semibold">{t('fix.preview')}</p>
               <div className="mt-1 max-w-xl rounded-lg border border-line bg-white p-3" dir="auto">
                 <p className="truncate text-xs text-muted" dir="ltr">
                   {searchAddress(url)}
                 </p>
-                <p className="text-lg leading-snug text-[#1a0dab]">{cutForSearch(titles[0], 60)}</p>
-                <p className="text-sm text-slate-600">{cutForSearch(descriptions[0], 155)}</p>
+                <p className="text-lg leading-snug text-[#1a0dab]">{cutForSearch(title, 60)}</p>
+                <p className="text-sm text-slate-600">{cutForSearch(description, 155)}</p>
               </div>
             </div>
           )}
