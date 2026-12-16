@@ -3,7 +3,13 @@ import { AiModule } from '../ai/ai.module';
 import { OrganizationsModule } from '../organizations/organizations.module';
 import { PAGE_FETCHER, defaultPageFetcher } from '../sources/sources.service';
 import { StrategyController } from './strategy.controller';
-import { SITEMAP_FETCHER, StrategyService, defaultSitemapFetcher } from './strategy.service';
+import {
+  PICTURE_FETCHER,
+  SITEMAP_FETCHER,
+  StrategyService,
+  defaultPictureFetcher,
+  defaultSitemapFetcher,
+} from './strategy.service';
 
 @Module({
   imports: [OrganizationsModule, AiModule],
@@ -12,6 +18,7 @@ import { SITEMAP_FETCHER, StrategyService, defaultSitemapFetcher } from './strat
     StrategyService,
     { provide: PAGE_FETCHER, useValue: defaultPageFetcher },
     { provide: SITEMAP_FETCHER, useValue: defaultSitemapFetcher },
+    { provide: PICTURE_FETCHER, useValue: defaultPictureFetcher },
   ],
 })
 export class StrategyModule {}
