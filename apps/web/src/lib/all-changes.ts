@@ -17,7 +17,7 @@ export function allChanges(
       [labels.heading, written.heading?.headingTag],
       [labels.title, written.title?.tags],
       [labels.faq, written.faq?.block],
-      [labels.links, places.join('\n\n')],
+      [labels.links, places.length ? [page, ...places].join('\n\n') : ''],
     ] as const
   ).filter(([, text]) => text);
   if (!parts.length) return '';

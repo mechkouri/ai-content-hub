@@ -35,7 +35,7 @@ describe('every change for one page, as text to send', () => {
       [
         'Page: https://a.example/x',
         '1. H1\n<h1>Bread</h1>',
-        '2. Links\nhttps://a.example/y\n"We bake bread."',
+        '2. Links\nhttps://a.example/x\n\nhttps://a.example/y\n"We bake bread."',
       ].join('\n\n'),
     );
   });
