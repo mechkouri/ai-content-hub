@@ -1,6 +1,6 @@
 /** One report from what the app already holds: the search files, the website check and the plan. No new numbers. */
 import { searchAdvice, SearchRow } from './search-data';
-import type { SeoPlan, SiteReport } from './seo-plan';
+import { SeoPlan, SiteReport, writtenArticle } from './seo-plan';
 
 /** Every website check, each with its own advice on how to fix it. */
 export const HOW_IDS = [
@@ -77,4 +77,76 @@ export function buildReport(data: {
     articles: data.plan?.articles.slice(0, NEXT_ARTICLES) ?? [],
     empty: !searches.length && !data.site && !data.plan,
   };
+}
+
+/** Everything is kept in this browser, so reports are read from there. */
+export function loadReport(orgId: string, get: (key: string) => string | null) {
+  const readJson = (key: string) => {
+    try {
+      return JSON.parse(get(key) ?? 'null');
+    } catch {
+      return null;
+    }
+  };
+  const lists: EngineList[] = (['google', 'bing'] as const).map((engine) => {
+    const key = `aich.searches.${orgId}.${engine}`;
+    const saved = readJson(key);
+    const rows = Array.isArray(saved) ? saved : saved?.rows;
+    const changed = readJson(`${key}.changed`);
+    return {
+      engine,
+      at: saved?.at ?? '',
+      rows: Array.isArray(rows) ? rows : [],
+      changed: changed && typeof changed === 'object' ? Object.keys(changed) : [],
+    };
+  });
+  const plan = readJson(`aich.seoPlan.${orgId}`)?.plan;
+  return buildReport({
+    lists,
+    site: readSavedSite(get(siteKey(orgId))),
+    plan: plan?.articles ? plan : null,
+  });
+}
+
+export type NextStep =
+  | { kind: 'blocked'; names: string }
+  | { kind: 'site'; id: string; pages: number }
+  | { kind: 'title' | 'up'; query: string }
+  | { kind: 'write'; title: string; keyword: string };
+
+const STEPS_SHOWN = 3;
+
+/** The few things worth doing first: what hides the site, then what is seen most, then smaller things. */
+export function nextSteps(
+  report: ReturnType<typeof buildReport>,
+  pieces: { kind: string; title: string; primaryKeyword?: string | null }[],
+): NextStep[] {
+  const steps: NextStep[] = [];
+  const site = report.site?.report;
+  if (site?.blocked?.length) steps.push({ kind: 'blocked', names: site.blocked.join(', ') });
+
+  const problem = (p: SiteReport['problems'][number]): NextStep => ({
+    kind: 'site',
+    id: p.id,
+    pages: p.pages.length,
+  });
+  const important = site?.problems.find((p) => p.impact === 1);
+  if (important) steps.push(problem(important));
+
+  for (const [kind, list] of [
+    ['title', 'unclicked'],
+    ['up', 'close'],
+  ] as const) {
+    const [top] = report.searches
+      .flatMap((s) => s[list])
+      .sort((a, b) => b.impressions - a.impressions);
+    if (top) steps.push({ kind, query: top.query });
+  }
+
+  const article = report.articles.find((a) => !writtenArticle(a, pieces));
+  if (article) steps.push({ kind: 'write', title: article.title, keyword: article.keyword });
+
+  const other = site?.problems.find((p) => p !== important);
+  if (other) steps.push(problem(other));
+  return steps.slice(0, STEPS_SHOWN);
 }

@@ -1,6 +1,12 @@
 export {};
 
-const { buildReport, readSavedSite, HOW_IDS } = require('../../web/src/lib/seo-report');
+const {
+  buildReport,
+  readSavedSite,
+  HOW_IDS,
+  nextSteps,
+  loadReport,
+} = require('../../web/src/lib/seo-report');
 const { MESSAGES } = require('../../web/src/lib/i18n/messages');
 
 const row = (query: string, clicks: number, impressions: number, position: number) => ({
@@ -87,5 +93,70 @@ describe('the full SEO report', () => {
     for (const lang of ['en', 'fr', 'ar']) {
       for (const id of ids) expect(MESSAGES[lang][`how.${id}`]).toBeTruthy();
     }
+  });
+});
+
+describe('the next SEO steps', () => {
+  const report = (extra: object = {}) =>
+    buildReport({
+      lists: [
+        { engine: 'google', at: '', rows: [row('a', 0, 100, 5), row('far', 1, 40, 12)] },
+        { engine: 'bing', at: '', rows: [row('b', 0, 300, 6)] },
+      ],
+      site: { report: site, at: '' },
+      plan: {
+        articles: [
+          { title: 'Done', keyword: 'done' },
+          { title: 'New', keyword: 'new' },
+        ],
+      },
+      ...extra,
+    });
+  const written = [{ kind: 'ARTICLE', title: 'Done', primaryKeyword: 'done' }];
+
+  it('gives three, the errors first, then the most seen searches', () => {
+    const steps = nextSteps(report(), written);
+    expect(steps).toEqual([
+      { kind: 'site', id: 'h1', pages: 1 },
+      { kind: 'title', query: 'b' },
+      { kind: 'up', query: 'far' },
+    ]);
+  });
+
+  it('starts with a blocked site', () => {
+    const blocked = { report: { ...site, blocked: ['Bingbot'] }, at: '' };
+    expect(nextSteps(report({ site: blocked }), [])[0]).toEqual({
+      kind: 'blocked',
+      names: 'Bingbot',
+    });
+  });
+
+  it('suggests the first article not written yet, then smaller errors', () => {
+    const small = {
+      report: { ...site, problems: [{ id: 'dated', impact: 3, pages: ['a', 'b'] }] },
+      at: '',
+    };
+    expect(nextSteps(report({ lists: [], site: small }), written)).toEqual([
+      { kind: 'write', title: 'New', keyword: 'new' },
+      { kind: 'site', id: 'dated', pages: 2 },
+    ]);
+  });
+
+  it('gives nothing when there is nothing to report', () => {
+    expect(nextSteps(buildReport({ lists: [], site: null, plan: null }), [])).toEqual([]);
+  });
+
+  it('reads everything this browser keeps for one organization', () => {
+    const kept: Record<string, string> = {
+      'aich.searches.o1.google': JSON.stringify([row('a', 0, 100, 5)]),
+      'aich.searches.o1.bing': JSON.stringify({ rows: [row('b', 0, 100, 5)], at: 'x' }),
+      'aich.searches.o1.bing.changed': JSON.stringify({ b: { at: '', clicks: 0 } }),
+      'aich.siteReport.o1': JSON.stringify({ report: site, at: '' }),
+      'aich.seoPlan.o1': '{',
+    };
+    const r = loadReport('o1', (key: string) => kept[key] ?? null);
+    expect(r.searches.map((s: any) => s.unclicked.length)).toEqual([1, 0]);
+    expect(r.site.report.score).toBe(80);
+    expect(r.articles).toEqual([]);
   });
 });

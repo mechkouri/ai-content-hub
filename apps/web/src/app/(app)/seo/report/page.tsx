@@ -7,40 +7,10 @@ import { useApp } from '@/lib/app-context';
 import { useI18n } from '@/lib/i18n';
 import { dateLocaleOf, MessageKey } from '@/lib/i18n/messages';
 import { SearchRow } from '@/lib/search-data';
-import { buildReport, EngineList, readSavedSite, siteKey } from '@/lib/seo-report';
+import { buildReport, loadReport } from '@/lib/seo-report';
 
 const PAGES_SHOWN = 10;
 const ENGINE = { google: 'Google', bing: 'Bing' } as const;
-
-function readJson(key: string) {
-  try {
-    return JSON.parse(localStorage.getItem(key) ?? 'null');
-  } catch {
-    return null;
-  }
-}
-
-/** Everything is kept in this browser, so the report is read from there. */
-function load(orgId: string) {
-  const lists: EngineList[] = (['google', 'bing'] as const).map((engine) => {
-    const key = `aich.searches.${orgId}.${engine}`;
-    const saved = readJson(key);
-    const rows = Array.isArray(saved) ? saved : saved?.rows;
-    const changed = readJson(`${key}.changed`);
-    return {
-      engine,
-      at: saved?.at ?? '',
-      rows: Array.isArray(rows) ? rows : [],
-      changed: changed && typeof changed === 'object' ? Object.keys(changed) : [],
-    };
-  });
-  const plan = readJson(`aich.seoPlan.${orgId}`)?.plan;
-  return buildReport({
-    lists,
-    site: readSavedSite(localStorage.getItem(siteKey(orgId))),
-    plan: plan?.articles ? plan : null,
-  });
-}
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -65,7 +35,7 @@ export default function SeoReportPage() {
   const { t, locale } = useI18n();
   const [report, setReport] = useState<ReturnType<typeof buildReport> | null>(null);
   useEffect(() => {
-    if (currentOrgId) setReport(load(currentOrgId));
+    if (currentOrgId) setReport(loadReport(currentOrgId, (key) => localStorage.getItem(key)));
   }, [currentOrgId]);
   if (!report) return <p className="text-muted">{t('common.loading')}</p>;
 
