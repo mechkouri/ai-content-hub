@@ -1,5 +1,6 @@
 'use client';
 
+import { AltFix } from '@/components/seo/alt-fix';
 import { PageFix } from '@/components/seo/page-fix';
 import { BusinessSchemaForm, CodeLines } from '@/components/seo/paste-fix';
 import { canonicalTag } from '@/lib/site-fixes';
@@ -25,7 +26,8 @@ function PageList({ urls, orgId, fix }: { urls: string[]; orgId?: string; fix?: 
           <a href={u} target="_blank" rel="noreferrer noopener" className="hover:underline">
             {u}
           </a>
-          {orgId && <PageFix orgId={orgId} url={u} heading={fix === 'h1'} />}
+          {orgId && fix !== 'alt' && <PageFix orgId={orgId} url={u} heading={fix === 'h1'} />}
+          {fix === 'alt' && <AltFix orgId={orgId ?? ''} url={u} />}
           {fix === 'canonical' && <CodeLines code={canonicalTag(u)} />}
         </li>
       ))}
@@ -109,7 +111,7 @@ export function SiteReport({ report, orgId }: { report: Report; orgId: string })
                 <PageList
                   urls={p.pages}
                   fix={p.id}
-                  orgId={FIXABLE.includes(p.id) ? orgId : undefined}
+                  orgId={FIXABLE.includes(p.id) || p.id === 'alt' ? orgId : undefined}
                 />
               </details>
             </li>

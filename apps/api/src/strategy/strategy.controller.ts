@@ -84,6 +84,18 @@ export class StrategyController {
     );
   }
 
+  /** A description for the pictures of one page that have none. One AI generation per picture, four at most. */
+  @Post('picture-text')
+  @RequirePermission('content:write')
+  pictureText(
+    @Param('orgId') orgId: string,
+    @Req() req: AuthenticatedRequest,
+    @Body() body: unknown,
+  ) {
+    const input = parseBody(snippetInput, body);
+    return this.strategy.describePictures(orgId, req.user.id, input.website, input.language);
+  }
+
   /** Which page of the website a search is about. Uses no AI generation. */
   @Post('find-page')
   @RequirePermission('content:write')

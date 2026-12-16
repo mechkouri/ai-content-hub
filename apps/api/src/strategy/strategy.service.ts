@@ -33,6 +33,10 @@ import { fitMeta } from '../studio/fit-meta';
 import { buildStrategiesPrompt, cleanStrategies, strategiesSchema } from './strategies';
 import { LANGUAGE_NAME } from '../studio/content-prompts';
 import { buildPlanPrompt, cleanPlan, PlanInput, planLanguageOk, planSchema } from './plan';
+import sharp from 'sharp';
+import { FREE_ROUTER } from '../ai/openrouter.provider';
+import { safeFetchImage } from '../sources/safe-fetch';
+import { altPrompt, altSchema, altTag, cleanAlt, picturesWithoutAlt } from './alt-text';
 import { findPage, sitemapUrls } from './find-page';
 import { comparePages } from './compare';
 import { blockedBots } from './robots';
@@ -91,6 +95,14 @@ export interface BriefRequest {
   competitorSummary?: string;
 }
 
+/** Downloads one picture of a checked page, with the same protections as the page itself. */
+export type PictureFetcher = (url: string) => Promise<{ bytes: Uint8Array }>;
+export const PICTURE_FETCHER = Symbol('PICTURE_FETCHER');
+export const defaultPictureFetcher: PictureFetcher = (url) =>
+  safeFetchImage(url, { maxBytes: 5 * 1024 * 1024 });
+
+const PICTURES_AT_ONCE = 4;
+
 @Injectable()
 export class StrategyService {
   constructor(
@@ -98,7 +110,48 @@ export class StrategyService {
     @Inject(PAGE_FETCHER) private readonly pages: PageFetcher,
     private readonly ai: AiService,
     @Inject(SITEMAP_FETCHER) private readonly sitemaps: SitemapFetcher,
+    @Inject(PICTURE_FETCHER) private readonly pictures: PictureFetcher = defaultPictureFetcher,
   ) {}
+
+  /**
+   * Looks at the first pictures of a page that have no description and writes one for each, on the free models
+   * that can see. One AI generation per picture. A picture that cannot be read is listed without a description.
+   */
+  async describePictures(orgId: string, userId: string, url: string, fallback: Language) {
+    const loaded = await this.load(url);
+    const missing = picturesWithoutAlt(loaded.body, loaded.finalUrl);
+    const page = pageBrief(loaded.body);
+    const detected = detectLanguage(page.text);
+    const language: Language = detected === 'unknown' ? fallback : detected;
+    const pictures: { url: string; alt: string; tag: string | null }[] = [];
+    let failure: unknown;
+    for (const src of missing.slice(0, PICTURES_AT_ONCE)) {
+      let alt = '';
+      try {
+        // Decoding it proves it is a picture, and a small copy is enough to describe it.
+        const small = await sharp((await this.pictures(src)).bytes)
+          .resize({ width: 768, height: 768, fit: 'inside', withoutEnlargement: true })
+          .jpeg({ quality: 80 })
+          .toBuffer();
+        const out = await this.ai.generateJson(
+          { orgId, userId },
+          {
+            model: FREE_ROUTER,
+            ...altPrompt(language, page.title),
+            temperature: 0.1,
+            schema: altSchema,
+            image: `data:image/jpeg;base64,${small.toString('base64')}`,
+          },
+        );
+        alt = cleanAlt(out.data.alt);
+      } catch (e) {
+        failure = e;
+      }
+      pictures.push({ url: src, alt, tag: alt ? altTag(src, alt) : null });
+    }
+    if (failure && !pictures.some((p) => p.alt)) throw failure;
+    return { total: missing.length, pictures };
+  }
 
   /** Checks a public web page. Costs no AI generation. */
   async audit(url: string) {
