@@ -13,6 +13,7 @@ import Link from 'next/link';
 import { AiStatus, CONTENT_KINDS, ContentSummary, LANG_LABELS, SourceSummary } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
+import { SeoNext } from './seo-next';
 import { KindBadge, StatCard, StatusDot, StepItem } from './widgets';
 
 export interface OverviewData {
@@ -200,6 +201,8 @@ export function Overview({
 
       <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
         <div className="min-w-0 space-y-6">
+          {!guest && <SeoNext content={content} />}
+
           {/* Needs attention */}
           <section className="card p-6">
             <div className="mb-4 flex items-center justify-between">
