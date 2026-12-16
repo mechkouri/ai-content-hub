@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Download, ListChecks, PenLine, Search } from 'lucide-react';
+import { Check, Download, FileText, ListChecks, PenLine, Search } from 'lucide-react';
 import Link from 'next/link';
 import { FormEvent, useEffect, useState } from 'react';
 import { apiFetch, canWriteContent, ContentSummary, LANG_LABELS, Lang } from '@/lib/api';
@@ -10,6 +10,7 @@ import { useI18n } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
 import { SearchData } from '@/components/seo/search-data';
 import { planSearches } from '@/lib/search-data';
+import { readSavedSite, siteKey } from '@/lib/seo-report';
 import { SiteReport } from '@/components/seo/site-report';
 import { Strategies } from '@/components/seo/strategies';
 import { ContentCalendar } from '@/components/seo/content-calendar';
@@ -83,7 +84,11 @@ export default function SeoPlanPage() {
   // The last plan is kept in this browser, so leaving the page does not lose it.
   useEffect(() => {
     setPlan(null);
-    setReport(null);
+    setReport(
+      typeof window === 'undefined'
+        ? null
+        : (readSavedSite(localStorage.getItem(siteKey(currentOrgId ?? '')))?.report ?? null),
+    );
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
       if (saved?.plan?.articles) {
@@ -99,7 +104,7 @@ export default function SeoPlanPage() {
     } catch {
       /* a saved plan is a convenience only */
     }
-  }, [storageKey]);
+  }, [storageKey, currentOrgId]);
 
   async function create(e: FormEvent) {
     e.preventDefault();
@@ -151,12 +156,17 @@ export default function SeoPlanPage() {
     setChecking(true);
     setReport(null);
     try {
-      setReport(
-        await apiFetch<Report>(`/organizations/${currentOrgId}/seo/audit-site`, {
-          method: 'POST',
-          body: JSON.stringify({ website: fullAddress(website) }),
-        }),
-      );
+      const checked = await apiFetch<Report>(`/organizations/${currentOrgId}/seo/audit-site`, {
+        method: 'POST',
+        body: JSON.stringify({ website: fullAddress(website) }),
+      });
+      setReport(checked);
+      try {
+        const at = new Date().toISOString();
+        localStorage.setItem(siteKey(currentOrgId ?? ''), JSON.stringify({ report: checked, at }));
+      } catch {
+        /* the full report then has no website part */
+      }
     } catch (err) {
       setCheckError(describeError(err));
     }
@@ -201,11 +211,16 @@ export default function SeoPlanPage() {
       <section>
         <h1 className="font-display text-[28px] font-semibold leading-tight">{t('strat.title')}</h1>
         <p className="text-sm text-muted">{t('strat.subtitle')}</p>
-        {canWrite && (
-          <Link href="/seo/brief" className="btn-ghost btn-sm mt-3 inline-flex">
-            <ListChecks size={14} aria-hidden /> {t('brief.title')}
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Link href="/seo/report" className="btn-primary btn-sm">
+            <FileText size={14} aria-hidden /> {t('rep.open')}
           </Link>
-        )}
+          {canWrite && (
+            <Link href="/seo/brief" className="btn-ghost btn-sm">
+              <ListChecks size={14} aria-hidden /> {t('brief.title')}
+            </Link>
+          )}
+        </div>
       </section>
 
       <div className="flex gap-6 border-b border-line" role="tablist">

@@ -67,29 +67,33 @@ export default function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-surface">
       <WakingNote />
-      <Sidebar
-        pathname={pathname}
-        brandName={shell.brandName}
-        credits={shell.credits}
-        open={menuOpen}
-        onClose={() => setMenuOpen(false)}
-      />
-      <div className="lg:ps-rail">
-        {guest ? (
-          <GuestTopbar onMenu={() => setMenuOpen(true)} />
-        ) : (
-          <Topbar
-            orgs={memberships.map((m) => ({ id: m.organizationId, name: m.organization.name }))}
-            currentOrgId={currentOrgId}
-            onOrgChange={setCurrentOrg}
-            userEmail={user?.email ?? ''}
-            onSignOut={async () => {
-              await signOut();
-              router.replace('/dashboard');
-            }}
-            onMenu={() => setMenuOpen(true)}
-          />
-        )}
+      <div className="print:hidden">
+        <Sidebar
+          pathname={pathname}
+          brandName={shell.brandName}
+          credits={shell.credits}
+          open={menuOpen}
+          onClose={() => setMenuOpen(false)}
+        />
+      </div>
+      <div className="lg:ps-rail print:ps-0">
+        <div className="print:hidden">
+          {guest ? (
+            <GuestTopbar onMenu={() => setMenuOpen(true)} />
+          ) : (
+            <Topbar
+              orgs={memberships.map((m) => ({ id: m.organizationId, name: m.organization.name }))}
+              currentOrgId={currentOrgId}
+              onOrgChange={setCurrentOrg}
+              userEmail={user?.email ?? ''}
+              onSignOut={async () => {
+                await signOut();
+                router.replace('/dashboard');
+              }}
+              onMenu={() => setMenuOpen(true)}
+            />
+          )}
+        </div>
         <main className="mx-auto w-full max-w-[1280px] px-4 py-6 lg:px-10 lg:py-8">{children}</main>
       </div>
     </div>
