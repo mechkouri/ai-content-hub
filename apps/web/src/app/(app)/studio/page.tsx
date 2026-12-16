@@ -6,7 +6,6 @@ import {
   apiFetch,
   canWriteContent,
   CONTENT_KINDS,
-  ApprovalStatus,
   ContentKind,
   ContentSummary,
   LANG_LABELS,
@@ -21,6 +20,7 @@ import { pieceBadge } from '@/lib/create-flow';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
 import { matchesSearch } from '@/lib/quick-create';
+import { Stage, stageCounts, stageOf } from '@/lib/stages';
 
 /** Search and filters only help once the list no longer fits at a glance. */
 const FILTERS_FROM = 6;
@@ -36,7 +36,7 @@ export default function StudioPage() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [filterKind, setFilterKind] = useState<'' | ContentKind>('');
-  const [filterApproval, setFilterApproval] = useState<'' | ApprovalStatus>('');
+  const [stage, setStage] = useState<'' | Stage>('');
 
   const load = useCallback(async () => {
     if (!currentOrgId) return;
@@ -60,7 +60,7 @@ export default function StudioPage() {
     (p) =>
       matchesSearch(p.title, search) &&
       (!filterKind || p.kind === filterKind) &&
-      (!filterApproval || p.approvalStatus === filterApproval),
+      (!stage || stageOf(p) === stage),
   );
   const filters = (pieces?.length ?? 0) >= FILTERS_FROM;
 
@@ -99,18 +99,6 @@ export default function StudioPage() {
             />
             <select
               className="input !w-auto"
-              value={filterApproval}
-              onChange={(e) => setFilterApproval(e.target.value as '' | ApprovalStatus)}
-              aria-label={t('studio.filterApproval')}
-            >
-              <option value="">{t('studio.anyApproval')}</option>
-              <option value="IN_REVIEW">{t('approval.IN_REVIEW')}</option>
-              <option value="CHANGES_REQUESTED">{t('approval.CHANGES_REQUESTED')}</option>
-              <option value="APPROVED">{t('approval.APPROVED')}</option>
-              <option value="DRAFT">{t('approval.DRAFT')}</option>
-            </select>
-            <select
-              className="input !w-auto"
               value={filterKind}
               onChange={(e) => setFilterKind(e.target.value as '' | ContentKind)}
               aria-label={t('studio.filterType')}
@@ -124,6 +112,21 @@ export default function StudioPage() {
             </select>
           </div>
         </div>
+        {!!pieces?.length && (
+          <div className="mb-3 flex flex-wrap gap-2">
+            {[['', pieces.length] as const, ...stageCounts(pieces)].map(([id, n]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={stage === id}
+                className={stage === id ? 'btn-primary btn-sm' : 'btn-ghost btn-sm'}
+                onClick={() => setStage(id)}
+              >
+                {t(id ? `next.${id}` : 'next.all')} ({n})
+              </button>
+            ))}
+          </div>
+        )}
         {pieces === null ? (
           <p className="text-sm text-muted">{t('common.loading')}</p>
         ) : visible.length === 0 ? (
