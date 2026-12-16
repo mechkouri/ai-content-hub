@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import type { ContentSummary } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+import { keepSeo } from '@/lib/use-seo-sync';
 import {
   keptSearches,
   readSearches,
@@ -86,7 +87,7 @@ export function SearchData({
     setEngine(!has('google') && has('bing') ? 'bing' : 'google');
   }, [storageKey]);
 
-  // Kept in this browser only, like the plan.
+  // Read from this browser; the account keeps a copy, like the plan.
   useEffect(() => {
     setData(readSaved(key));
     setMarked(readChanged(key));
@@ -97,31 +98,19 @@ export function SearchData({
   function keep(rows: SearchRow[]) {
     const next = rows.length ? nextSaved(data, rows, new Date().toISOString()) : EMPTY;
     setData(next);
-    try {
-      localStorage.setItem(key, JSON.stringify(next));
-    } catch {
-      /* a saved list is a convenience only */
-    }
+    void keepSeo(orgId, `searches.${engine}`, next);
   }
 
   function mark(next: Changed) {
     setMarked(next);
     setFixing('');
-    try {
-      localStorage.setItem(`${key}.changed`, JSON.stringify(next));
-    } catch {
-      /* a saved list is a convenience only */
-    }
+    void keepSeo(orgId, `searches.${engine}.changed`, next);
   }
 
   /** Searches read from a connected account are kept like those of a file. */
   function receive(from: Engine, found: SearchRow[]) {
     const next = nextSaved(readSaved(keyOf(from)), keptSearches(found), new Date().toISOString());
-    try {
-      localStorage.setItem(keyOf(from), JSON.stringify(next));
-    } catch {
-      /* a saved list is a convenience only */
-    }
+    void keepSeo(orgId, `searches.${from}`, next);
     if (from === engine) setData(next);
   }
 

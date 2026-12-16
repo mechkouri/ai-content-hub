@@ -9,15 +9,17 @@ import { useI18n } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
 import { writeArticleLink } from '@/lib/seo-plan';
 import { loadReport, NextStep, nextSteps } from '@/lib/seo-report';
+import { useSeoSync } from '@/lib/use-seo-sync';
 
 /** The three most useful search tasks, from what the SEO page already holds. No AI, no new numbers. */
 export function SeoNext({ content }: { content: ContentSummary[] }) {
   const { currentOrgId } = useApp();
   const { t, locale } = useI18n();
   const [report, setReport] = useState<ReturnType<typeof loadReport> | null>(null);
+  const synced = useSeoSync(currentOrgId);
   useEffect(() => {
     setReport(currentOrgId ? loadReport(currentOrgId, (key) => localStorage.getItem(key)) : null);
-  }, [currentOrgId]);
+  }, [currentOrgId, synced]);
   if (!report) return null;
 
   const steps = nextSteps(report, content);
