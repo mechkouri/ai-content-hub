@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
@@ -11,7 +11,18 @@ interface Result {
 }
 
 /** What the person's page is missing for this search, in words they can act on. */
-export function PageCheck({ orgId, url, query }: { orgId: string; url: string; query: string }) {
+export function PageCheck({
+  orgId,
+  url,
+  query,
+  auto,
+}: {
+  orgId: string;
+  url: string;
+  query: string;
+  /** Check at once: the address was found by the app, so nobody is still typing it. */
+  auto?: boolean;
+}) {
   const { t, locale } = useI18n();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
@@ -32,6 +43,11 @@ export function PageCheck({ orgId, url, query }: { orgId: string; url: string; q
     }
     setBusy(false);
   }
+
+  // It is free, so there is nothing to ask before doing it.
+  useEffect(() => {
+    if (auto) void ask();
+  }, []);
 
   return (
     <div className="mt-2">

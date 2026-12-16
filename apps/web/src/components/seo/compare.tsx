@@ -73,13 +73,12 @@ export function Compare({ orgId, url, query }: { orgId: string; url: string; que
 
   return (
     <form
-      className="mt-3 border-t border-line pt-3"
+      className="mt-2"
       onSubmit={(e) => {
         e.preventDefault();
         void compare();
       }}
     >
-      <p className="font-semibold">{t('cmp.title')}</p>
       <p className="text-xs text-muted">
         {t('cmp.how')}{' '}
         <a
