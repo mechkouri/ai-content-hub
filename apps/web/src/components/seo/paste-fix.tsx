@@ -6,14 +6,14 @@ import type { MessageKey } from '@/lib/i18n/messages';
 import { BUSINESS_KINDS, businessSchema } from '@/lib/site-fixes';
 
 /** Lines to paste into a web page, with a copy button. */
-export function CodeLines({ code }: { code: string }) {
+export function CodeLines({ code, dir = 'ltr' }: { code: string; dir?: 'ltr' | 'auto' }) {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
   return (
     <div className="mt-1 break-normal">
       <pre
         className="overflow-x-auto whitespace-pre-wrap break-words rounded bg-slate-900 p-2 text-[11px] text-slate-100"
-        dir="ltr"
+        dir={dir}
       >
         {code}
       </pre>

@@ -9,10 +9,10 @@ import { CodeLines } from './paste-fix';
 
 interface Described {
   total: number;
-  pictures: { url: string; alt: string; tag: string | null }[];
+  pictures: { url: string; alt: string }[];
 }
 
-/** Writes the missing picture descriptions of one page, each with the line to paste. */
+/** Writes the missing picture descriptions of one page, each ready to copy. */
 export function AltFix({ orgId, url }: { orgId: string; url: string }) {
   const { t, locale } = useI18n();
   const [busy, setBusy] = useState(false);
@@ -44,6 +44,7 @@ export function AltFix({ orgId, url }: { orgId: string; url: string }) {
       {result && (
         <div className="mt-2 space-y-3 rounded-lg border border-line bg-surface p-3 text-slate-700">
           {result.pictures.length === 0 && <p>{t('alt.none')}</p>}
+          {result.pictures.some((p) => p.alt) && <p>{t('alt.where')}</p>}
           {result.pictures.map((p) => (
             <div key={p.url}>
               <a
@@ -55,16 +56,7 @@ export function AltFix({ orgId, url }: { orgId: string; url: string }) {
               >
                 {p.url.split('/').pop() || p.url}
               </a>
-              {p.tag ? (
-                <>
-                  <p className="font-semibold" dir="auto">
-                    {p.alt}
-                  </p>
-                  <CodeLines code={p.tag} />
-                </>
-              ) : (
-                <p>{t('alt.unread')}</p>
-              )}
+              {p.alt ? <CodeLines code={p.alt} dir="auto" /> : <p>{t('alt.unread')}</p>}
             </div>
           ))}
           {result.total > result.pictures.length && (
