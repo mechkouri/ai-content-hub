@@ -1,4 +1,11 @@
-import { buildSnippetPrompt, cleanSnippet, pageBrief, snippetSchema, snippetTags } from './snippet';
+import {
+  buildSnippetPrompt,
+  cleanSnippet,
+  headingTag,
+  pageBrief,
+  snippetSchema,
+  snippetTags,
+} from './snippet';
 
 const html = `<html><head><title>Home</title></head><body><nav>Menu</nav>
 <h1>Atlas Language School</h1><h2>Evening courses</h2>
@@ -62,7 +69,7 @@ describe('promises the page does not keep', () => {
     '<html><body><h1>Fiche de réception</h1><p>Comment contrôler vos livraisons. Exemple à télécharger.</p></body></html>',
   );
   const clean = (...descriptions: string[]) =>
-    cleanSnippet({ titles: [], descriptions }, page).descriptions;
+    cleanSnippet({ titles: [], descriptions, headings: [] }, page).descriptions;
   const pad = (s: string) =>
     `${s} Contrôlez chaque livraison avec méthode et gardez une trace claire pour votre équipe.`;
 
@@ -75,5 +82,33 @@ describe('promises the page does not keep', () => {
   it('keeps what the page does offer, and plain advice', () => {
     expect(clean(pad('Téléchargez un exemple.'))).toHaveLength(1);
     expect(clean(pad('Apprenez à remplir la fiche.'))).toHaveLength(1);
+  });
+});
+
+describe('a new main heading', () => {
+  const page = pageBrief(html);
+
+  it('is asked for with the titles', () => {
+    expect(buildSnippetPrompt(page, 'en').system).toContain('"headings"');
+  });
+
+  it('keeps only headings that fit and invent nothing, without repeats', () => {
+    const raw = snippetSchema.parse({
+      headings: [
+        '"French and English evening courses in Casablanca"',
+        'French and English evening courses in Casablanca',
+        'Courses',
+        'Evening courses in Casablanca for 299 dirhams',
+        'Free evening courses in Casablanca',
+        'Evening courses '.repeat(10),
+      ],
+    });
+    expect(cleanSnippet(raw, page).headings).toEqual([
+      'French and English evening courses in Casablanca',
+    ]);
+  });
+
+  it('writes a line that can be pasted safely', () => {
+    expect(headingTag('A <b> & "C"')).toBe('<h1>A &lt;b&gt; &amp; &quot;C&quot;</h1>');
   });
 });
