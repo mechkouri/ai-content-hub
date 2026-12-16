@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
+import { pageWrites } from '@/lib/page-writes';
+import { PageFix } from './page-fix';
 
 interface Result {
   checks: { id: string; ok: boolean }[];
@@ -77,6 +79,9 @@ export function PageCheck({
                 </li>
               ))}
           </ul>
+          {pageWrites(result.checks).map((w) => (
+            <PageFix key={w} orgId={orgId} url={url} keyword={query} heading={w === 'heading'} />
+          ))}
         </div>
       )}
     </div>
