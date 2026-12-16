@@ -342,7 +342,7 @@ export function SearchData({
               <ul className="mt-2 divide-y divide-line">
                 {changed.map((r) => (
                   <li key={r.query} className="flex flex-wrap items-center gap-3 py-2">
-                    <div className="min-w-0 flex-1">
+                    <div className="w-full min-w-0 sm:w-auto sm:flex-1">
                       <p className="font-medium">
                         <bdi>{r.query}</bdi>
                       </p>
@@ -357,6 +357,16 @@ export function SearchData({
                     {canWrite && (
                       <button
                         type="button"
+                        className="btn-ghost btn-sm"
+                        aria-expanded={fixing === r.query}
+                        onClick={() => setFixing(fixing === r.query ? '' : r.query)}
+                      >
+                        {t('gsc.checkChange')}
+                      </button>
+                    )}
+                    {canWrite && (
+                      <button
+                        type="button"
                         className="text-xs font-semibold text-muted underline"
                         onClick={() => {
                           const { [r.query]: _, ...rest } = marked;
@@ -365,6 +375,10 @@ export function SearchData({
                       >
                         {t('gsc.putBack')}
                       </button>
+                    )}
+                    {/* The full check, so the change can be seen to be on the website. */}
+                    {fixing === r.query && (
+                      <TitleFix orgId={orgId} website={website} query={r.query} need="up" />
                     )}
                   </li>
                 ))}
