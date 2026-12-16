@@ -10,10 +10,9 @@ export function useWritten<T>(
   orgId: string,
   kind: 'title' | 'heading' | 'faq' | 'links',
   url: string,
-  locale: string,
   keyword?: string,
 ) {
-  const key = writtenKey(kind, url, locale, keyword);
+  const key = writtenKey(kind, url, keyword);
   const [result, setResult] = useState<T | null>(null);
   const stored = () => {
     try {

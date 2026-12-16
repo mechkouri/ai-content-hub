@@ -17,7 +17,7 @@ interface Result {
 export function FaqFix({ orgId, url, keyword }: { orgId: string; url: string; keyword?: string }) {
   const { t, locale } = useI18n();
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useWritten<Result>(orgId, 'faq', url, locale, keyword);
+  const [result, setResult] = useWritten<Result>(orgId, 'faq', url, keyword);
   const [error, setError] = useState('');
 
   async function ask() {

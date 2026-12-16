@@ -232,7 +232,7 @@ export function SearchData({
               <ul className="mt-2 space-y-1 text-sm">
                 {[...changes.up, ...changes.down].map((r) => (
                   <li key={r.query} className="flex justify-between gap-3">
-                    <span dir="auto">{r.query}</span>
+                    <bdi>{r.query}</bdi>
                     <span
                       className={`shrink-0 font-semibold ${r.clicks > 0 ? 'text-green-700' : 'text-red-700'}`}
                     >
@@ -258,8 +258,8 @@ export function SearchData({
                   return (
                     <li key={r.query} className="flex flex-wrap items-center gap-3 py-3">
                       <div className="min-w-0 flex-1">
-                        <p className="font-medium" dir="auto">
-                          {r.query}
+                        <p className="font-medium">
+                          <bdi>{r.query}</bdi>
                         </p>
                         <p className="text-xs text-muted">
                           {t(r.need === 'title' ? 'gsc.rowTitle' : 'gsc.rowUp', {
@@ -343,8 +343,8 @@ export function SearchData({
                 {changed.map((r) => (
                   <li key={r.query} className="flex flex-wrap items-center gap-3 py-2">
                     <div className="min-w-0 flex-1">
-                      <p className="font-medium" dir="auto">
-                        {r.query}
+                      <p className="font-medium">
+                        <bdi>{r.query}</bdi>
                       </p>
                       <p className="text-xs text-muted">
                         {t(r.now === null ? 'gsc.changedGone' : 'gsc.changedRow', {

@@ -35,7 +35,6 @@ export function PageFix({
     orgId,
     heading ? 'heading' : 'title',
     url,
-    locale,
     keyword,
   );
   const [error, setError] = useState('');
