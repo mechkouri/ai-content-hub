@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { PageCheck } from './page-check';
@@ -10,6 +10,20 @@ import { LinkIdeas } from './link-ideas';
 import { Compare } from './compare';
 
 const fullAddress = (s: string) => (/^https?:\/\//i.test(s) ? s : `https://${s}`);
+
+function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
+  return (
+    <li className="rounded-lg border border-line bg-white p-3">
+      <p className="flex items-center gap-2 font-semibold">
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs text-brand-dark">
+          {n}
+        </span>
+        {title}
+      </p>
+      {children}
+    </li>
+  );
+}
 
 /** Finds the person's page for a search, lets them correct it, then suggests a better title for it. */
 export function TitleFix({
@@ -28,6 +42,7 @@ export function TitleFix({
   const [url, setUrl] = useState('');
   const [looking, setLooking] = useState(!!website.trim());
   const [missing, setMissing] = useState(false);
+  const [foundUrl, setFound] = useState('');
 
   useEffect(() => {
     const site = website.trim();
@@ -41,6 +56,7 @@ export function TitleFix({
         if (stale) return;
         // What the person typed while waiting wins.
         setUrl((typed) => typed || found.url || '');
+        setFound(found.url ?? '');
         setMissing(!found.url);
       })
       .catch(() => {
@@ -71,19 +87,34 @@ export function TitleFix({
       </label>
       {looking && <p className="mt-1 text-xs text-muted">{t('gsc.finding')}</p>}
       {missing && !url && <p className="mt-1 text-xs text-muted">{t('gsc.noPage')}</p>}
-      {address &&
-        (need === 'title' ? (
-          <PageFix key={address} orgId={orgId} url={address} keyword={query} />
-        ) : (
-          <PageCheck key={address} orgId={orgId} url={address} query={query} />
-        ))}
-      {address && need === 'up' && (
-        <FaqFix key={`faq ${address}`} orgId={orgId} url={address} keyword={query} />
+      {need === 'title' ? (
+        address && <PageFix key={address} orgId={orgId} url={address} keyword={query} />
+      ) : (
+        <ol className="mt-2 space-y-3">
+          {address && (
+            <>
+              <Step n={1} title={t('step.check')}>
+                <PageCheck
+                  key={address}
+                  orgId={orgId}
+                  url={address}
+                  query={query}
+                  auto={url === foundUrl}
+                />
+              </Step>
+              <Step n={2} title={t('step.faq')}>
+                <FaqFix key={address} orgId={orgId} url={address} keyword={query} />
+              </Step>
+              <Step n={3} title={t('step.links')}>
+                <LinkIdeas key={address} orgId={orgId} url={address} query={query} />
+              </Step>
+            </>
+          )}
+          <Step n={address ? 4 : 1} title={t('step.compare')}>
+            <Compare orgId={orgId} url={address} query={query} />
+          </Step>
+        </ol>
       )}
-      {address && need === 'up' && (
-        <LinkIdeas key={`links ${address}`} orgId={orgId} url={address} query={query} />
-      )}
-      {need === 'up' && <Compare orgId={orgId} url={address} query={query} />}
     </div>
   );
 }
