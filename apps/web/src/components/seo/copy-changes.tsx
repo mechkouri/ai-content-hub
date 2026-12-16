@@ -9,15 +9,14 @@ import { readWritten, writtenKey } from '@/lib/written';
 
 /** One button that gathers what was written for a page, ready to paste in an email. */
 export function CopyChanges({ orgId, url, query }: { orgId: string; url: string; query: string }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const [note, setNote] = useState('');
 
   async function copy() {
     try {
       // Read on click: the steps above write here as they go.
       const stored = localStorage.getItem(localKey(orgId, 'written'));
-      const read = (kind: keyof Written) =>
-        readWritten(stored, writtenKey(kind, url, locale, query));
+      const read = (kind: keyof Written) => readWritten(stored, writtenKey(kind, url, query));
       const text = allChanges(
         url,
         {

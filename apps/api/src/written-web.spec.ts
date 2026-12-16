@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- pure web helper, tested here */
 const { readWritten, addWritten, writtenKey } = require('../../web/src/lib/written') as {
-  writtenKey: (kind: string, url: string, locale: string, keyword?: string) => string;
+  writtenKey: (kind: string, url: string, keyword?: string) => string;
   readWritten: (text: string | null, key: string) => unknown;
   addWritten: (text: string | null, key: string, value: unknown) => Record<string, unknown>;
 };
@@ -9,14 +9,19 @@ const { savedInput } = require('./strategy/saved.service') as {
 };
 
 describe('texts the app already wrote', () => {
-  const key = writtenKey('title', 'https://x.test/a', 'fr', 'plan');
+  const key = writtenKey('title', 'https://x.test/a', 'plan');
 
-  it('are found again for the same page, language and search only', () => {
+  it('are found again for the same page and search only, whatever the app language', () => {
     const text = JSON.stringify(addWritten(null, key, { titles: ['A'] }));
     expect(readWritten(text, key)).toEqual({ titles: ['A'] });
-    expect(readWritten(text, writtenKey('title', 'https://x.test/a', 'en', 'plan'))).toBeNull();
-    expect(readWritten(text, writtenKey('faq', 'https://x.test/a', 'fr', 'plan'))).toBeNull();
-    expect(readWritten(text, writtenKey('title', 'https://x.test/a', 'fr'))).toBeNull();
+    expect(readWritten(text, writtenKey('faq', 'https://x.test/a', 'plan'))).toBeNull();
+    expect(readWritten(text, writtenKey('title', 'https://x.test/a'))).toBeNull();
+  });
+
+  it('are still found when saved with the app language in the key', () => {
+    const old = JSON.stringify({ '["title","https://x.test/a","en","plan"]': 'kept' });
+    expect(readWritten(old, key)).toBe('kept');
+    expect(readWritten(old, writtenKey('title', 'https://x.test/a', 'other'))).toBeNull();
   });
 
   it('keeps only the newest twenty, and a rewrite counts as new', () => {

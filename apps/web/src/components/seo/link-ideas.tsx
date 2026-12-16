@@ -18,7 +18,7 @@ interface Result {
 export function LinkIdeas({ orgId, url, query }: { orgId: string; url: string; query: string }) {
   const { t, locale } = useI18n();
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useWritten<Result>(orgId, 'links', url, locale, query);
+  const [result, setResult] = useWritten<Result>(orgId, 'links', url, query);
   const [error, setError] = useState('');
 
   async function ask() {
