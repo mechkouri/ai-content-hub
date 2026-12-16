@@ -37,6 +37,7 @@ import sharp from 'sharp';
 import { FREE_ROUTER } from '../ai/openrouter.provider';
 import { safeFetchImage } from '../sources/safe-fetch';
 import { altPrompt, altSchema, altTag, cleanAlt, picturesWithoutAlt } from './alt-text';
+import { buildFaqPrompt, cleanFaq, faqBlock, faqSchema } from './faq';
 import { findPage, sitemapUrls } from './find-page';
 import { comparePages } from './compare';
 import { blockedBots } from './robots';
@@ -272,6 +273,34 @@ export class StrategyService {
       headings,
       headingTag: headings[0] ? headingTag(headings[0]) : null,
     };
+  }
+
+  /** Questions and answers taken from one page, with the block to paste. One AI generation. */
+  async suggestFaq(
+    orgId: string,
+    userId: string,
+    url: string,
+    fallback: Language,
+    keyword?: string,
+  ) {
+    const loaded = await this.load(url);
+    const page = pageBrief(loaded.body);
+    if (page.text.length < 200) {
+      throw new UnprocessableEntityException('This page has too little text to work from.');
+    }
+    const detected = detectLanguage(page.text);
+    const language: Language = detected === 'unknown' ? fallback : detected;
+    const out = await this.ai.generateJson(
+      { orgId, userId },
+      {
+        step: 'write',
+        ...buildFaqPrompt(page, language, keyword),
+        temperature: 0.3,
+        schema: faqSchema,
+      },
+    );
+    const faq = cleanFaq(out.data, page);
+    return { faq, block: faq.length ? faqBlock(faq) : null };
   }
 
   private async load(url: string): Promise<FetchedPage> {
