@@ -185,7 +185,7 @@ export function SearchConnect({
             <input
               type="password"
               autoComplete="off"
-              className="input min-w-0 flex-1"
+              className="input min-w-full flex-1 sm:min-w-0"
               placeholder={t('con.key')}
               aria-label={t('con.key')}
               value={apiKey}
