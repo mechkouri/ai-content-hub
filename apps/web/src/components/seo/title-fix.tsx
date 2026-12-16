@@ -5,6 +5,7 @@ import { apiFetch } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { PageCheck } from './page-check';
 import { PageFix } from './page-fix';
+import { FaqFix } from './faq-fix';
 import { Compare } from './compare';
 
 const fullAddress = (s: string) => (/^https?:\/\//i.test(s) ? s : `https://${s}`);
@@ -75,6 +76,9 @@ export function TitleFix({
         ) : (
           <PageCheck key={address} orgId={orgId} url={address} query={query} />
         ))}
+      {address && need === 'up' && (
+        <FaqFix key={`faq ${address}`} orgId={orgId} url={address} keyword={query} />
+      )}
       {need === 'up' && <Compare orgId={orgId} url={address} query={query} />}
     </div>
   );

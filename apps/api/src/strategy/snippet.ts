@@ -84,13 +84,18 @@ const offers = (text: string) => {
   return OFFERS.filter((offer) => words.some((w) => offer.test(w)));
 };
 
-/** Keeps suggestions with a good length that mention nothing the page does not say. */
-export function cleanSnippet(raw: z.infer<typeof snippetSchema>, page: PageBrief) {
+/** Whether a sentence mentions nothing the page does not say. */
+export function supportedBy(page: PageBrief) {
   const allowed = [page.title, page.h1, ...page.headings, page.text];
   const offered = offers(allowed.join(' '));
-  const supported = (s: string) =>
+  return (s: string) =>
     findUnsupportedClaims({ s }, allowed).length === 0 &&
     offers(s).every((o) => offered.includes(o));
+}
+
+/** Keeps suggestions with a good length that mention nothing the page does not say. */
+export function cleanSnippet(raw: z.infer<typeof snippetSchema>, page: PageBrief) {
+  const supported = supportedBy(page);
   return {
     titles: usable('title', raw.titles.filter(supported)),
     descriptions: usable('meta', raw.descriptions.filter(supported)),
@@ -107,12 +112,12 @@ function mainHeadings(raw: string[]) {
   return [...seen.values()].slice(0, 3);
 }
 
-const escape = (s: string) =>
+export const escapeHtml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** The line to paste as the page's main heading. */
-export const headingTag = (heading: string) => `<h1>${escape(heading)}</h1>`;
+export const headingTag = (heading: string) => `<h1>${escapeHtml(heading)}</h1>`;
 
 /** The two lines to paste in the page's <head>. */
 export const snippetTags = (title: string, description: string) =>
-  `<title>${escape(title)}</title>\n<meta name="description" content="${escape(description)}">`;
+  `<title>${escapeHtml(title)}</title>\n<meta name="description" content="${escapeHtml(description)}">`;

@@ -96,6 +96,20 @@ export class StrategyController {
     return this.strategy.describePictures(orgId, req.user.id, input.website, input.language);
   }
 
+  /** Questions and answers for one page. Uses one AI generation. */
+  @Post('page-faq')
+  @RequirePermission('content:write')
+  faq(@Param('orgId') orgId: string, @Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    const input = parseBody(snippetInput, body);
+    return this.strategy.suggestFaq(
+      orgId,
+      req.user.id,
+      input.website,
+      input.language,
+      input.keyword,
+    );
+  }
+
   /** Which page of the website a search is about. Uses no AI generation. */
   @Post('find-page')
   @RequirePermission('content:write')
