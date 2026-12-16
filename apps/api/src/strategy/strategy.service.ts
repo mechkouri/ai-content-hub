@@ -37,7 +37,14 @@ import { findPage, sitemapUrls } from './find-page';
 import { comparePages } from './compare';
 import { blockedBots } from './robots';
 import { checkPage } from './page-check';
-import { buildSnippetPrompt, cleanSnippet, pageBrief, snippetSchema, snippetTags } from './snippet';
+import {
+  buildSnippetPrompt,
+  cleanSnippet,
+  pageBrief,
+  snippetSchema,
+  snippetTags,
+  headingTag,
+} from './snippet';
 import { auditPage, auditScore } from './site-audit';
 import { CheckedPage, combine, pickPages } from './site-crawl';
 
@@ -202,13 +209,15 @@ export class StrategyService {
         schema: snippetSchema,
       },
     );
-    const { titles, descriptions } = cleanSnippet(out.data, page);
+    const { titles, descriptions, headings } = cleanSnippet(out.data, page);
     return {
       url: loaded.finalUrl,
       current: page.title,
       titles,
       descriptions,
       tags: titles[0] && descriptions[0] ? snippetTags(titles[0], descriptions[0]) : null,
+      headings,
+      headingTag: headings[0] ? headingTag(headings[0]) : null,
     };
   }
 

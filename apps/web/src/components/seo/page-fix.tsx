@@ -10,6 +10,8 @@ interface Suggestion {
   titles: string[];
   descriptions: string[];
   tags: string | null;
+  headings?: string[];
+  headingTag?: string | null;
 }
 
 /** Turns a "title is wrong" finding into text the client can paste. */
@@ -17,11 +19,14 @@ export function PageFix({
   orgId,
   url,
   keyword,
+  heading,
 }: {
   orgId: string;
   url: string;
   /** The search the new title should answer. */
   keyword?: string;
+  /** The page needs a main heading rather than a title and description. */
+  heading?: boolean;
 }) {
   const { t, locale } = useI18n();
   const [busy, setBusy] = useState(false);
@@ -69,31 +74,32 @@ export function PageFix({
       </div>
     );
 
+  const titles = (heading ? result?.headings : result?.titles) ?? [];
+  const descriptions = (heading ? [] : result?.descriptions) ?? [];
+  const tags = (heading ? result?.headingTag : result?.tags) ?? null;
+
   return (
     <div className="mb-2 mt-1 break-normal" dir={locale === 'ar' ? 'rtl' : 'ltr'}>
       <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={ask}>
-        <Sparkles size={13} aria-hidden /> {busy ? t('fix.working') : t('fix.suggest')}
+        <Sparkles size={13} aria-hidden />{' '}
+        {busy ? t('fix.working') : t(heading ? 'fix.suggestH1' : 'fix.suggest')}
       </button>
       {error && <p className="mt-1 text-danger-ink">{error}</p>}
       {result && (
         <div className="mt-2 space-y-2 rounded-lg border border-line bg-surface p-3 text-slate-700">
-          {!result.titles.length && !result.descriptions.length && <p>{t('fix.none')}</p>}
-          {list(t('fix.titles'), result.titles)}
-          {list(t('fix.descriptions'), result.descriptions)}
-          {result.tags && (
+          {!titles.length && !descriptions.length && <p>{t('fix.none')}</p>}
+          {list(t(heading ? 'fix.headings' : 'fix.titles'), titles)}
+          {list(t('fix.descriptions'), descriptions)}
+          {tags && (
             <div>
-              <p className="font-semibold">{t('fix.paste')}</p>
+              <p className="font-semibold">{t(heading ? 'fix.pasteH1' : 'fix.paste')}</p>
               <pre
                 className="mt-1 overflow-x-auto whitespace-pre-wrap break-words rounded bg-slate-900 p-2 text-[11px] text-slate-100"
                 dir="ltr"
               >
-                {result.tags}
+                {tags}
               </pre>
-              <button
-                type="button"
-                className="btn-ghost btn-sm mt-1"
-                onClick={() => copy(result.tags!)}
-              >
+              <button type="button" className="btn-ghost btn-sm mt-1" onClick={() => copy(tags)}>
                 {copied ? t('seo.copied') : t('fix.copy')}
               </button>
             </div>

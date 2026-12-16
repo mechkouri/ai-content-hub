@@ -15,7 +15,7 @@ const TONE = {
 } as const;
 
 /** Problems the app can write a replacement for. */
-const FIXABLE = ['title', 'meta'];
+const FIXABLE = ['title', 'meta', 'h1'];
 
 function PageList({ urls, orgId, fix }: { urls: string[]; orgId?: string; fix?: string }) {
   return (
@@ -25,7 +25,7 @@ function PageList({ urls, orgId, fix }: { urls: string[]; orgId?: string; fix?: 
           <a href={u} target="_blank" rel="noreferrer noopener" className="hover:underline">
             {u}
           </a>
-          {orgId && <PageFix orgId={orgId} url={u} />}
+          {orgId && <PageFix orgId={orgId} url={u} heading={fix === 'h1'} />}
           {fix === 'canonical' && <CodeLines code={canonicalTag(u)} />}
         </li>
       ))}
