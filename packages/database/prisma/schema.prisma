@@ -51,6 +51,7 @@ model Organization {
   automationRules AutomationRule[]
   articlePlan     ArticlePlan?
   searchConnections SearchConnection[]
+  seoSaved          SeoSaved[]
 }
 
 enum ChannelProvider {
@@ -512,4 +513,16 @@ model SearchConnection {
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@unique([organizationId, provider])
+}
+
+/// The SEO page's data (search files, website check, plan), so it follows the account to any browser.
+model SeoSaved {
+  organizationId String       @db.Uuid
+  key            String
+  /// The text exactly as the browser keeps it.
+  value          String
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@id([organizationId, key])
 }

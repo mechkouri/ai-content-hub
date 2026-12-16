@@ -7,6 +7,7 @@ import { apiFetch, canWriteContent, ContentSummary, LANG_LABELS, Lang } from '@/
 import { useApp } from '@/lib/app-context';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
+import { keepSeo, useSeoSync } from '@/lib/use-seo-sync';
 import type { MessageKey } from '@/lib/i18n/messages';
 import { SearchData } from '@/components/seo/search-data';
 import { planSearches } from '@/lib/search-data';
@@ -63,6 +64,7 @@ export default function SeoPlanPage() {
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState('');
   const storageKey = `aich.seoPlan.${currentOrgId}`;
+  const synced = useSeoSync(currentOrgId);
 
   // The articles already written, to show how far the plan has gone.
   const [articles, setArticles] = useState<ContentSummary[]>([]);
@@ -82,7 +84,7 @@ export default function SeoPlanPage() {
     };
   }, [currentOrgId]);
 
-  // The last plan is kept in this browser, so leaving the page does not lose it.
+  // The last plan is kept, so leaving the page does not lose it.
   useEffect(() => {
     setPlan(null);
     const kept =
@@ -106,7 +108,7 @@ export default function SeoPlanPage() {
     } catch {
       /* a saved plan is a convenience only */
     }
-  }, [storageKey, currentOrgId]);
+  }, [storageKey, currentOrgId, synced]);
 
   async function create(e: FormEvent) {
     e.preventDefault();
@@ -142,11 +144,7 @@ export default function SeoPlanPage() {
         body: JSON.stringify(input),
       });
       setPlan(result);
-      try {
-        localStorage.setItem(storageKey, JSON.stringify({ input, plan: result }));
-      } catch {
-        /* a saved plan is a convenience only */
-      }
+      void keepSeo(currentOrgId ?? '', 'seoPlan', { input, plan: result });
     } catch (err) {
       setError(describeError(err));
     }
@@ -163,19 +161,13 @@ export default function SeoPlanPage() {
         body: JSON.stringify({ website: fullAddress(website) }),
       });
       setReport(checked);
-      setChanges(null);
-      try {
-        const key = siteKey(currentOrgId ?? '');
-        const saved = nextSite(
-          readSavedSite(localStorage.getItem(key)),
-          checked,
-          new Date().toISOString(),
-        );
-        setChanges(siteChanges(saved));
-        localStorage.setItem(key, JSON.stringify(saved));
-      } catch {
-        /* the full report then has no website part */
-      }
+      const saved = nextSite(
+        readSavedSite(localStorage.getItem(siteKey(currentOrgId ?? ''))),
+        checked,
+        new Date().toISOString(),
+      );
+      setChanges(siteChanges(saved));
+      void keepSeo(currentOrgId ?? '', 'siteReport', saved);
     } catch (err) {
       setCheckError(describeError(err));
     }
@@ -252,6 +244,7 @@ export default function SeoPlanPage() {
       {/* Every part stays in the page, so changing tab loses nothing that was typed or loaded. */}
       <div hidden={tab !== 'searches'}>
         <SearchData
+          key={synced}
           orgId={currentOrgId ?? ''}
           website={website}
           storageKey={`aich.searches.${currentOrgId}`}

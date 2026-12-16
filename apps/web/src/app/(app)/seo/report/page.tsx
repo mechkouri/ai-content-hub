@@ -9,6 +9,7 @@ import { useI18n } from '@/lib/i18n';
 import { dateLocaleOf, MessageKey } from '@/lib/i18n/messages';
 import { SearchRow } from '@/lib/search-data';
 import { buildReport, loadReport, siteChanges } from '@/lib/seo-report';
+import { useSeoSync } from '@/lib/use-seo-sync';
 
 const PAGES_SHOWN = 10;
 const ENGINE = { google: 'Google', bing: 'Bing' } as const;
@@ -35,9 +36,10 @@ export default function SeoReportPage() {
   const { currentOrgId } = useApp();
   const { t, locale } = useI18n();
   const [report, setReport] = useState<ReturnType<typeof buildReport> | null>(null);
+  const synced = useSeoSync(currentOrgId);
   useEffect(() => {
     if (currentOrgId) setReport(loadReport(currentOrgId, (key) => localStorage.getItem(key)));
-  }, [currentOrgId]);
+  }, [currentOrgId, synced]);
   if (!report) return <p className="text-muted">{t('common.loading')}</p>;
 
   const date = (value: string) => {
