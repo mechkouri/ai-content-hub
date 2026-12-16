@@ -3,11 +3,12 @@
 import { ArrowLeft, Printer } from 'lucide-react';
 import Link from 'next/link';
 import { ReactNode, useEffect, useState } from 'react';
+import { SiteChanges } from '@/components/seo/site-changes';
 import { useApp } from '@/lib/app-context';
 import { useI18n } from '@/lib/i18n';
 import { dateLocaleOf, MessageKey } from '@/lib/i18n/messages';
 import { SearchRow } from '@/lib/search-data';
-import { buildReport, loadReport } from '@/lib/seo-report';
+import { buildReport, loadReport, siteChanges } from '@/lib/seo-report';
 
 const PAGES_SHOWN = 10;
 const ENGINE = { google: 'Google', bing: 'Bing' } as const;
@@ -124,6 +125,7 @@ export default function SeoReportPage() {
               <p className="text-xs text-muted">
                 {t('strat.pagesChecked', { n: site.pages.length })} {date(report.site?.at ?? '')}
               </p>
+              <SiteChanges changes={siteChanges(report.site)} />
               {!site.hasSitemap && <p className="mt-2 text-sm">{t('strat.noSitemap')}</p>}
               {site.problems.length === 0 && site.duplicateTitles.length === 0 && (
                 <p className="mt-2 text-sm text-ok-ink">{t('strat.siteAllGood')}</p>

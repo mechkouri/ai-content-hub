@@ -33,6 +33,40 @@ export interface EngineList {
 export interface SavedSite {
   report: SiteReport;
   at: string;
+  /** The last check that gave a different result, to show what was fixed since. */
+  before?: { report: SiteReport; at: string };
+}
+
+const outcome = (r: SiteReport) => JSON.stringify([r.score, r.problems]);
+
+/** Checking again without any change keeps the comparison that is already there. */
+export function nextSite(old: SavedSite | null, report: SiteReport, at: string): SavedSite {
+  if (!old || old.report.url !== report.url) return { report, at };
+  const before =
+    outcome(old.report) === outcome(report) ? old.before : { report: old.report, at: old.at };
+  return before ? { report, at, before } : { report, at };
+}
+
+/** Pages fixed and new problems, counted only on pages that both checks read. */
+export function siteChanges(saved: SavedSite | null) {
+  if (!saved?.before) return null;
+  const { report, before } = saved;
+  const read = new Set(report.pages.map((p) => p.url));
+  const both = new Set(before.report.pages.map((p) => p.url).filter((url) => read.has(url)));
+  const gone = (from: SiteReport, to: SiteReport) =>
+    from.problems
+      .map((p) => {
+        const still = new Set(to.problems.find((q) => q.id === p.id)?.pages);
+        return { id: p.id, pages: p.pages.filter((u) => both.has(u) && !still.has(u)).length };
+      })
+      .filter((p) => p.pages > 0);
+  return {
+    was: before.report.score,
+    now: report.score,
+    at: before.at,
+    fixed: gone(before.report, report),
+    added: gone(report, before.report),
+  };
 }
 
 export const siteKey = (orgId: string) => `aich.siteReport.${orgId}`;
