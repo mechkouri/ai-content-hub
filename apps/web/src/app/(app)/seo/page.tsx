@@ -10,7 +10,7 @@ import { useI18n } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
 import { SearchData } from '@/components/seo/search-data';
 import { planSearches } from '@/lib/search-data';
-import { readSavedSite, siteKey } from '@/lib/seo-report';
+import { nextSite, readSavedSite, siteChanges, siteKey } from '@/lib/seo-report';
 import { SiteReport } from '@/components/seo/site-report';
 import { Strategies } from '@/components/seo/strategies';
 import { ContentCalendar } from '@/components/seo/content-calendar';
@@ -59,6 +59,7 @@ export default function SeoPlanPage() {
   const [error, setError] = useState('');
   const [copied, setCopied] = useState('');
   const [report, setReport] = useState<Report | null>(null);
+  const [changes, setChanges] = useState<ReturnType<typeof siteChanges>>(null);
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState('');
   const storageKey = `aich.seoPlan.${currentOrgId}`;
@@ -84,11 +85,12 @@ export default function SeoPlanPage() {
   // The last plan is kept in this browser, so leaving the page does not lose it.
   useEffect(() => {
     setPlan(null);
-    setReport(
+    const kept =
       typeof window === 'undefined'
         ? null
-        : (readSavedSite(localStorage.getItem(siteKey(currentOrgId ?? '')))?.report ?? null),
-    );
+        : readSavedSite(localStorage.getItem(siteKey(currentOrgId ?? '')));
+    setReport(kept?.report ?? null);
+    setChanges(siteChanges(kept));
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
       if (saved?.plan?.articles) {
@@ -161,9 +163,16 @@ export default function SeoPlanPage() {
         body: JSON.stringify({ website: fullAddress(website) }),
       });
       setReport(checked);
+      setChanges(null);
       try {
-        const at = new Date().toISOString();
-        localStorage.setItem(siteKey(currentOrgId ?? ''), JSON.stringify({ report: checked, at }));
+        const key = siteKey(currentOrgId ?? '');
+        const saved = nextSite(
+          readSavedSite(localStorage.getItem(key)),
+          checked,
+          new Date().toISOString(),
+        );
+        setChanges(siteChanges(saved));
+        localStorage.setItem(key, JSON.stringify(saved));
       } catch {
         /* the full report then has no website part */
       }
@@ -387,7 +396,9 @@ export default function SeoPlanPage() {
           </p>
         )}
 
-        {report && currentOrgId && <SiteReport report={report} orgId={currentOrgId} />}
+        {report && currentOrgId && (
+          <SiteReport report={report} orgId={currentOrgId} changes={changes} />
+        )}
 
         {plan && (
           <>

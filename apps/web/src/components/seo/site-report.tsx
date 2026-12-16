@@ -5,9 +5,11 @@ import { PageFix } from '@/components/seo/page-fix';
 import { BusinessSchemaForm, CodeLines } from '@/components/seo/paste-fix';
 import { canonicalTag } from '@/lib/site-fixes';
 import { Download } from 'lucide-react';
+import { SiteChanges } from '@/components/seo/site-changes';
 import { useI18n } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
 import { reportToCsv, SiteReport as Report } from '@/lib/seo-plan';
+import type { siteChanges } from '@/lib/seo-report';
 
 const TONE = {
   1: 'bg-red-100 text-red-800',
@@ -36,7 +38,15 @@ function PageList({ urls, orgId, fix }: { urls: string[]; orgId?: string; fix?: 
 }
 
 /** What is wrong across the pages that were checked, most important first. */
-export function SiteReport({ report, orgId }: { report: Report; orgId: string }) {
+export function SiteReport({
+  report,
+  orgId,
+  changes,
+}: {
+  report: Report;
+  orgId: string;
+  changes: ReturnType<typeof siteChanges>;
+}) {
   const { t } = useI18n();
 
   function download() {
@@ -68,6 +78,8 @@ export function SiteReport({ report, orgId }: { report: Report; orgId: string })
           <span className="text-sm font-normal text-muted">/100</span>
         </p>
       </div>
+
+      <SiteChanges changes={changes} />
 
       {(report.problems.length > 0 || report.duplicateTitles.length > 0) && (
         <button type="button" className="btn-ghost btn-sm mt-3" onClick={download}>
