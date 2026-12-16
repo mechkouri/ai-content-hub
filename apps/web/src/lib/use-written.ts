@@ -8,7 +8,7 @@ import { addWritten, readWritten, writtenKey } from './written';
 /** A written result that is still there after leaving the page, here and on another computer. */
 export function useWritten<T>(
   orgId: string,
-  kind: 'title' | 'heading' | 'faq',
+  kind: 'title' | 'heading' | 'faq' | 'links',
   url: string,
   locale: string,
   keyword?: string,

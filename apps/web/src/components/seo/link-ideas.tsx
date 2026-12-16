@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { apiFetch } from '@/lib/api';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
+import { useWritten } from '@/lib/use-written';
 import { CodeLines } from './paste-fix';
 
 interface Result {
@@ -17,7 +18,7 @@ interface Result {
 export function LinkIdeas({ orgId, url, query }: { orgId: string; url: string; query: string }) {
   const { t, locale } = useI18n();
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<Result | null>(null);
+  const [result, setResult] = useWritten<Result>(orgId, 'links', url, locale, query);
   const [error, setError] = useState('');
 
   async function ask() {

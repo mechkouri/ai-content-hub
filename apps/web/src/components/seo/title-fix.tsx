@@ -8,6 +8,7 @@ import { PageFix } from './page-fix';
 import { FaqFix } from './faq-fix';
 import { LinkIdeas } from './link-ideas';
 import { Compare } from './compare';
+import { CopyChanges } from './copy-changes';
 
 const fullAddress = (s: string) => (/^https?:\/\//i.test(s) ? s : `https://${s}`);
 
@@ -125,6 +126,7 @@ export function TitleFix({
           </Step>
         </ol>
       )}
+      {address && <CopyChanges key={address} orgId={orgId} url={address} query={query} />}
     </div>
   );
 }
