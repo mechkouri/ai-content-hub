@@ -9,6 +9,7 @@ export const SEO_KEYS = [
   'searches.bing.changed',
   'siteReport',
   'seoPlan',
+  'written',
 ] as const;
 export type SeoKey = (typeof SEO_KEYS)[number];
 

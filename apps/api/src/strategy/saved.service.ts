@@ -9,6 +9,7 @@ const KEYS = [
   'searches.bing.changed',
   'siteReport',
   'seoPlan',
+  'written',
 ] as const;
 
 export const savedInput = z.object({ key: z.enum(KEYS), value: z.string().max(900_000) });
