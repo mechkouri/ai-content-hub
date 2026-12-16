@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { apiFetch } from '@/lib/api';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
+import { cutForSearch, searchAddress } from '@/lib/search-preview';
 import { useWritten } from '@/lib/use-written';
 
 interface Suggestion {
@@ -96,6 +97,18 @@ export function PageFix({
           {!titles.length && !descriptions.length && <p>{t('fix.none')}</p>}
           {list(t(heading ? 'fix.headings' : 'fix.titles'), titles)}
           {list(t('fix.descriptions'), descriptions)}
+          {!!titles.length && !!descriptions.length && (
+            <div>
+              <p className="font-semibold">{t('fix.preview')}</p>
+              <div className="mt-1 max-w-xl rounded-lg border border-line bg-white p-3" dir="auto">
+                <p className="truncate text-xs text-muted" dir="ltr">
+                  {searchAddress(url)}
+                </p>
+                <p className="text-lg leading-snug text-[#1a0dab]">{cutForSearch(titles[0], 60)}</p>
+                <p className="text-sm text-slate-600">{cutForSearch(descriptions[0], 155)}</p>
+              </div>
+            </div>
+          )}
           {tags && (
             <div>
               <p className="font-semibold">{t(heading ? 'fix.pasteH1' : 'fix.paste')}</p>
