@@ -257,7 +257,7 @@ export function SearchData({
                   const done = writtenArticle({ title: r.query, keyword: r.query }, articles);
                   return (
                     <li key={r.query} className="flex flex-wrap items-center gap-3 py-3">
-                      <div className="min-w-0 flex-1">
+                      <div className="w-full min-w-0 sm:w-auto sm:flex-1">
                         <p className="font-medium">
                           <bdi>{r.query}</bdi>
                         </p>
