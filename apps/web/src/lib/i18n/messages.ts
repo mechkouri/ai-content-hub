@@ -1035,6 +1035,7 @@ export const en = {
   'all.how': 'Send them to the person who edits your website.',
   'all.nothing': 'Nothing written yet. Write a heading, questions or find links first.',
   'all.page': 'Page',
+  'gsc.checkChange': 'Check my page',
   'seoTab.searches': 'My searches',
   'seoTab.plan': 'Plan',
   'seoTab.calendar': 'Calendar',
@@ -2876,6 +2877,7 @@ export const fr: Messages = {
   'all.nothing':
     'Rien n’est encore écrit. Écrivez d’abord un titre, des questions ou cherchez des liens.',
   'all.page': 'Page',
+  'gsc.checkChange': 'Vérifier ma page',
   'seoTab.searches': 'Mes recherches',
   'seoTab.plan': 'Plan',
   'seoTab.calendar': 'Calendrier',
@@ -4684,6 +4686,7 @@ export const ar: Messages = {
   'all.how': 'أرسلها إلى من يعدّل موقعك.',
   'all.nothing': 'لم يُكتب شيء بعد. اكتب عنوانا أو أسئلة أو ابحث عن روابط أولا.',
   'all.page': 'الصفحة',
+  'gsc.checkChange': 'افحص صفحتي',
   'seoTab.searches': 'عمليات بحثي',
   'seoTab.plan': 'الخطة',
   'seoTab.calendar': 'التقويم',
