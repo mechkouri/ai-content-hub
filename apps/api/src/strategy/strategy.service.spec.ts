@@ -207,6 +207,18 @@ describe('the page behind a search', () => {
     expect(ai.generateJson).not.toHaveBeenCalled();
   });
 
+  it('asks for the sitemap a second time when the first answer is lost', async () => {
+    const { service } = make(html);
+    const sitemaps = jest
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue('<urlset><loc>https://a.example/fiche-de-reception/</loc></urlset>');
+    Object.assign(service, { sitemaps });
+    expect(await service.pageFor('https://a.example', 'fiche de reception')).toEqual({
+      url: 'https://a.example/fiche-de-reception/',
+    });
+  });
+
   it('falls back to the links of the home page, and may find nothing', async () => {
     const { service } = make(html);
     expect(await service.pageFor('https://a.example', 'contact')).toEqual({

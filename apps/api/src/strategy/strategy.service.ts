@@ -217,12 +217,17 @@ export class StrategyService {
     return { url: found };
   }
 
+  /** One lost answer must not read as "this site has no such page", so ask twice. */
+  private async sitemap(url: string) {
+    return (await this.sitemaps(url)) ?? (await this.sitemaps(url)) ?? '';
+  }
+
   private async sitemapPages(origin: string) {
-    const first = sitemapUrls((await this.sitemaps(origin)) ?? '');
+    const first = sitemapUrls(await this.sitemap(origin));
     const pages = [...first.pages];
     // Bigger sites list their sitemaps first (WordPress does): read the ones on the same site.
     for (const map of first.maps.filter((m) => m.startsWith(`${origin}/`)).slice(0, MORE_MAPS)) {
-      pages.push(...sitemapUrls((await this.sitemaps(map)) ?? '').pages);
+      pages.push(...sitemapUrls(await this.sitemap(map)).pages);
     }
     return pages.filter((u) => u.startsWith(`${origin}/`));
   }

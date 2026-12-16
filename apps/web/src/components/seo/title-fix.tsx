@@ -41,13 +41,16 @@ export function TitleFix({
   const { t } = useI18n();
   const [url, setUrl] = useState('');
   const [looking, setLooking] = useState(!!website.trim());
-  const [missing, setMissing] = useState(false);
+  const [missing, setMissing] = useState<'' | 'none' | 'failed'>('');
+  const [tries, setTries] = useState(0);
   const [foundUrl, setFound] = useState('');
 
   useEffect(() => {
     const site = website.trim();
     if (!site) return;
     let stale = false;
+    setLooking(true);
+    setMissing('');
     apiFetch<{ url: string | null }>(`/organizations/${orgId}/seo/find-page`, {
       method: 'POST',
       body: JSON.stringify({ website: fullAddress(site), query }),
@@ -57,10 +60,10 @@ export function TitleFix({
         // What the person typed while waiting wins.
         setUrl((typed) => typed || found.url || '');
         setFound(found.url ?? '');
-        setMissing(!found.url);
+        setMissing(found.url ? '' : 'none');
       })
       .catch(() => {
-        if (!stale) setMissing(true);
+        if (!stale) setMissing('failed');
       })
       .finally(() => {
         if (!stale) setLooking(false);
@@ -68,7 +71,7 @@ export function TitleFix({
     return () => {
       stale = true;
     };
-  }, [orgId, website, query]);
+  }, [orgId, website, query, tries]);
 
   const address = url.trim() ? fullAddress(url.trim()) : '';
 
@@ -86,7 +89,14 @@ export function TitleFix({
         />
       </label>
       {looking && <p className="mt-1 text-xs text-muted">{t('gsc.finding')}</p>}
-      {missing && !url && <p className="mt-1 text-xs text-muted">{t('gsc.noPage')}</p>}
+      {missing && !url && (
+        <p className="mt-1 text-xs text-muted">
+          {t(missing === 'failed' ? 'gsc.lookFailed' : 'gsc.noPage')}{' '}
+          <button type="button" className="underline" onClick={() => setTries((n) => n + 1)}>
+            {t('problem.retry')}
+          </button>
+        </p>
+      )}
       {need === 'title' ? (
         address && <PageFix key={address} orgId={orgId} url={address} keyword={query} />
       ) : (
