@@ -1037,6 +1037,7 @@ export const en = {
   'gsc.fix': 'Fix it',
   'gsc.page': 'Your page for this search',
   'gsc.finding': 'Looking for your page…',
+  'gsc.lookFailed': 'We could not look for your page. Paste its address, or try again.',
   'gsc.noPage':
     'No page found for this search. Paste its address, or write an article in the Plan tab.',
   'gsc.since': 'Changes since {date}',
@@ -2872,6 +2873,7 @@ export const fr: Messages = {
   'gsc.fix': 'Corriger',
   'gsc.page': 'Votre page pour cette recherche',
   'gsc.finding': 'Recherche de votre page…',
+  'gsc.lookFailed': 'La recherche de votre page a échoué. Collez son adresse, ou réessayez.',
   'gsc.noPage':
     'Aucune page trouvée pour cette recherche. Collez son adresse, ou écrivez un article depuis l’onglet Plan.',
   'gsc.since': 'Changements depuis le {date}',
@@ -4675,6 +4677,7 @@ export const ar: Messages = {
   'gsc.fix': 'أصلحه',
   'gsc.page': 'صفحتك لهذا البحث',
   'gsc.finding': 'جارٍ البحث عن صفحتك…',
+  'gsc.lookFailed': 'تعذر البحث عن صفحتك. الصق عنوانها، أو حاول مرة أخرى.',
   'gsc.noPage': 'لم نجد صفحة لهذا البحث. الصق عنوانها، أو اكتب مقالاً من تبويب الخطة.',
   'gsc.since': 'التغيّرات منذ {date}',
   'gsc.sinceLast': 'التغيّرات منذ الملف السابق',
