@@ -110,6 +110,14 @@ export class StrategyController {
     );
   }
 
+  /** Where on the same site to add a link to a page. No AI. */
+  @Post('internal-links')
+  @RequirePermission('content:write')
+  links(@Body() body: unknown) {
+    const input = parseBody(pageInput, body);
+    return this.strategy.internalLinks(input.website, input.query);
+  }
+
   /** Which page of the website a search is about. Uses no AI generation. */
   @Post('find-page')
   @RequirePermission('content:write')

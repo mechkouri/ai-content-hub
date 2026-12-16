@@ -39,6 +39,7 @@ import { safeFetchImage } from '../sources/safe-fetch';
 import { altPrompt, altSchema, altTag, cleanAlt, picturesWithoutAlt } from './alt-text';
 import { buildFaqPrompt, cleanFaq, faqBlock, faqSchema } from './faq';
 import { findPage, sitemapUrls } from './find-page';
+import { linkChance, pageKey } from './internal-links';
 import { comparePages } from './compare';
 import { blockedBots } from './robots';
 import { checkPage } from './page-check';
@@ -71,6 +72,8 @@ export const defaultSitemapFetcher: SitemapFetcher = async (from) => {
 
 /** The home page plus this many others: enough to see patterns without loading the client's site much. */
 const MORE_PAGES = 9;
+/** Pages read when looking for places to link from. */
+const LINK_PAGES = 25;
 /** Sitemaps read from a sitemap index when looking for one page. */
 const MORE_MAPS = 5;
 /** A slow website must not keep the request open for minutes. */
@@ -208,17 +211,52 @@ export class StrategyService {
   /** The website's page a search is about: from its sitemap, else from its home page links. No AI. */
   async pageFor(website: string, query: string) {
     const home = await this.load(website);
-    const origin = new URL(home.finalUrl).origin;
+    const found =
+      findPage(query, await this.sitemapPages(new URL(home.finalUrl).origin)) ??
+      findPage(query, pickPages(home.finalUrl, home.body, null, 200));
+    return { url: found };
+  }
+
+  private async sitemapPages(origin: string) {
     const first = sitemapUrls((await this.sitemaps(origin)) ?? '');
     const pages = [...first.pages];
     // Bigger sites list their sitemaps first (WordPress does): read the ones on the same site.
     for (const map of first.maps.filter((m) => m.startsWith(`${origin}/`)).slice(0, MORE_MAPS)) {
       pages.push(...sitemapUrls((await this.sitemaps(map)) ?? '').pages);
     }
-    const sameSite = pages.filter((u) => u.startsWith(`${origin}/`));
-    const found =
-      findPage(query, sameSite) ?? findPage(query, pickPages(home.finalUrl, home.body, null, 200));
-    return { url: found };
+    return pages.filter((u) => u.startsWith(`${origin}/`));
+  }
+
+  /** Other pages of the same site that speak of a search without linking to the page for it. No AI. */
+  async internalLinks(target: string, query: string) {
+    const started = Date.now();
+    const home = await this.load(new URL(target).origin);
+    const listed = await this.sitemapPages(new URL(home.finalUrl).origin);
+    const addresses = new Map(
+      [home.finalUrl, ...listed, ...pickPages(home.finalUrl, home.body, null, 100)]
+        .filter((u) => pageKey(u) !== pageKey(target))
+        .map((u) => [pageKey(u), u]),
+    );
+    const suggestions: { url: string; title: string; sentence: string }[] = [];
+    let checked = 0;
+    let linking = 0;
+    for (const url of [...addresses.values()].slice(0, LINK_PAGES)) {
+      if (Date.now() - started > TIME_BUDGET_MS) break;
+      let page: FetchedPage;
+      try {
+        page = url === home.finalUrl ? home : await this.load(url);
+      } catch (e) {
+        if (e instanceof BadRequestException || e instanceof UnprocessableEntityException) continue;
+        throw e;
+      }
+      checked++;
+      const { linked, sentence } = linkChance(page.body, page.finalUrl, target, query);
+      if (linked) linking++;
+      else if (sentence) {
+        suggestions.push({ url: page.finalUrl, title: pageBrief(page.body).title, sentence });
+      }
+    }
+    return { checked, linking, suggestions: suggestions.slice(0, 5) };
   }
 
   /** What one page is missing for one search. No AI. */
