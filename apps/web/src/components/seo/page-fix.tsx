@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { apiFetch } from '@/lib/api';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
+import { useWritten } from '@/lib/use-written';
 
 interface Suggestion {
   titles: string[];
@@ -30,7 +31,13 @@ export function PageFix({
 }) {
   const { t, locale } = useI18n();
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<Suggestion | null>(null);
+  const [result, setResult] = useWritten<Suggestion>(
+    orgId,
+    heading ? 'heading' : 'title',
+    url,
+    locale,
+    keyword,
+  );
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
 
