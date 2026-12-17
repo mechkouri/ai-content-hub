@@ -87,6 +87,7 @@ export function CreateFlow({
   // A subject picked on another page, still waiting to be filled in from the person's own material.
   const toFill = useRef<{ topic: string; instructions: string } | null>(null);
   const [filled, setFilled] = useState('');
+  const [ownDetails, setOwnDetails] = useState(false);
   // Read by the article page when it adds the pictures of a new article.
   const [picturesFrom, setPicturesFrom] = usePictureSource();
 
@@ -362,7 +363,20 @@ export function CreateFlow({
 
         {filled && (
           <p role="status" className="rounded-lg bg-brand-soft p-3 text-sm" dir="auto">
-            {t('create.filled', { name: filled })}
+            {t('create.filled', { name: filled })}{' '}
+            <button
+              type="button"
+              className="font-semibold underline"
+              disabled={busy}
+              onClick={() => {
+                setFilled('');
+                setText('');
+                setMode('write');
+                setOwnDetails(true);
+              }}
+            >
+              {t('create.ownDetails')}
+            </button>
           </p>
         )}
 
@@ -374,7 +388,9 @@ export function CreateFlow({
               rows={6}
               maxLength={50000}
               dir="auto"
-              placeholder={t('qc.placeholder')}
+              placeholder={
+                ownDetails ? t('create.ownAsk', { topic: topicTitle }) : t('qc.placeholder')
+              }
               value={text}
               onChange={(e) => setText(e.target.value)}
               disabled={busy}

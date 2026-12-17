@@ -259,6 +259,9 @@ export const en = {
   'posted.on': 'Posted on {date}',
   'posted.undo': 'Not posted after all',
   'create.filled': 'Filled in for you from: {name}. Press “Create my draft”.',
+  'create.ownDetails': 'Add my own details instead',
+  'create.ownAsk':
+    'Tell us what you know about “{topic}”: what you offer, how you do it, prices, advice…',
   'next.all': 'All',
   'next.draft': 'To finish',
   'next.review': 'Waiting for approval',
@@ -2143,6 +2146,9 @@ export const fr: Messages = {
   'posted.on': 'Publié le {date}',
   'posted.undo': 'Finalement non publié',
   'create.filled': 'Rempli pour vous à partir de : {name}. Cliquez sur « Créer mon brouillon ».',
+  'create.ownDetails': 'Ajouter plutôt mes propres informations',
+  'create.ownAsk':
+    'Dites-nous ce que vous savez sur « {topic} » : ce que vous proposez, comment vous faites, les prix, vos conseils…',
   'next.all': 'Tout',
   'next.draft': 'À terminer',
   'next.review': 'En attente d’approbation',
@@ -4071,6 +4077,8 @@ export const ar: Messages = {
   'posted.on': 'نُشر في {date}',
   'posted.undo': 'لم يُنشر بعد',
   'create.filled': 'تمت التعبئة لك من: {name}. اضغط على زر إنشاء المسودة.',
+  'create.ownDetails': 'أضيف معلوماتي الخاصة بدلاً من ذلك',
+  'create.ownAsk': 'أخبرنا بما تعرفه عن «{topic}»: ما تقدمه، وكيف تعمل، والأسعار، ونصائحك…',
   'next.all': 'الكل',
   'next.draft': 'للإكمال',
   'next.review': 'في انتظار الموافقة',
