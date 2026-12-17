@@ -52,4 +52,9 @@ describe('filling the form for a new article', () => {
     expect(fillFor('boulangerie', [], null)).toBeNull();
     expect(fillFor('boulangerie', [], 'not an address')).toBeNull();
   });
+
+  it('always takes back the details the person wrote for that very subject', () => {
+    const own = [...docs, doc('other', 'Lait cru et lait frais'), doc('mine', 'Tri du lait')];
+    expect(fillFor('  tri du LAIT ', own, null)).toEqual({ sourceId: 'mine' });
+  });
 });

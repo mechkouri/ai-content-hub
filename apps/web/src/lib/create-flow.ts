@@ -145,6 +145,10 @@ export function fillFor(
   website: string | null,
 ): { sourceId: string } | { link: string } | null {
   const usable = docs.filter((d) => d._count.facts > 0);
+  // Details the person wrote for this very subject are saved under its name.
+  const name = (s: string) => plain(s).replace(/\s+/g, ' ').trim();
+  const own = usable.find((d) => name(d.title) === name(topic.slice(0, 150)));
+  if (own) return { sourceId: own.id };
   const wanted = words(topic);
   let best: { id: string; shared: number } | null = null;
   for (const d of usable) {
