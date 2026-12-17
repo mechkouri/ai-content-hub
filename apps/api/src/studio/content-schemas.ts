@@ -224,6 +224,14 @@ export const ARTICLE_WORD_TARGET: Record<(typeof LENGTHS)[number], number> = {
   long: 1200,
 };
 
+/** A natural article is still a full article: search engines and SEO plugins want real depth. */
+const NATURAL_MIN_WORDS = 900;
+
+export function articleTarget(o: { length: (typeof LENGTHS)[number]; voice?: 'natural' }) {
+  const target = ARTICLE_WORD_TARGET[o.length];
+  return o.voice === 'natural' ? Math.max(target, NATURAL_MIN_WORDS) : target;
+}
+
 export function titleOf(kind: Kind, content: any): string {
   const raw: string =
     kind === 'ARTICLE' ? content.h1 : kind === 'INSTAGRAM' ? content.caption : content.postText;
