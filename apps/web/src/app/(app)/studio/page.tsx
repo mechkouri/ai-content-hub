@@ -20,6 +20,7 @@ import { pieceBadge } from '@/lib/create-flow';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
 import { matchesSearch } from '@/lib/quick-create';
+import { sameTitleIds } from '@/lib/same-title';
 import { Stage, stageCounts, stageOf } from '@/lib/stages';
 
 /** Search and filters only help once the list no longer fits at a glance. */
@@ -63,6 +64,7 @@ export default function StudioPage() {
       (!stage || stageOf(p) === stage),
   );
   const filters = (pieces?.length ?? 0) >= FILTERS_FROM;
+  const twins = sameTitleIds(pieces ?? []);
 
   return (
     <div className="space-y-4">
@@ -160,6 +162,9 @@ export default function StudioPage() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
+                    {twins.has(p.id) && (
+                      <span className="text-xs text-amber-700">{t('studio.sameTitle')}</span>
+                    )}
                     {p.warnings.length > 0 && (
                       <span className="text-xs text-amber-700">
                         {t('studio.toCheck', { n: p.warnings.length })}
