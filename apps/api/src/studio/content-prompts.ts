@@ -1,4 +1,10 @@
-import { ARTICLE_WORD_TARGET, GenerationOptions, Kind, Language } from './content-schemas';
+import {
+  ARTICLE_WORD_TARGET,
+  articleTarget,
+  GenerationOptions,
+  Kind,
+  Language,
+} from './content-schemas';
 
 export const LANGUAGE_NAME: Record<Language, string> = {
   fr: 'French',
@@ -59,7 +65,12 @@ const NATURAL_VOICE = `WRITE EXACTLY LIKE A PERSON WHO DOES THIS JOB AND IS TALK
 - The conclusion gives one piece of advice or a next step; it does not sum up.
 - FAQ: 0 to 3 questions, only when the answer is something the article has not already said.
 - Put the focus keyword in the first 100 words, inside a natural sentence.
-- The text may be short. A short honest article is better than a long one that repeats itself.`;
+- Get the length from a new angle in every section, never from repeating: the reader's daily problems, mistakes people make, how to choose, doubts and honest answers, a small everyday scene. This is general common sense about the reader's work, with no numbers, laws, names or claims about the business that the facts do not give.
+ON-PAGE SEO (what Rank Math and similar tools check), without breaking the natural voice:
+- Put the focus keyword near the start of seoTitle, and in the first sentences of the introduction.
+- Use it in at least one H2 heading and in imageAltText.
+- Keep paragraphs under 100 words, so the page is easy to read on a phone.
+- Write 5 to 7 sections.`;
 
 const ANSWER_ENGINE = `ANSWER-ENGINE (AEO) AND AI-SEARCH (GEO) STRUCTURE:
 - Open the introduction with the direct answer to the main question in one or two sentences, then say what the article covers.
@@ -84,7 +95,7 @@ const SPECS: Record<
   ARTICLE: (o) => ({
     role: `Write a website article optimised for search engines and readers. ${
       o.voice === 'natural'
-        ? `LENGTH: aim for about ${ARTICLE_WORD_TARGET[o.length]} words in the article body, and stop earlier rather than repeat yourself.`
+        ? `LENGTH: the article body (introduction + sections + conclusion + FAQ answers) must be AT LEAST ${articleTarget(o)} words.`
         : `LENGTH: the article body (introduction + sections + conclusion + FAQ answers) must be AT LEAST ${ARTICLE_WORD_TARGET[o.length]} words and no more than ${Math.round(ARTICLE_WORD_TARGET[o.length] * 1.4)}. Do not stop early: develop each section with full paragraphs, using only the verified facts and general explanation that adds no new facts.`
     }
 SEO guidance: seoTitle 30-60 characters; metaDescription 120-155 characters (never more than 155) and compelling; one H1 (h1); a short informative introduction; 2-6 sections with clear H2 headings (use subsections as H3 only when helpful); a conclusion; a useful FAQ (3-5 questions answered ONLY from the facts; if the facts do not answer a question, do not ask it); internal link suggestions are TOPICS the website could link to (never URLs).${o.primaryKeyword ? ` The exact phrase "${o.primaryKeyword}" MUST appear in each of: seoTitle, metaDescription, h1 and the introduction (keep it natural), and the slug should contain its words. Do not stuff it: after those places use it at most 2 more times in the whole article, and elsewhere say it naturally in other words.` : ''}
@@ -103,7 +114,8 @@ ${SOURCES_RULE}`,
   "imageAltText": string,
   "structuredData": { "type": "Article" | "NewsArticle" | "Event" | "FAQPage" | "EducationalOccupationalProgram" | "JobPosting" | "Other", "notes": string }
 }`,
-    maxTokens: o.length === 'long' ? 4500 : o.length === 'short' ? 2200 : 3200,
+    maxTokens:
+      o.voice === 'natural' || o.length === 'long' ? 4500 : o.length === 'short' ? 2200 : 3200,
   }),
   INSTAGRAM: (o) => ({
     role: `Write an Instagram post. Caption length: ${LENGTH_WORDS[o.length]}. Open with a strong first line (the hook, visible before "more"), use short lines, add a clear call to action, and use emojis sparingly and only if they fit the tone. Provide 5-12 relevant hashtags (no spaces, mix broad and specific). If the content suits a carousel, provide 4-8 slides with a short headline and a one-sentence body each (otherwise an empty array). Also describe the best image or cover visual.`,

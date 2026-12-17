@@ -1,5 +1,5 @@
 import { imageBlocksIn, removeImages, stripInline } from '../common/inline';
-import { ARTICLE_WORD_TARGET, ArticleContent, articleWordCount, slugify } from './content-schemas';
+import { articleTarget, ArticleContent, articleWordCount, slugify } from './content-schemas';
 
 export interface ClaimWarning {
   type: 'number' | 'url' | 'email';
@@ -158,6 +158,7 @@ export function seoChecks(
   opts: {
     primaryKeyword?: string;
     length: 'short' | 'medium' | 'long';
+    voice?: 'natural';
     /** The organization's website: with it, links really in the text are counted instead of link ideas. */
     websiteUrl?: string | null;
   },
@@ -188,7 +189,7 @@ export function seoChecks(
   );
 
   const wc = articleWordCount(a);
-  const target = ARTICLE_WORD_TARGET[opts.length];
+  const target = articleTarget(opts);
   checks.push(
     make(
       'word-count',

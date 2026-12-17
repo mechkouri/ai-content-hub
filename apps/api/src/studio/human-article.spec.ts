@@ -132,9 +132,18 @@ describe('the natural voice, for text that reads as written by a person', () => 
     expect(natural()).toMatch(/very short sentences/i);
   });
 
-  it('says each thing once instead of padding to a length', () => {
+  it('is a full-length article that grows by new angles, not by repeating', () => {
+    expect(natural()).toMatch(/at least 900 words/i);
+    expect(natural()).toMatch(/new angle/i);
     expect(natural()).toMatch(/say each fact only once/i);
-    expect(natural()).not.toMatch(/must be AT LEAST/i);
+    expect(natural()).not.toMatch(/may be short/i);
+  });
+
+  it('follows the on-page checks SEO plugins such as Rank Math look for', () => {
+    expect(natural()).toMatch(/first sentences of the introduction/i);
+    expect(natural()).toMatch(/at least one H2 heading/i);
+    expect(natural()).toMatch(/imageAltText/);
+    expect(natural()).toMatch(/under 100 words/i);
   });
 
   it('leaves out the repetitive blocks that read as machine-made', () => {

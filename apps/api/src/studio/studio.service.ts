@@ -42,7 +42,7 @@ import {
 } from './content-guard';
 import { PromptContext, buildPrompt, buildTranslationPrompt } from './content-prompts';
 import {
-  ARTICLE_WORD_TARGET,
+  articleTarget,
   ArticleContent,
   articleWordCount,
   GenerationOptions,
@@ -127,7 +127,11 @@ export class StudioService {
     first: T,
     options: GenerationOptions,
   ): Promise<T> {
-    const target = ARTICLE_WORD_TARGET[options.length];
+    const target = articleTarget(options);
+    const how =
+      options.voice === 'natural'
+        ? 'add sections that each bring a new angle for the reader. Do not repeat anything already said'
+        : 'develop every section with full paragraphs and add useful general explanation';
     const words = (r: T) => {
       try {
         return articleWordCount(r.data.content as ArticleContent);
@@ -142,7 +146,7 @@ export class StudioService {
         { orgId, userId },
         {
           ...request,
-          prompt: `${request.prompt}\n\nIMPORTANT: your previous draft had only ${firstWords} words, but the article body must be AT LEAST ${target} words. Write the complete article again, longer: develop every section with full paragraphs and add useful general explanation (no new facts, dates, numbers or links).`,
+          prompt: `${request.prompt}\n\nIMPORTANT: your previous draft had only ${firstWords} words, but the article body must be AT LEAST ${target} words. Write the complete article again, longer: ${how} (no new facts, dates, numbers or links).`,
         },
       )) as unknown as T;
       return words(second) > firstWords ? second : first;
@@ -302,6 +306,7 @@ export class StudioService {
     const checks = seoChecks(piece.content as ArticleContent, {
       primaryKeyword: opts.primaryKeyword,
       length: opts.length ?? 'medium',
+      voice: opts.voice,
       websiteUrl: await this.websiteOf(piece.organizationId),
     });
     return { piece, seoChecks: checks, seoScore: seoScore(checks) };
@@ -362,8 +367,7 @@ export class StudioService {
       schema: generationEnvelope(dto.kind),
     };
     let out = await this.ai.generateJson({ orgId, userId }, request);
-    // asking for more words is what makes a text repeat itself
-    if (dto.kind === 'ARTICLE' && options.voice !== 'natural')
+    if (dto.kind === 'ARTICLE')
       out = await this.lengthenIfShort(orgId, userId, request, out, options);
 
     let content = this.postProcess(dto.kind, out.data.content as any);
@@ -668,6 +672,7 @@ export class StudioService {
     const checks = seoChecks(content, {
       primaryKeyword: keyword === undefined ? opts.primaryKeyword : (keyword ?? undefined),
       length: opts.length ?? 'medium',
+      voice: opts.voice,
       websiteUrl: await this.websiteOf(orgId),
     });
     return { seoChecks: checks, seoScore: seoScore(checks) };

@@ -918,6 +918,23 @@ describe('content studio API', () => {
       expect(res.body.seoChecks.find((c: any) => c.id === 'word-count').ok).toBe(true);
     });
 
+    it('asks for new angles, not repetition, when a natural article is too short', async () => {
+      const prompts: string[] = [];
+      for (const n of [100, 800])
+        aiMock.generateJson.mockImplementationOnce(async (c: any, o: any) => {
+          prompts.push(o.prompt);
+          return reply(draftOf(n))(c, o);
+        });
+      await generate({
+        sourceId: SRC,
+        kind: 'ARTICLE',
+        options: { length: 'short', voice: 'natural' },
+      }).expect(201);
+      expect(aiMock.generateJson).toHaveBeenCalledTimes(2);
+      expect(prompts[1]).toContain('AT LEAST 900 words');
+      expect(prompts[1]).toContain('Do not repeat');
+    });
+
     it('does not ask again when the draft is long enough', async () => {
       aiMock.generateJson.mockImplementationOnce(reply(draftOf(300)));
       await gen().expect(201);
