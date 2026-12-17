@@ -6,9 +6,9 @@ import { SettingsTabs } from '@/components/settings/tabs';
 import { apiFetch, MembershipWithOrg, Organization } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
 import { describeError } from '@/lib/errors';
-import { useT } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
-import { nameMatches, newNameOk } from '@/lib/workspace';
+import { canLeave, nameMatches, newNameOk } from '@/lib/workspace';
 
 export default function SettingsPage() {
   const { memberships, currentOrgId } = useApp();
@@ -20,7 +20,7 @@ export default function SettingsPage() {
 
 function Settings({ current }: { current: MembershipWithOrg }) {
   const { memberships, refresh, setCurrentOrg } = useApp();
-  const t = useT();
+  const { t, dateLocale } = useI18n();
   const org = current.organization;
   const canRename = current.role === 'OWNER' || current.role === 'ADMIN';
 
@@ -150,6 +150,10 @@ function Settings({ current }: { current: MembershipWithOrg }) {
                 </p>
                 <p className="text-xs text-slate-400">
                   {t(`role.${m.role}` as MessageKey)}
+                  {' · '}
+                  {t('set.created', {
+                    date: new Date(m.organization.createdAt).toLocaleDateString(dateLocale),
+                  })}
                   {m.organizationId === org.id ? ` · ${t('set.current')}` : ''}
                 </p>
               </div>
@@ -162,14 +166,16 @@ function Settings({ current }: { current: MembershipWithOrg }) {
                   {t('set.switch')}
                 </button>
               )}
-              <button
-                type="button"
-                className="btn-ghost btn-sm"
-                disabled={busy}
-                onClick={() => leave(m)}
-              >
-                {t('set.leave')}
-              </button>
+              {canLeave(m.role, m.organization._count?.memberships) && (
+                <button
+                  type="button"
+                  className="btn-ghost btn-sm"
+                  disabled={busy}
+                  onClick={() => leave(m)}
+                >
+                  {t('set.leave')}
+                </button>
+              )}
             </li>
           ))}
         </ul>

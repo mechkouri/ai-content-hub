@@ -38,7 +38,8 @@ export class OrganizationsService {
   listForUser(userId: string) {
     return this.prisma.membership.findMany({
       where: { userId },
-      include: { organization: true },
+      // The size tells the app whether leaving is possible at all.
+      include: { organization: { include: { _count: { select: { memberships: true } } } } },
       orderBy: { createdAt: 'asc' },
     });
   }
