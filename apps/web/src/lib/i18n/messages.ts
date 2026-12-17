@@ -252,6 +252,7 @@ export const en = {
   'ready.working': 'Preparing {n} of {total}…',
   'ready.hint':
     'One zip with approved articles (Word) and posts (text). Pictures are not included.',
+  'next.check': 'Needs your eyes',
   'next.all': 'All',
   'next.draft': 'To finish',
   'next.review': 'Waiting for approval',
@@ -2129,6 +2130,7 @@ export const fr: Messages = {
   'ready.working': 'Préparation {n} sur {total}…',
   'ready.hint':
     'Un zip avec les articles approuvés (Word) et les publications (texte). Les images ne sont pas incluses.',
+  'next.check': 'À vérifier',
   'next.all': 'Tout',
   'next.draft': 'À terminer',
   'next.review': 'En attente d’approbation',
@@ -4050,6 +4052,7 @@ export const ar: Messages = {
   'ready.download': 'تنزيل النصوص الجاهزة ({n})',
   'ready.working': 'جارٍ التحضير {n} من {total}…',
   'ready.hint': 'ملف مضغوط واحد يضم المقالات المعتمدة (Word) والمنشورات (نص). الصور غير مضمّنة.',
+  'next.check': 'تحتاج مراجعتك',
   'next.all': 'الكل',
   'next.draft': 'للإكمال',
   'next.review': 'في انتظار الموافقة',
