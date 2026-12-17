@@ -18,3 +18,13 @@ export function stageCounts(list: Piece[]) {
     ([, n]) => n > 0,
   );
 }
+
+/** The next unfinished piece after this one in the list, and how many others are still waiting. */
+export function nextToFinish<T extends Piece & { id: string }>(list: T[], current: string) {
+  const at = list.findIndex((p) => p.id === current);
+  const rest = [...list.slice(at + 1), ...list.slice(0, Math.max(at, 0))].filter((p) => {
+    const stage = stageOf(p);
+    return p.id !== current && (stage === 'draft' || stage === 'review');
+  });
+  return rest.length ? { id: rest[0]!.id, left: rest.length } : null;
+}
