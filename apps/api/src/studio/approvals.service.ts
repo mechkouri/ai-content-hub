@@ -4,10 +4,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ApprovalStatus, ContentStatus, ReviewAction, Role } from '@prisma/client';
+import { ApprovalStatus, ContentStatus, Prisma, ReviewAction, Role } from '@prisma/client';
 import { PublishingService } from '../channels/publishing.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AutomationService } from './automation.service';
+import { postedAt } from './posted';
 
 /**
  * Human approval workflow: DRAFT -> IN_REVIEW -> APPROVED / CHANGES_REQUESTED.
@@ -39,10 +40,19 @@ export class ApprovalsService {
     comment?: string,
     submittedById?: string | null,
   ) {
+    // Read again: an edit may have just changed the options.
+    const current = await this.prisma.contentPiece.findFirst({
+      where: { id: piece.id, organizationId: orgId },
+    });
+    const forget = to !== ApprovalStatus.APPROVED && postedAt(current?.options) !== null;
+    const options = { ...((current?.options ?? {}) as Prisma.JsonObject) };
+    delete options.postedAt;
     const updated = await this.prisma.contentPiece.update({
       where: { id: piece.id },
       data: {
         approvalStatus: to,
+        // "Posted" was said about the approved text, not about whatever it becomes next.
+        ...(forget ? { options } : {}),
         // A schedule only makes sense for approved text: any other state clears it.
         ...(to !== ApprovalStatus.APPROVED ? { scheduledFor: null, scheduledById: null } : {}),
         ...(submittedById !== undefined ? { submittedById } : {}),

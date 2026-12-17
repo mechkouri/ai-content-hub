@@ -55,6 +55,7 @@ import {
   schemaFor,
   titleOf,
 } from './content-schemas';
+import { postedAt } from './posted';
 
 /** A first draft under this share of its word target is asked for again, once. */
 const SHORT_ARTICLE_RATIO = 0.8;
@@ -567,6 +568,7 @@ export class StudioService {
     return pieces.map(({ options, ...piece }) => ({
       ...piece,
       primaryKeyword: (options as Partial<GenerationOptions> | null)?.primaryKeyword ?? null,
+      postedAt: postedAt(options),
     }));
   }
 

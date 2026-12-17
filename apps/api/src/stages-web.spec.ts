@@ -60,3 +60,19 @@ describe('the next one to finish', () => {
     expect(nextToFinish([], 'a')).toBeNull();
   });
 });
+
+describe('content posted by hand', () => {
+  const { stageOf } = require('../../web/src/lib/stages') as {
+    stageOf: (p: {
+      approvalStatus: string;
+      scheduledFor: string | null;
+      postedAt?: string | null;
+    }) => string;
+  };
+
+  it('is shown as posted, unless it was edited back to a draft', () => {
+    const at = '2026-12-17T10:00:00.000Z';
+    expect(stageOf({ approvalStatus: 'APPROVED', scheduledFor: at, postedAt: at })).toBe('posted');
+    expect(stageOf({ approvalStatus: 'DRAFT', scheduledFor: null, postedAt: at })).toBe('draft');
+  });
+});

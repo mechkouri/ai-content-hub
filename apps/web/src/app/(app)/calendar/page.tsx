@@ -84,7 +84,7 @@ export default function CalendarPage() {
       )
         .then((r) => setPlanned(plannedByDay(r.plan)))
         .catch(() => setPlanned(new Map()));
-      setUnscheduled(approved.filter((p) => !p.scheduledFor));
+      setUnscheduled(approved.filter((p) => !p.scheduledFor && !p.postedAt));
       setError('');
     } catch (e) {
       setError(describeError(e));

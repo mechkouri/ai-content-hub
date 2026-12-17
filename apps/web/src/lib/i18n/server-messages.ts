@@ -784,6 +784,16 @@ const ENTRIES: readonly Entry[] = [
     'يقبل هذا المحتوى صورة واحدة. أزل الصورة الحالية أولًا.',
   ],
   [
+    'Only approved content can be marked as posted',
+    'Seul un contenu approuvé peut être marqué comme publié',
+    'يمكن تعليم المحتوى المعتمد فقط على أنه منشور',
+  ],
+  [
+    'This content is marked as posted. Undo that first.',
+    'Ce contenu est marqué comme publié. Annulez d’abord cette marque.',
+    'هذا المحتوى معلّم على أنه منشور. ألغِ ذلك أولاً.',
+  ],
+  [
     'Only approved content can be scheduled',
     'Seul un contenu approuvé peut être planifié',
     'يمكن جدولة المحتوى المعتمد فقط',

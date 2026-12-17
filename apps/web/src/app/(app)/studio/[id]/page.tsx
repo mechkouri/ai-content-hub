@@ -13,6 +13,7 @@ import { picturesWanted, slidePost } from '@/lib/design/slides';
 import { SocialFromArticle } from '@/components/studio/social-from-article';
 import { WebsiteCopy } from '@/components/studio/website-copy';
 import { ScheduleBox } from '@/components/studio/schedule-box';
+import { PostedBox } from '@/components/studio/posted-box';
 import { ArticleDocument } from '@/components/studio/article-document';
 import { ArticlePictures } from '@/components/studio/article-pictures';
 import { SharePost } from '@/components/studio/share-post';
@@ -330,6 +331,7 @@ function ContentEditor() {
   if (!detail || !draft)
     return <p className="text-sm text-muted">{error || t('common.loading')}</p>;
   const { piece, seoChecks, seoScore, source } = detail;
+  const postedAt = (piece.options?.postedAt as string | undefined) ?? null;
   const kind = CONTENT_KINDS.find((k) => k.id === piece.kind)!;
   const nFacts = piece.usedFactIds.length;
   const factsUsed =
@@ -708,19 +710,31 @@ function ContentEditor() {
           </section>
 
           {piece.approvalStatus === 'APPROVED' && (
-            <section className="card p-4">
-              <h2 className="text-sm font-display text-base font-semibold">{t('det.schedule')}</h2>
-              {canSchedule ? (
-                <div className="mt-2">
-                  <ScheduleBox base={base} scheduledFor={piece.scheduledFor} onChanged={load} />
+            <section className="card space-y-3 p-4">
+              {!postedAt && (
+                <div>
+                  <h2 className="text-sm font-display text-base font-semibold">
+                    {t('det.schedule')}
+                  </h2>
+                  {canSchedule ? (
+                    <div className="mt-2">
+                      <ScheduleBox base={base} scheduledFor={piece.scheduledFor} onChanged={load} />
+                    </div>
+                  ) : (
+                    <p className="mt-1 text-xs text-muted">
+                      {piece.scheduledFor
+                        ? t('det.plannedFor', {
+                            date: new Date(piece.scheduledFor).toLocaleString(dateLocale),
+                          })
+                        : t('det.notScheduled')}
+                    </p>
+                  )}
                 </div>
-              ) : (
-                <p className="mt-1 text-xs text-muted">
-                  {piece.scheduledFor
-                    ? t('det.plannedFor', {
-                        date: new Date(piece.scheduledFor).toLocaleString(dateLocale),
-                      })
-                    : t('det.notScheduled')}
+              )}
+              {canSchedule && <PostedBox base={base} postedAt={postedAt} onChanged={load} />}
+              {!canSchedule && postedAt && (
+                <p className="text-sm">
+                  {t('posted.on', { date: new Date(postedAt).toLocaleDateString(dateLocale) })}
                 </p>
               )}
             </section>

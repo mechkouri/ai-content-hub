@@ -1,15 +1,17 @@
 /** Where a piece of content is on its way out, which is also what has to be done next. */
-export const STAGES = ['draft', 'review', 'ready', 'scheduled'] as const;
+export const STAGES = ['draft', 'review', 'ready', 'scheduled', 'posted'] as const;
 export type Stage = (typeof STAGES)[number];
 
 interface Piece {
   approvalStatus: string;
   scheduledFor: string | null;
+  postedAt?: string | null;
 }
 
 export function stageOf(p: Piece): Stage {
   if (p.approvalStatus === 'IN_REVIEW') return 'review';
   if (p.approvalStatus !== 'APPROVED') return 'draft';
+  if (p.postedAt) return 'posted';
   return p.scheduledFor ? 'scheduled' : 'ready';
 }
 
