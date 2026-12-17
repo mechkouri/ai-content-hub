@@ -763,6 +763,7 @@ export const en = {
   'studio.createFirst': 'Create your first article or post above.',
   'studio.translation': 'translation',
   'studio.edited': 'edited',
+  'studio.sameTitle': 'Same title as another article',
   'studio.toCheck': '{n} to check',
   'src.subtitle':
     'Start from an announcement, document or web page. We pick out the key details so everything you create stays accurate.',
@@ -2604,6 +2605,7 @@ export const fr: Messages = {
   'studio.createFirst': 'Créez votre premier article ou publication ci-dessus.',
   'studio.translation': 'traduction',
   'studio.edited': 'modifié',
+  'studio.sameTitle': 'Même titre qu’un autre article',
   'studio.toCheck': '{n} à vérifier',
   'src.subtitle':
     'Partez d’une annonce, d’un document ou d’une page web. Nous relevons les informations clés pour que tout ce que vous créez reste exact.',
@@ -4441,6 +4443,7 @@ export const ar: Messages = {
   'studio.createFirst': 'أنشئ أول مقال أو منشور أعلاه.',
   'studio.translation': 'ترجمة',
   'studio.edited': 'معدَّل',
+  'studio.sameTitle': 'نفس عنوان مقال آخر',
   'studio.toCheck': '{n} للتحقق',
   'src.subtitle':
     'ابدأ من إعلان أو مستند أو صفحة ويب. نستخرج المعلومات الأساسية ليبقى كل ما تنشئه دقيقًا.',
