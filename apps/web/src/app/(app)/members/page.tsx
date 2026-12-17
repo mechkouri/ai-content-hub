@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { SettingsTabs } from '@/components/settings/tabs';
 import { apiFetch, MemberRow, Role, ROLES } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
 import { describeError } from '@/lib/errors';
@@ -75,6 +76,7 @@ export default function MembersPage() {
 
   return (
     <div className="space-y-4">
+      <SettingsTabs current="/members" />
       <section className="card p-6">
         <h1 className="mb-4 text-xl font-bold">{t('mem.title')}</h1>
         {error && <p className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}

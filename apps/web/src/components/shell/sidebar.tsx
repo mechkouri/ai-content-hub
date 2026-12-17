@@ -199,10 +199,12 @@ export function Sidebar({ pathname, brandName, credits, open, onClose }: Sidebar
           )}
 
           <Link
-            href="/members"
+            href="/settings"
             onClick={onClose}
             className={`flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium hover:bg-surface hover:text-ink ${
-              isActive(pathname, '/members') ? 'bg-brand-soft text-brand-dark' : 'text-slate-600'
+              isActive(pathname, '/settings') || isActive(pathname, '/members')
+                ? 'bg-brand-soft text-brand-dark'
+                : 'text-slate-600'
             }`}
           >
             <Settings size={18} strokeWidth={1.8} aria-hidden />

@@ -8,6 +8,7 @@ import { TOKEN_VERIFIER } from '../auth/auth.types';
 import { canAssignRole, canModifyMember, hasPermission } from '../auth/permissions';
 import { SupabaseTokenVerifier } from '../auth/supabase-token.verifier';
 import { PrismaService } from '../prisma/prisma.service';
+import { STORAGE } from '../storage/storage';
 import { hashToken } from './invitations.service';
 
 const ORG_A = '11111111-1111-4111-8111-111111111111';
@@ -19,6 +20,8 @@ const U_VIEWER = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 type M = { id: string; userId: string; organizationId: string; role: Role };
 let memberships: M[];
 let invitations: any[];
+
+const storageMock = { put: jest.fn(), get: jest.fn(), delete: jest.fn(async () => {}) };
 
 const prismaMock = {
   user: { upsert: jest.fn().mockResolvedValue({}) },
@@ -54,7 +57,12 @@ const prismaMock = {
     ),
     update: jest.fn(async () => ({})),
   },
-  organization: { findUnique: jest.fn(async ({ where }: any) => ({ id: where.id, name: 'Org' })) },
+  organization: {
+    findUnique: jest.fn(async ({ where }: any) => ({ id: where.id, name: 'Org' })),
+    delete: jest.fn(async () => ({})),
+  },
+  mediaAsset: { findMany: jest.fn(async () => [{ storageKey: `${ORG_A}/logo.png` }]) },
+  source: { findMany: jest.fn(async () => [{ storageKey: `${ORG_A}/sources/a.pdf` }]) },
   $transaction: jest.fn(async (ops: Promise<unknown>[]) => Promise.all(ops)),
 };
 
@@ -73,6 +81,8 @@ describe('organizations & tenant isolation', () => {
 
   beforeAll(async () => {
     const mod = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(STORAGE)
+      .useValue(storageMock)
       .overrideProvider(PrismaService)
       .useValue(prismaMock)
       .overrideProvider(TOKEN_VERIFIER)
@@ -237,6 +247,65 @@ describe('organizations & tenant isolation', () => {
       .set('Authorization', as(U_VIEWER, 'invited@x.test'))
       .send({ token })
       .expect(400);
+  });
+
+  describe('deleting a workspace', () => {
+    const del = (user: string, confirmName: string) =>
+      request(app.getHttpServer())
+        .delete(`/api/organizations/${ORG_A}`)
+        .set('Authorization', as(user))
+        .send({ confirmName });
+
+    beforeEach(() => {
+      prismaMock.organization.delete.mockClear();
+      storageMock.delete.mockClear();
+    });
+
+    it('is for owners only', async () => {
+      await del(U_ADMIN, 'Org').expect(403);
+      await del(U_VIEWER, 'Org').expect(403);
+      expect(prismaMock.organization.delete).not.toHaveBeenCalled();
+    });
+
+    it('needs the exact name typed', async () => {
+      await del(U_OWNER, 'org').expect(400);
+      expect(prismaMock.organization.delete).not.toHaveBeenCalled();
+      expect(storageMock.delete).not.toHaveBeenCalled();
+    });
+
+    it('removes the workspace and then its files', async () => {
+      await del(U_OWNER, ' Org ').expect(200);
+      expect(prismaMock.organization.delete).toHaveBeenCalledWith({ where: { id: ORG_A } });
+      expect(storageMock.delete).toHaveBeenCalledWith(`${ORG_A}/logo.png`);
+      expect(storageMock.delete).toHaveBeenCalledWith(`${ORG_A}/sources/a.pdf`);
+    });
+
+    it('still succeeds when a file cannot be removed', async () => {
+      storageMock.delete.mockRejectedValueOnce(new Error('down'));
+      await del(U_OWNER, 'Org').expect(200);
+      expect(storageMock.delete).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('leaving a workspace', () => {
+    const leave = (user: string, org = ORG_A) =>
+      request(app.getHttpServer())
+        .delete(`/api/organizations/${org}/membership`)
+        .set('Authorization', as(user));
+
+    it('lets any member leave', async () => {
+      await leave(U_VIEWER).expect(200);
+      expect(memberships.some((m) => m.id === 'm3')).toBe(false);
+    });
+
+    it('keeps the last owner in', async () => {
+      await leave(U_OWNER).expect(403);
+      expect(memberships.some((m) => m.id === 'm1')).toBe(true);
+    });
+
+    it('hides workspaces from strangers', async () => {
+      await leave(U_VIEWER, ORG_B).expect(404);
+    });
   });
 });
 

@@ -1,7 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { STORAGE, StorageProvider } from '../storage/storage';
 
 export function slugify(name: string): string {
   const base = name
@@ -16,7 +17,12 @@ export function slugify(name: string): string {
 
 @Injectable()
 export class OrganizationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger('Organizations');
+
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(STORAGE) private readonly storage: StorageProvider,
+  ) {}
 
   create(userId: string, name: string, defaultLanguage?: string) {
     return this.prisma.organization.create({
@@ -45,5 +51,32 @@ export class OrganizationsService {
 
   update(orgId: string, data: { name?: string; defaultLanguage?: string }) {
     return this.prisma.organization.update({ where: { id: orgId }, data });
+  }
+
+  /** Permanent. The database removes everything the workspace owns; its files are removed after. */
+  async remove(orgId: string, confirmName: string) {
+    const org = await this.get(orgId);
+    if (confirmName.trim() !== org.name.trim()) {
+      throw new BadRequestException('Type the workspace name exactly to delete it');
+    }
+    const [media, sources] = await Promise.all([
+      this.prisma.mediaAsset.findMany({
+        where: { organizationId: orgId },
+        select: { storageKey: true },
+      }),
+      this.prisma.source.findMany({
+        where: { organizationId: orgId, storageKey: { not: null } },
+        select: { storageKey: true },
+      }),
+    ]);
+    await this.prisma.organization.delete({ where: { id: orgId } });
+    for (const { storageKey } of [...media, ...sources]) {
+      try {
+        await this.storage.delete(storageKey!);
+      } catch (e) {
+        this.logger.warn(`Could not remove a file of a deleted workspace: ${String(e)}`);
+      }
+    }
+    return { deleted: true };
   }
 }
