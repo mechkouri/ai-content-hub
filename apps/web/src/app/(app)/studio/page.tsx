@@ -19,7 +19,7 @@ import { DownloadReady } from '@/components/studio/download-ready';
 import { CreateFlow } from '@/components/studio/create-flow';
 import { StatusBadge } from '@/components/studio/status-badge';
 import { pieceBadge } from '@/lib/create-flow';
-import { approvable } from '@/lib/approve-several';
+import { approvable, needsAttention } from '@/lib/approve-several';
 import { readyPieces } from '@/lib/download-ready';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
@@ -41,7 +41,7 @@ export default function StudioPage() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [filterKind, setFilterKind] = useState<'' | ContentKind>('');
-  const [stage, setStage] = useState<'' | Stage>('');
+  const [stage, setStage] = useState<'' | Stage | 'check'>('');
 
   const load = useCallback(async () => {
     if (!currentOrgId) return;
@@ -61,14 +61,15 @@ export default function StudioPage() {
     load();
   }, [load]);
 
+  const twins = sameTitleIds(pieces ?? []);
+  const toCheck = needsAttention(pieces ?? [], twins);
   const visible = (pieces ?? []).filter(
     (p) =>
       matchesSearch(p.title, search) &&
       (!filterKind || p.kind === filterKind) &&
-      (!stage || stageOf(p) === stage),
+      (!stage || (stage === 'check' ? toCheck.includes(p) : stageOf(p) === stage)),
   );
   const filters = (pieces?.length ?? 0) >= FILTERS_FROM;
-  const twins = sameTitleIds(pieces ?? []);
 
   return (
     <div className="space-y-4">
@@ -120,7 +121,12 @@ export default function StudioPage() {
         </div>
         {!!pieces?.length && (
           <div className="mb-3 flex flex-wrap gap-2">
-            {[['', pieces.length] as const, ...stageCounts(pieces)].map(([id, n]) => (
+            {[
+              ['', pieces.length] as const,
+              ...stageCounts(pieces),
+              // kept on screen while selected, so the list can be left again after the last one is fixed
+              ...(toCheck.length || stage === 'check' ? [['check', toCheck.length] as const] : []),
+            ].map(([id, n]) => (
               <button
                 key={id}
                 type="button"

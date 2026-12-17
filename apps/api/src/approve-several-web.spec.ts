@@ -1,8 +1,10 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- pure web helper, tested here */
-const { approveSteps, approvable } = require('../../web/src/lib/approve-several') as {
-  approveSteps: (role: string | null, piece: Item) => string[];
-  approvable: (role: string | null, list: Item[], held: Set<string>) => Item[];
-};
+const { approveSteps, approvable, needsAttention } =
+  require('../../web/src/lib/approve-several') as {
+    approveSteps: (role: string | null, piece: Item) => string[];
+    approvable: (role: string | null, list: Item[], held: Set<string>) => Item[];
+    needsAttention: (list: Item[], held: Set<string>) => Item[];
+  };
 
 interface Item {
   id: string;
@@ -44,5 +46,22 @@ describe('approving several at once', () => {
       item('twin'),
     ];
     expect(approvable('OWNER', list, new Set(['twin'])).map((p) => p.id)).toEqual(['ok']);
+  });
+
+  it('lists what a person has to open before it can be approved', () => {
+    const list = [
+      item('ok'),
+      item('claims', { status: 'NEEDS_REVIEW' }),
+      item('warned', { warnings: [{}], approvalStatus: 'IN_REVIEW' }),
+      item('sent-back', { approvalStatus: 'CHANGES_REQUESTED' }),
+      item('done', { approvalStatus: 'APPROVED', warnings: [{}] }),
+      item('twin'),
+    ];
+    expect(needsAttention(list, new Set(['twin'])).map((p) => p.id)).toEqual([
+      'claims',
+      'warned',
+      'sent-back',
+      'twin',
+    ]);
   });
 });
