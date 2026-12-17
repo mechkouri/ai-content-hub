@@ -44,6 +44,7 @@ import {
 import { useApp } from '@/lib/app-context';
 import { contentToText, isDirty } from '@/lib/content-text';
 import { removeFlagged } from '@/lib/remove-flagged';
+import { flaggedLinks } from '@/lib/flagged-links';
 import { linkableArticles, sameKeywordArticles } from '@/lib/seo-plan';
 import { leavesPage } from '@/lib/unsaved';
 import { describeError } from '@/lib/errors';
@@ -204,13 +205,16 @@ function ContentEditor() {
     };
   }, [dirty, draft, keyword, isArticle, currentOrgId, base, reloads]);
 
-  async function confirmLink(url: string) {
+  async function confirmLinks(urls: string[]) {
     try {
-      await apiFetch(`${base}/confirm-link`, { method: 'POST', body: JSON.stringify({ url }) });
-      await load();
+      // one at a time: each answer is saved on top of the one before
+      for (const url of urls) {
+        await apiFetch(`${base}/confirm-link`, { method: 'POST', body: JSON.stringify({ url }) });
+      }
     } catch (e) {
       setError(describeError(e));
     }
+    await load();
   }
 
   // Warn before leaving with unsaved edits.
@@ -619,18 +623,39 @@ function ContentEditor() {
                   {warnings.map((w, i) => (
                     <li key={i} className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
                       {w.message}
-                      {canWrite && w.type === 'url' && /^(https?:|www.)/i.test(w.value) && (
-                        <button
-                          type="button"
-                          className="mt-1 block font-semibold underline"
-                          onClick={() => confirmLink(w.value)}
-                        >
-                          {t('det.linkOk')}
-                        </button>
-                      )}
+                      {flaggedLinks([w]).map((link) => (
+                        <span key={link.value} className="mt-1 flex flex-wrap gap-3">
+                          <a
+                            href={link.href}
+                            target="_blank"
+                            rel="noopener noreferrer nofollow"
+                            className="font-semibold underline"
+                          >
+                            {t('det.linkOpen')}
+                          </a>
+                          {canWrite && (
+                            <button
+                              type="button"
+                              className="font-semibold underline"
+                              onClick={() => confirmLinks([link.value])}
+                            >
+                              {t('det.linkOk')}
+                            </button>
+                          )}
+                        </span>
+                      ))}
                     </li>
                   ))}
                 </ul>
+                {canWrite && flaggedLinks(warnings).length > 1 && (
+                  <button
+                    type="button"
+                    className="btn-ghost btn-sm mt-2 w-full"
+                    onClick={() => confirmLinks(flaggedLinks(warnings).map((l) => l.value))}
+                  >
+                    {t('det.linksAllOk', { n: flaggedLinks(warnings).length })}
+                  </button>
+                )}
               </>
             )}
           </section>
