@@ -164,6 +164,12 @@ const ENTRIES: readonly Entry[] = [
     'Saisissez exactement le nom de l’espace de travail pour le supprimer',
     'اكتب اسم مساحة العمل كما هو تمامًا لحذفها',
   ],
+  ['Invitation not found', 'Invitation introuvable', 'الدعوة غير موجودة'],
+  [
+    'You cannot cancel this invitation',
+    'Vous ne pouvez pas annuler cette invitation',
+    'لا يمكنك إلغاء هذه الدعوة',
+  ],
   ['Member not found', 'Membre introuvable', 'العضو غير موجود'],
   [
     'An organization must keep at least one owner',

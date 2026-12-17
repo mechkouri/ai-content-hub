@@ -5,13 +5,15 @@ import { useT } from '@/lib/i18n';
 
 const TABS = [
   { href: '/settings', label: 'set.general' },
+  { href: '/settings/organizations', label: 'set.yours' },
   { href: '/members', label: 'mem.title' },
+  { href: '/settings/account', label: 'set.account' },
 ] as const;
 
 export function SettingsTabs({ current }: { current: (typeof TABS)[number]['href'] }) {
   const t = useT();
   return (
-    <nav className="flex gap-2" aria-label={t('nav.settings')}>
+    <nav className="flex flex-wrap gap-2" aria-label={t('nav.settings')}>
       {TABS.map((tab) => (
         <Link
           key={tab.href}

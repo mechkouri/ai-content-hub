@@ -24,7 +24,11 @@ let invitations: any[];
 const storageMock = { put: jest.fn(), get: jest.fn(), delete: jest.fn(async () => {}) };
 
 const prismaMock = {
-  user: { upsert: jest.fn().mockResolvedValue({}) },
+  user: {
+    upsert: jest.fn().mockResolvedValue({}),
+    findUnique: jest.fn(async () => ({ name: 'Sam' })),
+    update: jest.fn(async ({ data }: any) => ({ name: data.name })),
+  },
   membership: {
     findUnique: jest.fn(async ({ where }: any) => {
       const k = where.userId_organizationId;
@@ -53,14 +57,24 @@ const prismaMock = {
   invitation: {
     create: jest.fn(async ({ data }: any) => ({ id: 'inv1', ...data })),
     findUnique: jest.fn(
-      async ({ where }: any) => invitations.find((i) => i.tokenHash === where.tokenHash) ?? null,
+      async ({ where }: any) =>
+        invitations.find((i) => (where.id ? i.id === where.id : i.tokenHash === where.tokenHash)) ??
+        null,
     ),
+    findMany: jest.fn(async () => []),
+    delete: jest.fn(async () => ({})),
     update: jest.fn(async () => ({})),
   },
   organization: {
     findUnique: jest.fn(async ({ where }: any) => ({ id: where.id, name: 'Org' })),
     delete: jest.fn(async () => ({})),
   },
+  brandKit: { findMany: jest.fn(async () => []) },
+  contentPiece: { findMany: jest.fn(async () => [{ id: 'c1', title: 'Hello' }]) },
+  campaign: { findMany: jest.fn(async () => []) },
+  channel: { findMany: jest.fn(async () => []) },
+  designTemplate: { findMany: jest.fn(async () => []) },
+  automationRule: { findMany: jest.fn(async () => []) },
   mediaAsset: { findMany: jest.fn(async () => [{ storageKey: `${ORG_A}/logo.png` }]) },
   source: { findMany: jest.fn(async () => [{ storageKey: `${ORG_A}/sources/a.pdf` }]) },
   $transaction: jest.fn(async (ops: Promise<unknown>[]) => Promise.all(ops)),
@@ -284,6 +298,87 @@ describe('organizations & tenant isolation', () => {
       storageMock.delete.mockRejectedValueOnce(new Error('down'));
       await del(U_OWNER, 'Org').expect(200);
       expect(storageMock.delete).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('my account', () => {
+    const rename = (body: object) =>
+      request(app.getHttpServer()).patch('/api/me').set('Authorization', as(U_VIEWER)).send(body);
+
+    it('shows my name and lets me change only my own', async () => {
+      const me = await request(app.getHttpServer())
+        .get('/api/me')
+        .set('Authorization', as(U_VIEWER))
+        .expect(200);
+      expect(me.body.user.name).toBe('Sam');
+      await rename({ name: '  Sam B  ' }).expect(200);
+      expect(prismaMock.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: U_VIEWER }, data: { name: 'Sam B' } }),
+      );
+    });
+
+    it('refuses an empty or very long name', async () => {
+      await rename({ name: ' ' }).expect(400);
+      await rename({ name: 'x'.repeat(81) }).expect(400);
+    });
+  });
+
+  describe('pending invitations', () => {
+    const url = `/api/organizations/${ORG_A}/invitations`;
+    const invite = (role: Role, organizationId = ORG_A) => ({
+      id: '99999999-9999-4999-8999-999999999999',
+      organizationId,
+      role,
+      email: 'n@x.test',
+      acceptedAt: null,
+    });
+    const cancel = (user: string) =>
+      request(app.getHttpServer())
+        .delete(`${url}/99999999-9999-4999-8999-999999999999`)
+        .set('Authorization', as(user));
+
+    beforeEach(() => prismaMock.invitation.delete.mockClear());
+
+    it('are listed for managers only, without the secret', async () => {
+      await request(app.getHttpServer()).get(url).set('Authorization', as(U_VIEWER)).expect(403);
+      await request(app.getHttpServer()).get(url).set('Authorization', as(U_ADMIN)).expect(200);
+      const [query] = prismaMock.invitation.findMany.mock.calls.at(-1) as any;
+      expect(query.select.tokenHash).toBeUndefined();
+      expect(query.where).toMatchObject({ organizationId: ORG_A, acceptedAt: null });
+    });
+
+    it('can be cancelled', async () => {
+      invitations = [invite(Role.EDITOR)];
+      await cancel(U_ADMIN).expect(200);
+      expect(prismaMock.invitation.delete).toHaveBeenCalled();
+    });
+
+    it('cannot be cancelled from another organization or above my role', async () => {
+      invitations = [invite(Role.EDITOR, ORG_B)];
+      await cancel(U_ADMIN).expect(404);
+      invitations = [invite(Role.OWNER)];
+      await cancel(U_ADMIN).expect(403);
+      expect(prismaMock.invitation.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('downloading my data', () => {
+    const get = (user: string) =>
+      request(app.getHttpServer())
+        .get(`/api/organizations/${ORG_A}/export`)
+        .set('Authorization', as(user));
+
+    it('is for managers', async () => {
+      await get(U_VIEWER).expect(403);
+    });
+
+    it('contains the content and never a saved login', async () => {
+      const res = await get(U_OWNER).expect(200);
+      expect(res.body.organization.name).toBe('Org');
+      expect(res.body.content).toEqual([{ id: 'c1', title: 'Hello' }]);
+      const [query] = prismaMock.channel.findMany.mock.calls.at(-1) as any;
+      expect(query.select.credentials).toBeUndefined();
+      expect(query.where).toEqual({ organizationId: ORG_A });
     });
   });
 

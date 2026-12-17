@@ -88,7 +88,12 @@ export interface Organization {
   defaultLanguage: string;
   createdAt: string;
   /** Sent by the organization list only. */
-  _count?: { memberships: number };
+  _count?: {
+    memberships: number;
+    contentPieces?: number;
+    sources?: number;
+    mediaAssets?: number;
+  };
 }
 export interface MembershipWithOrg {
   id: string;

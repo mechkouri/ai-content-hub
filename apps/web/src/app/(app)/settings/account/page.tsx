@@ -1,0 +1,143 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { FormEvent, useEffect, useState } from 'react';
+import { LanguageSwitcher } from '@/components/language-switcher';
+import { Notice } from '@/components/settings/notice';
+import { SettingsTabs } from '@/components/settings/tabs';
+import { useAction } from '@/components/settings/use-action';
+import { apiFetch } from '@/lib/api';
+import { useApp } from '@/lib/app-context';
+import { useT } from '@/lib/i18n';
+import { PASSWORD_MIN, passwordProblem } from '@/lib/password-reset';
+import { supabase } from '@/lib/supabase';
+
+export default function AccountPage() {
+  const { user, signOut } = useApp();
+  const router = useRouter();
+  const t = useT();
+  const [name, setName] = useState('');
+  const [savedName, setSavedName] = useState('');
+  const [current, setCurrent] = useState('');
+  const [password, setPassword] = useState('');
+  const [again, setAgain] = useState('');
+  const { busy, error, done, run } = useAction();
+
+  useEffect(() => {
+    apiFetch<{ user: { name: string | null } }>('/me')
+      .then(({ user }) => {
+        setName(user.name ?? '');
+        setSavedName(user.name ?? '');
+      })
+      .catch(() => {});
+  }, []);
+
+  function saveName(e: FormEvent) {
+    e.preventDefault();
+    void run(async () => {
+      await apiFetch('/me', { method: 'PATCH', body: JSON.stringify({ name: name.trim() }) });
+      setSavedName(name.trim());
+    }, t('set.saved'));
+  }
+
+  function changePassword(e: FormEvent) {
+    e.preventDefault();
+    void run(async () => {
+      const problem = passwordProblem(password, again);
+      if (problem) {
+        throw new Error(t(problem === 'short' ? 'auth.passwordMin' : 'auth.reset.different'));
+      }
+      // Ask for the current one, so an open screen is not enough to take the account.
+      const check = await supabase().auth.signInWithPassword({
+        email: user?.email ?? '',
+        password: current,
+      });
+      if (check.error) throw new Error(t('set.wrongPassword'));
+      const { error } = await supabase().auth.updateUser({ password });
+      if (error) throw error;
+      setCurrent('');
+      setPassword('');
+      setAgain('');
+    }, t('set.passwordSaved'));
+  }
+
+  const leaveApp = (scope: 'local' | 'global') =>
+    void run(async () => {
+      if (scope === 'global') await supabase().auth.signOut({ scope });
+      else await signOut();
+      router.replace('/dashboard');
+    });
+
+  const secret = (value: string, onChange: (v: string) => void, label: string, auto: string) => (
+    <input
+      className="input"
+      type="password"
+      autoComplete={auto}
+      aria-label={label}
+      placeholder={label}
+      required
+      minLength={auto === 'new-password' ? PASSWORD_MIN : undefined}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  );
+
+  return (
+    <div className="max-w-2xl space-y-4">
+      <SettingsTabs current="/settings/account" />
+      <Notice error={error} done={done} />
+
+      <section className="card p-6">
+        <h1 className="mb-3 text-xl font-bold">{t('set.account')}</h1>
+        <p className="mb-3 text-sm text-muted">{user?.email}</p>
+        <form onSubmit={saveName} className="flex flex-wrap gap-2">
+          <input
+            className="input min-w-0 flex-1"
+            value={name}
+            maxLength={80}
+            dir="auto"
+            autoComplete="name"
+            aria-label={t('set.yourName')}
+            placeholder={t('set.yourName')}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <button
+            className="btn-primary"
+            disabled={busy || !name.trim() || name.trim() === savedName}
+          >
+            {t('set.save')}
+          </button>
+        </form>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <span className="text-sm font-semibold">{t('lang.label')}</span>
+          <LanguageSwitcher />
+        </div>
+      </section>
+
+      <section className="card p-6">
+        <h2 className="mb-3 font-bold">{t('set.password')}</h2>
+        <form onSubmit={changePassword} className="space-y-2">
+          {secret(current, setCurrent, t('set.currentPassword'), 'current-password')}
+          {secret(password, setPassword, t('auth.reset.new'), 'new-password')}
+          {secret(again, setAgain, t('auth.reset.again'), 'new-password')}
+          <button className="btn-primary" disabled={busy || !current || !password || !again}>
+            {t('set.password')}
+          </button>
+        </form>
+      </section>
+
+      <section className="card p-6">
+        <h2 className="mb-1 font-bold">{t('set.sessions')}</h2>
+        <p className="mb-3 text-sm text-muted">{t('set.sessionsHint')}</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn-ghost" onClick={() => leaveApp('local')}>
+            {t('topbar.logout')}
+          </button>
+          <button type="button" className="btn-danger" onClick={() => leaveApp('global')}>
+            {t('set.signOutAll')}
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}

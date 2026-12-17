@@ -1,4 +1,9 @@
-import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { createHash, randomBytes } from 'crypto';
 import { Membership, Role } from '@prisma/client';
 import { AuthUser } from '../auth/auth.types';
@@ -34,6 +39,26 @@ export class InvitationsService {
       expiresAt: invitation.expiresAt,
       token,
     };
+  }
+
+  pending(orgId: string) {
+    return this.prisma.invitation.findMany({
+      where: { organizationId: orgId, acceptedAt: null, expiresAt: { gt: new Date() } },
+      select: { id: true, email: true, role: true, expiresAt: true },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async cancel(actor: Membership, id: string) {
+    const invitation = await this.prisma.invitation.findUnique({ where: { id } });
+    if (!invitation || invitation.organizationId !== actor.organizationId) {
+      throw new NotFoundException('Invitation not found');
+    }
+    if (!canAssignRole(actor.role, invitation.role)) {
+      throw new ForbiddenException('You cannot cancel this invitation');
+    }
+    await this.prisma.invitation.delete({ where: { id } });
+    return { cancelled: true };
   }
 
   async accept(user: AuthUser, token: string) {

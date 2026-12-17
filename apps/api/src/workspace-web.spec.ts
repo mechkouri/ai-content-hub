@@ -33,3 +33,17 @@ describe('leaving', () => {
     expect(canLeave('OWNER')).toBe(true);
   });
 });
+
+describe('what an organization holds', () => {
+  const { isEmptyOrg } = require('../../web/src/lib/workspace') as {
+    isEmptyOrg: (count?: Record<string, number>) => boolean;
+  };
+
+  it('is empty only when it has no posts, documents or files', () => {
+    expect(isEmptyOrg({ contentPieces: 0, sources: 0, mediaAssets: 0, memberships: 1 })).toBe(true);
+    expect(isEmptyOrg({ contentPieces: 0, sources: 1, mediaAssets: 0 })).toBe(false);
+    // Not known: never claim it is empty.
+    expect(isEmptyOrg(undefined)).toBe(false);
+    expect(isEmptyOrg({ memberships: 1 })).toBe(false);
+  });
+});
