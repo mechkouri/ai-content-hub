@@ -357,6 +357,7 @@ export interface ContentSummary {
   createdAt: string;
   /** Sent by the content list only. */
   primaryKeyword?: string | null;
+  postedAt?: string | null;
 }
 export interface ContentPiece extends Omit<ContentSummary, 'warnings'> {
   shareToken?: string | null;

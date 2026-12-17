@@ -46,6 +46,7 @@ const updateSchema = z.object({
   content: z.record(z.unknown()),
   primaryKeyword: z.string().trim().max(80).nullable().optional(),
 });
+const postedSchema = z.object({ posted: z.boolean() });
 const commentSchema = z.object({ comment: z.string().trim().max(1000).optional() });
 const changesSchema = z.object({ comment: z.string().trim().min(3).max(1000) });
 const listSchema = z.object({
@@ -299,6 +300,13 @@ export class StudioController {
   @RequirePermission('content:schedule')
   unschedule(@Param('orgId') orgId: string, @Param('id') id: string) {
     return this.schedule.unschedule(orgId, uuid(id));
+  }
+
+  @Post(':id/posted')
+  @RequirePermission('content:schedule')
+  markPosted(@Param('orgId') orgId: string, @Param('id') id: string, @Body() body: unknown) {
+    const { posted } = parseBody(postedSchema, body);
+    return this.schedule.markPosted(orgId, uuid(id), posted);
   }
 
   @Post(':id/submit')

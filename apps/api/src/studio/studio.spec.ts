@@ -1636,5 +1636,42 @@ describe('content studio API', () => {
       expect(edited.body.piece.approvalStatus).toBe('DRAFT');
       expect(edited.body.piece.scheduledFor).toBeNull();
     });
+
+    const posted = (id: string, value: boolean, user = U_PUBLISHER) =>
+      act(id, 'posted', user, { posted: value });
+    const listed = async (id: string) =>
+      (await request(app.getHttpServer()).get(base).set('Authorization', as(U_VIEWER))).body.find(
+        (p: any) => p.id === id,
+      );
+
+    it('remembers that approved content was posted by hand, and can take that back', async () => {
+      const a = await approved();
+      expect((await listed(a.id)).postedAt).toBeNull();
+      await posted(a.id, true).expect(201);
+      expect((await listed(a.id)).postedAt).toBeTruthy();
+      await act(a.id, 'schedule', U_PUBLISHER, { scheduledFor: inDays(2) }).expect(409);
+      await posted(a.id, false).expect(201);
+      expect((await listed(a.id)).postedAt).toBeNull();
+    });
+
+    it('only marks approved content, by someone who may publish, in their own organization', async () => {
+      const draft = await make();
+      await posted(draft.id, true).expect(409);
+      const a = await approved();
+      await posted(a.id, true, U_EDITOR).expect(403);
+      await posted(a.id, true, U_OTHER).expect(404);
+      await act(a.id, 'posted', U_PUBLISHER, {}).expect(400);
+    });
+
+    it('forgets the mark when the text is edited afterwards', async () => {
+      const a = await approved();
+      await posted(a.id, true).expect(201);
+      await request(app.getHttpServer())
+        .patch(`${base}/${a.id}`)
+        .set('Authorization', as(U_EDITOR))
+        .send({ content: article({ conclusion: 'See you at the Rabat campus.' }) })
+        .expect(200);
+      expect((await listed(a.id)).postedAt).toBeNull();
+    });
   });
 });
