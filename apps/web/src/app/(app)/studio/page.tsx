@@ -15,10 +15,12 @@ import { useApp } from '@/lib/app-context';
 import { KindBadge } from '@/components/dashboard/widgets';
 import { ApprovalBadge } from '@/components/studio/approval';
 import { ApproveSeveral } from '@/components/studio/approve-several';
+import { DownloadReady } from '@/components/studio/download-ready';
 import { CreateFlow } from '@/components/studio/create-flow';
 import { StatusBadge } from '@/components/studio/status-badge';
 import { pieceBadge } from '@/lib/create-flow';
 import { approvable } from '@/lib/approve-several';
+import { readyPieces } from '@/lib/download-ready';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
 import { matchesSearch } from '@/lib/quick-create';
@@ -139,6 +141,9 @@ export default function StudioPage() {
             items={approvable(currentRole, pieces, twins)}
             onChanged={load}
           />
+        )}
+        {currentOrgId && !!pieces?.length && (
+          <DownloadReady key={currentOrgId} orgId={currentOrgId} items={readyPieces(pieces)} />
         )}
         {pieces === null ? (
           <p className="text-sm text-muted">{t('common.loading')}</p>
