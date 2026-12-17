@@ -26,6 +26,8 @@ export const optionsSchema = z.object({
   length: z.enum(LENGTHS).default('medium'),
   primaryKeyword: z.string().trim().max(80).optional(),
   instructions: z.string().trim().max(500).optional(),
+  // 'natural': written to read like a person, without the repeated summary blocks.
+  voice: z.enum(['natural']).optional(),
   // A prepared brief (see the SEO "Prepare an article" screen): the article follows it.
   seoTitle: z.string().trim().max(90).optional(),
   metaDescription: z.string().trim().max(200).optional(),

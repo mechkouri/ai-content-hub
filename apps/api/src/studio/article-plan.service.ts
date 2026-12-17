@@ -186,6 +186,7 @@ export class ArticlePlanService {
         kind: 'ARTICLE',
         options: optionsSchema.parse({
           language: plan.language,
+          voice: 'natural',
           primaryKeyword: (item.keyword || item.title).slice(0, 80),
           seoTitle: item.metaTitle?.slice(0, 90) || undefined,
           metaDescription: item.metaDescription?.slice(0, 200) || undefined,

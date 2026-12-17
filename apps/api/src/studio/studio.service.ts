@@ -358,11 +358,12 @@ export class StudioService {
       system,
       prompt,
       maxTokens,
-      temperature: 0.6,
+      temperature: options.voice === 'natural' ? 0.9 : 0.6,
       schema: generationEnvelope(dto.kind),
     };
     let out = await this.ai.generateJson({ orgId, userId }, request);
-    if (dto.kind === 'ARTICLE')
+    // asking for more words is what makes a text repeat itself
+    if (dto.kind === 'ARTICLE' && options.voice !== 'natural')
       out = await this.lengthenIfShort(orgId, userId, request, out, options);
 
     let content = this.postProcess(dto.kind, out.data.content as any);

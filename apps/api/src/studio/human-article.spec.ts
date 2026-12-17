@@ -122,3 +122,31 @@ describe('writing an article like a person', () => {
     expect(optionsSchema.parse({}).outline).toBeUndefined();
   });
 });
+
+describe('the natural voice, for text that reads as written by a person', () => {
+  const natural = () => article({ voice: 'natural' }).prompt;
+
+  it('starts from a real moment and never announces what comes next', () => {
+    expect(natural()).toMatch(/concrete moment/i);
+    expect(natural()).toMatch(/never announce/i);
+    expect(natural()).toMatch(/very short sentences/i);
+  });
+
+  it('says each thing once instead of padding to a length', () => {
+    expect(natural()).toMatch(/say each fact only once/i);
+    expect(natural()).not.toMatch(/must be AT LEAST/i);
+  });
+
+  it('leaves out the repetitive blocks that read as machine-made', () => {
+    expect(natural()).not.toContain('starts with "> "');
+    expect(natural()).not.toContain('| --- | --- |');
+    expect(natural()).not.toMatch(/at least one such list/i);
+  });
+
+  it('keeps the facts, keyword and link rules', () => {
+    const { prompt, system } = article({ voice: 'natural' });
+    expect(system).toMatch(/VERIFIED FACTS/);
+    expect(prompt).toContain('"normes HACCP"');
+    expect(prompt).toContain('"externalLinks"');
+  });
+});
