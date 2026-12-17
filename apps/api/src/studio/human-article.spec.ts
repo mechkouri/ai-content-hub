@@ -149,4 +149,10 @@ describe('the natural voice, for text that reads as written by a person', () => 
     expect(prompt).toContain('"normes HACCP"');
     expect(prompt).toContain('"externalLinks"');
   });
+
+  it('stays polite and adds no detail about how things work', () => {
+    expect(natural()).toMatch(/polite form/i);
+    expect(natural()).toMatch(/never "tu"/i);
+    expect(natural()).toMatch(/do not describe any step, screen, device, form or follow-up/i);
+  });
 });

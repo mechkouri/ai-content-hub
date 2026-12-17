@@ -358,7 +358,7 @@ export class StudioService {
       system,
       prompt,
       maxTokens,
-      temperature: options.voice === 'natural' ? 0.9 : 0.6,
+      temperature: options.voice === 'natural' ? 0.7 : 0.6,
       schema: generationEnvelope(dto.kind),
     };
     let out = await this.ai.generateJson({ orgId, userId }, request);
