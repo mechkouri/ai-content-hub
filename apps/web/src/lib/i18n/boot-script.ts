@@ -4,6 +4,10 @@
  * runs before React exists.
  */
 export const LOCALE_BOOT_SCRIPT = [
+  // The host adds a comment with line breaks to <head>. Those stray text nodes make React give up on the
+  // server-made page and draw it all again, so they are removed before it starts.
+  'try{Array.prototype.slice.call(document.head.childNodes).forEach(function(n){',
+  'if(n.nodeType===3&&!n.textContent.trim())n.remove()})}catch(e){}',
   '(function(){try{',
   "var l=localStorage.getItem('aich.locale');",
   "if(l!=='fr'&&l!=='ar'&&l!=='en'){",
