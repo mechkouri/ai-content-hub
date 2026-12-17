@@ -17,6 +17,7 @@ const createOrg = z.object({
 const updateOrg = z
   .object({ name: z.string().trim().min(2).max(100).optional(), defaultLanguage: lang.optional() })
   .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
+const deleteOrg = z.object({ confirmName: z.string().max(200) });
 const roleEnum = z.nativeEnum(Role);
 const inviteSchema = z.object({ email: z.string().email().max(254), role: roleEnum });
 const changeRole = z.object({ role: roleEnum });
@@ -60,6 +61,20 @@ export class OrganizationsController {
   @RequirePermission('org:update')
   update(@Param('orgId') orgId: string, @Body() body: unknown) {
     return this.orgs.update(orgId, parseBody(updateOrg, body));
+  }
+
+  @Delete('organizations/:orgId')
+  @UseGuards(OrgAccessGuard)
+  @RequirePermission('org:delete')
+  remove(@Param('orgId') orgId: string, @Body() body: unknown) {
+    return this.orgs.remove(orgId, parseBody(deleteOrg, body).confirmName);
+  }
+
+  @Delete('organizations/:orgId/membership')
+  @UseGuards(OrgAccessGuard)
+  @RequirePermission('org:read')
+  leave(@Req() req: AuthenticatedRequest) {
+    return this.members.leave(req.membership!);
   }
 
   @Get('organizations/:orgId/members')

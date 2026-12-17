@@ -159,6 +159,11 @@ const ENTRIES: readonly Entry[] = [
     'Cette invitation a été envoyée à une autre adresse e-mail',
     'صدرت هذه الدعوة لبريد إلكتروني مختلف',
   ],
+  [
+    'Type the workspace name exactly to delete it',
+    'Saisissez exactement le nom de l’espace de travail pour le supprimer',
+    'اكتب اسم مساحة العمل كما هو تمامًا لحذفها',
+  ],
   ['Member not found', 'Membre introuvable', 'العضو غير موجود'],
   [
     'An organization must keep at least one owner',

@@ -3,6 +3,7 @@ import { Role } from '@prisma/client';
 export type Permission =
   | 'org:read'
   | 'org:update'
+  | 'org:delete'
   | 'members:read'
   | 'members:invite'
   | 'members:update'
@@ -44,6 +45,7 @@ const MANAGERS: Role[] = [Role.OWNER, Role.ADMIN];
 export const PERMISSIONS: Record<Permission, Role[]> = {
   'org:read': ALL_ROLES,
   'org:update': MANAGERS,
+  'org:delete': [Role.OWNER],
   'members:read': ALL_ROLES,
   'members:invite': MANAGERS,
   'members:update': MANAGERS,

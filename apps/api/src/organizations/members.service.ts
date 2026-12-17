@@ -40,6 +40,13 @@ export class MembersService {
     return this.prisma.membership.update({ where: { id: target.id }, data: { role } });
   }
 
+  /** Anyone may walk away from a workspace, as long as it keeps an owner. */
+  async leave(member: Membership) {
+    await this.assertNotLastOwner(member.organizationId, member);
+    await this.prisma.membership.delete({ where: { id: member.id } });
+    return { left: true };
+  }
+
   async remove(actor: Membership, userId: string) {
     const target = await this.findTarget(actor.organizationId, userId);
     if (!canModifyMember(actor.role, target.role)) {
