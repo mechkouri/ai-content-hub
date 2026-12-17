@@ -43,6 +43,7 @@ import {
 } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
 import { contentToText, isDirty } from '@/lib/content-text';
+import { removeFlagged } from '@/lib/remove-flagged';
 import { linkableArticles, sameKeywordArticles } from '@/lib/seo-plan';
 import { leavesPage } from '@/lib/unsaved';
 import { describeError } from '@/lib/errors';
@@ -82,6 +83,10 @@ function ContentEditor() {
   const base = `/organizations/${currentOrgId}/content/${id}`;
 
   const [detail, setDetail] = useState<ContentDetail | null>(null);
+  const [beforeRemoval, setBeforeRemoval] = useState<{
+    draft: AnyContent;
+    removed: number;
+  } | null>(null);
   const [draft, setDraft] = useState<AnyContent | null>(null);
   const [saved, setSaved] = useState<AnyContent | null>(null);
   const [related, setRelated] = useState<ContentSummary[]>([]);
@@ -250,6 +255,7 @@ function ContentEditor() {
         }),
       });
       setDetail((prev) => ({ ...res, source: prev?.source }));
+      setBeforeRemoval(null);
       setDraft(res.piece.content);
       setSaved(res.piece.content);
       const kw = String(res.piece.options?.primaryKeyword ?? '');
@@ -348,6 +354,10 @@ function ContentEditor() {
   );
   const languagesLeft = Object.keys(LANG_LABELS).filter((l) => l !== piece.language);
   const props = { warnings, disabled: !canWrite };
+  const removable = removeFlagged(
+    draft,
+    warnings.map((w) => w.value),
+  );
   // Instagram, Facebook and LinkedIn all get pictures made from the brand template.
   const carousel = currentOrgId && piece.kind !== 'ARTICLE' && (
     <SlideCarousel
@@ -570,6 +580,21 @@ function ContentEditor() {
             <InstagramPreview p={draft as InstagramContent} org={orgName} pictures={carousel} />
           )}
           <section className={`card p-4 ${warnings.length ? 'ring-2 ring-amber-300' : ''}`}>
+            {beforeRemoval && dirty && (
+              <p role="status" className="mb-2 rounded-lg bg-brand-soft p-3 text-xs">
+                {t('det.removedFlagged', { n: beforeRemoval.removed })}{' '}
+                <button
+                  type="button"
+                  className="font-semibold underline"
+                  onClick={() => {
+                    setDraft(beforeRemoval.draft);
+                    setBeforeRemoval(null);
+                  }}
+                >
+                  {t('det.undoRemove')}
+                </button>
+              </p>
+            )}
             <h2 className="text-sm font-display text-base font-semibold">
               {warnings.length ? `⚠ ${checkLabel(warnings.length)}` : `✓ ${t('det.factsMatch')}`}
             </h2>
@@ -578,6 +603,18 @@ function ContentEditor() {
             ) : (
               <>
                 <p className="mt-1 text-xs text-muted">{t('det.flagHint')}</p>
+                {canWrite && removable.removed > 0 && (
+                  <button
+                    type="button"
+                    className="btn-ghost btn-sm mt-2 w-full"
+                    onClick={() => {
+                      setBeforeRemoval({ draft, removed: removable.removed });
+                      setDraft(removable.content);
+                    }}
+                  >
+                    {t('det.removeFlagged', { n: removable.removed })}
+                  </button>
+                )}
                 <ul className="mt-2 space-y-1.5">
                   {warnings.map((w, i) => (
                     <li key={i} className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
