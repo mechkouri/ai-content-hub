@@ -14,9 +14,11 @@ import {
 import { useApp } from '@/lib/app-context';
 import { KindBadge } from '@/components/dashboard/widgets';
 import { ApprovalBadge } from '@/components/studio/approval';
+import { ApproveSeveral } from '@/components/studio/approve-several';
 import { CreateFlow } from '@/components/studio/create-flow';
 import { StatusBadge } from '@/components/studio/status-badge';
 import { pieceBadge } from '@/lib/create-flow';
+import { approvable } from '@/lib/approve-several';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
 import { matchesSearch } from '@/lib/quick-create';
@@ -128,6 +130,15 @@ export default function StudioPage() {
               </button>
             ))}
           </div>
+        )}
+        {currentOrgId && !!pieces?.length && (
+          <ApproveSeveral
+            key={currentOrgId}
+            orgId={currentOrgId}
+            role={currentRole}
+            items={approvable(currentRole, pieces, twins)}
+            onChanged={load}
+          />
         )}
         {pieces === null ? (
           <p className="text-sm text-muted">{t('common.loading')}</p>
