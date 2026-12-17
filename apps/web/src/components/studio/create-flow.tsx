@@ -8,6 +8,7 @@ import { KindBadge } from '@/components/dashboard/widgets';
 import { useVoiceSupported } from '@/components/voice-typing';
 import {
   apiFetch,
+  BrandKit,
   CONTENT_KINDS,
   ContentDetail,
   ContentKind,
@@ -23,6 +24,7 @@ import {
   DEFAULT_SETTINGS,
   DraftSettings,
   draftOptions,
+  fillFor,
   isLink,
   linkLanguage,
   pickSource,
@@ -82,6 +84,9 @@ export function CreateFlow({
   const textRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const fromAddress = useRef('');
+  // A subject picked on another page, still waiting to be filled in from the person's own material.
+  const toFill = useRef<{ topic: string; instructions: string } | null>(null);
+  const [filled, setFilled] = useState('');
   // Read by the article page when it adds the pictures of a new article.
   const [picturesFrom, setPicturesFrom] = usePictureSource();
 
@@ -110,6 +115,8 @@ export function CreateFlow({
       if (language) set('language')(language);
       setTopicTitle(topic.slice(0, 150));
       setText(t('qc.topicTemplate', { topic: topic.replace(/[[\]]/g, '') }));
+      if (!wanted)
+        toFill.current = { topic, instructions: params.get('instructions')?.slice(0, 500) ?? '' };
       // "Write this article" from the prepared brief: the article follows it.
       if (params.get('brief') === '1') {
         try {
@@ -128,6 +135,34 @@ export function CreateFlow({
     // only when the page opens, so a language change never overwrites what was typed
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Nothing left to type: the closest saved document, or else the business website, is chosen for the person.
+  useEffect(() => {
+    const request = toFill.current;
+    if (!request || sources === null) return;
+    toFill.current = null;
+    void (async () => {
+      let website: string | null = null;
+      try {
+        website =
+          (await apiFetch<BrandKit | null>(`${base}/brand-kits/active`))?.websiteUrl ?? null;
+      } catch {
+        /* without a brand kit, only saved documents are used */
+      }
+      const fill = fillFor(request.topic, sources, website);
+      if (!fill) return;
+      set('instructions')(topicInstructions(request.topic, request.instructions, true));
+      if ('link' in fill) {
+        setText(fill.link);
+        setFilled(fill.link);
+      } else {
+        fromAddress.current = fill.sourceId;
+        setMode('saved');
+        setSourceId(fill.sourceId);
+        setFilled(sources.find((s) => s.id === fill.sourceId)?.title ?? '');
+      }
+    })();
+  }, [sources, base]);
 
   // A saved document must be one of the list.
   useEffect(() => {
@@ -324,6 +359,12 @@ export function CreateFlow({
             </button>
           ))}
         </div>
+
+        {filled && (
+          <p role="status" className="rounded-lg bg-brand-soft p-3 text-sm" dir="auto">
+            {t('create.filled', { name: filled })}
+          </p>
+        )}
 
         {mode === 'write' && (
           <div className="space-y-2">

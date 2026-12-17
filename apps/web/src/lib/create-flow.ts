@@ -1,4 +1,5 @@
 import { hasBlanks } from './business-ideas';
+import { plain } from './quick-create';
 
 export type CreateMode = 'write' | 'file' | 'saved';
 
@@ -111,4 +112,50 @@ export const pieceBadge = (p: { status: string; approvalStatus: string }) =>
 export function pickSource(current: string, fromAddress: string, ids: string[]): string {
   const gone = current === fromAddress && !ids.includes(current);
   return !current || gone ? (ids[0] ?? current) : current;
+}
+
+const LITTLE_WORDS = new Set(
+  'pour dans avec chez sont plus votre notre tout cette comment with your from that what this have about'.split(
+    ' ',
+  ),
+);
+const words = (s: string) =>
+  new Set(
+    plain(s)
+      .split(/[^\p{L}]+/u)
+      .filter((w) => w.length >= 4 && !LITTLE_WORDS.has(w)),
+  );
+
+const homePage = (address: string | null): string | null => {
+  try {
+    const url = new URL(address ?? '');
+    return url.pathname === '/' ? url.hostname.replace(/^www\./, '') : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * What to fill the form with for a subject picked elsewhere: the saved document that is closest to it, otherwise the
+ * business's own website. Only real material of the business, never made-up details.
+ */
+export function fillFor(
+  topic: string,
+  docs: { id: string; title: string; url: string | null; _count: { facts: number } }[],
+  website: string | null,
+): { sourceId: string } | { link: string } | null {
+  const usable = docs.filter((d) => d._count.facts > 0);
+  const wanted = words(topic);
+  let best: { id: string; shared: number } | null = null;
+  for (const d of usable) {
+    const shared = [...words(d.title)].filter((w) => wanted.has(w)).length;
+    // the list is newest first, so the newest wins a tie
+    if (shared > (best?.shared ?? 0)) best = { id: d.id, shared };
+  }
+  if (best) return { sourceId: best.id };
+  const link = website?.trim() ?? '';
+  if (!isLink(link)) return null;
+  const host = homePage(link);
+  const read = host ? usable.find((d) => homePage(d.url) === host) : undefined;
+  return read ? { sourceId: read.id } : { link };
 }
