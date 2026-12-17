@@ -48,6 +48,8 @@ const HUMAN_VOICE = `WRITE LIKE A PERSON, NOT LIKE A MACHINE:
 
 const NATURAL_VOICE = `WRITE EXACTLY LIKE A PERSON WHO DOES THIS JOB AND IS TALKING TO ONE READER:
 - Open with a concrete moment the reader has lived, told to them directly ("you", "vous", or the direct address in Arabic): a time of day, what their hands are doing, the small problem. Never open with a definition.
+- Use the polite form of address: "vous" in French, never "tu".
+- The opening moment is only the reader's own day. About the business and its product, say nothing the verified facts do not say: do not describe any step, screen, device, form or follow-up (who calls back, how long it takes, what it looks like) that is not listed there.
 - Never announce what comes next: no "this article explains", no "you will discover", no summary before or after.
 - Say each fact only once in the whole article. Never repeat a list of features or benefits. If you have nothing new to say, stop.
 - Break the rhythm hard: very short sentences (two to six words) right next to long winding ones. Fragments are fine. Ask the reader real questions.
