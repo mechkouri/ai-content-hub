@@ -19,3 +19,17 @@ describe('workspace settings', () => {
     expect(newNameOk('x'.repeat(101))).toBe(false);
   });
 });
+
+describe('leaving', () => {
+  const { canLeave } = require('../../web/src/lib/workspace') as {
+    canLeave: (role: string, members?: number) => boolean;
+  };
+
+  it('is not offered to the only person in an organization they own', () => {
+    expect(canLeave('OWNER', 1)).toBe(false);
+    expect(canLeave('OWNER', 2)).toBe(true);
+    expect(canLeave('EDITOR', 1)).toBe(true);
+    // Unknown size (a list remembered from before): offer it, the server still decides.
+    expect(canLeave('OWNER')).toBe(true);
+  });
+});

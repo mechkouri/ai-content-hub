@@ -86,6 +86,9 @@ export interface Organization {
   name: string;
   slug: string;
   defaultLanguage: string;
+  createdAt: string;
+  /** Sent by the organization list only. */
+  _count?: { memberships: number };
 }
 export interface MembershipWithOrg {
   id: string;
