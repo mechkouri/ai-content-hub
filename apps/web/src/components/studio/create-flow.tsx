@@ -88,6 +88,7 @@ export function CreateFlow({
   const toFill = useRef<{ topic: string; instructions: string } | null>(null);
   const [filled, setFilled] = useState('');
   const [ownDetails, setOwnDetails] = useState(false);
+  const [natural, setNatural] = useState(true);
   // Read by the article page when it adds the pictures of a new article.
   const [picturesFrom, setPicturesFrom] = usePictureSource();
 
@@ -265,7 +266,7 @@ export function CreateFlow({
             body: JSON.stringify({
               sourceId: id,
               kind,
-              options: draftOptions(kind, settings, brief),
+              options: draftOptions(kind, settings, brief, natural),
             }),
           });
           return res.piece.id;
@@ -558,6 +559,22 @@ export function CreateFlow({
           })}
         </div>
       </section>
+
+      {kinds.includes('ARTICLE') && (
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={natural}
+            onChange={(e) => setNatural(e.target.checked)}
+            disabled={busy}
+          />
+          <span>
+            <span className="font-semibold">{t('create.natural')}</span>
+            <span className="block text-xs text-muted">{t('create.naturalHint')}</span>
+          </span>
+        </label>
+      )}
 
       {kinds.includes('ARTICLE') && (
         <PictureSourceChoice

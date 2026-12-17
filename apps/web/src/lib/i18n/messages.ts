@@ -267,6 +267,9 @@ export const en = {
   'det.undoRemove': 'Undo',
   'det.linkOpen': 'Open link',
   'det.linksAllOk': 'All links are correct ({n})',
+  'create.natural': 'Write like a person',
+  'create.naturalHint':
+    'Warm, direct text with no repeated summaries. Untick for the structured style with tables and answer boxes.',
   'next.all': 'All',
   'next.draft': 'To finish',
   'next.review': 'Waiting for approval',
@@ -2160,6 +2163,9 @@ export const fr: Messages = {
   'det.undoRemove': 'Annuler',
   'det.linkOpen': 'Ouvrir le lien',
   'det.linksAllOk': 'Tous les liens sont corrects ({n})',
+  'create.natural': 'Écrire comme une personne',
+  'create.naturalHint':
+    'Un texte chaleureux et direct, sans résumés répétés. Décochez pour le style structuré avec tableaux et encadrés.',
   'next.all': 'Tout',
   'next.draft': 'À terminer',
   'next.review': 'En attente d’approbation',
@@ -4096,6 +4102,9 @@ export const ar: Messages = {
   'det.undoRemove': 'تراجع',
   'det.linkOpen': 'فتح الرابط',
   'det.linksAllOk': 'كل الروابط صحيحة ({n})',
+  'create.natural': 'اكتب بأسلوب إنسان',
+  'create.naturalHint':
+    'نص دافئ ومباشر دون ملخصات متكررة. ألغِ التحديد للأسلوب المنظم بالجداول ومربعات الإجابة.',
   'next.all': 'الكل',
   'next.draft': 'للإكمال',
   'next.review': 'في انتظار الموافقة',

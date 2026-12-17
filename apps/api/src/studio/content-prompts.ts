@@ -46,6 +46,19 @@ const HUMAN_VOICE = `WRITE LIKE A PERSON, NOT LIKE A MACHINE:
 - Put the focus keyword in the first 100 words.
 - Where a section lists points or steps, write them as lines starting with "- " (bullets), or "1. ", "2. " (numbered steps for a procedure), one per line. Use at least one such list in the article.`;
 
+const NATURAL_VOICE = `WRITE EXACTLY LIKE A PERSON WHO DOES THIS JOB AND IS TALKING TO ONE READER:
+- Open with a concrete moment the reader has lived, told to them directly ("you", "vous", or the direct address in Arabic): a time of day, what their hands are doing, the small problem. Never open with a definition.
+- Never announce what comes next: no "this article explains", no "you will discover", no summary before or after.
+- Say each fact only once in the whole article. Never repeat a list of features or benefits. If you have nothing new to say, stop.
+- Break the rhythm hard: very short sentences (two to six words) right next to long winding ones. Fragments are fine. Ask the reader real questions.
+- Have a point of view: a plain remark, a doubt, an honest "it depends" (without adding any fact). Use everyday spoken words and contractions where the language has them; avoid formal connectors (moreover, furthermore, ainsi que, notamment, par ailleurs, علاوة على ذلك).
+- No bullet lists, no tables, no summary boxes. Write paragraphs of very different lengths.
+- Headings are short and conversational, the way someone would say them out loud.
+- The conclusion gives one piece of advice or a next step; it does not sum up.
+- FAQ: 0 to 3 questions, only when the answer is something the article has not already said.
+- Put the focus keyword in the first 100 words, inside a natural sentence.
+- The text may be short. A short honest article is better than a long one that repeats itself.`;
+
 const ANSWER_ENGINE = `ANSWER-ENGINE (AEO) AND AI-SEARCH (GEO) STRUCTURE:
 - Open the introduction with the direct answer to the main question in one or two sentences, then say what the article covers.
 - Write H2 headings as the questions a reader would type into a search engine or ask an assistant (e.g. "Comment se déroule …", "Quels documents …").
@@ -67,11 +80,14 @@ const SPECS: Record<
   (o: GenerationOptions) => { role: string; shape: string; maxTokens: number }
 > = {
   ARTICLE: (o) => ({
-    role: `Write a website article optimised for search engines and readers. LENGTH: the article body (introduction + sections + conclusion + FAQ answers) must be AT LEAST ${ARTICLE_WORD_TARGET[o.length]} words and no more than ${Math.round(ARTICLE_WORD_TARGET[o.length] * 1.4)}. Do not stop early: develop each section with full paragraphs, using only the verified facts and general explanation that adds no new facts.
+    role: `Write a website article optimised for search engines and readers. ${
+      o.voice === 'natural'
+        ? `LENGTH: aim for about ${ARTICLE_WORD_TARGET[o.length]} words in the article body, and stop earlier rather than repeat yourself.`
+        : `LENGTH: the article body (introduction + sections + conclusion + FAQ answers) must be AT LEAST ${ARTICLE_WORD_TARGET[o.length]} words and no more than ${Math.round(ARTICLE_WORD_TARGET[o.length] * 1.4)}. Do not stop early: develop each section with full paragraphs, using only the verified facts and general explanation that adds no new facts.`
+    }
 SEO guidance: seoTitle 30-60 characters; metaDescription 120-155 characters (never more than 155) and compelling; one H1 (h1); a short informative introduction; 2-6 sections with clear H2 headings (use subsections as H3 only when helpful); a conclusion; a useful FAQ (3-5 questions answered ONLY from the facts; if the facts do not answer a question, do not ask it); internal link suggestions are TOPICS the website could link to (never URLs).${o.primaryKeyword ? ` The exact phrase "${o.primaryKeyword}" MUST appear in each of: seoTitle, metaDescription, h1 and the introduction (keep it natural), and the slug should contain its words. Do not stuff it: after those places use it at most 2 more times in the whole article, and elsewhere say it naturally in other words.` : ''}
 The slug must be lowercase ASCII words separated by hyphens (transliterate if the language is not Latin-script).
-${HUMAN_VOICE}
-${ANSWER_ENGINE}
+${o.voice === 'natural' ? NATURAL_VOICE : `${HUMAN_VOICE}\n${ANSWER_ENGINE}`}
 ${SOURCES_RULE}`,
     shape: `"content": {
   "seoTitle": string, "metaDescription": string, "slug": string, "h1": string, "excerpt": string (1-2 sentences),

@@ -23,6 +23,8 @@ const lib = require('../../web/src/lib/create-flow') as {
       keyword: string;
       instructions: string;
     },
+    brief?: null,
+    natural?: boolean,
   ) => Record<string, string>;
   pieceBadge: (p: { status: string; approvalStatus: string }) => 'approval' | 'status';
 };
@@ -85,6 +87,8 @@ describe('options sent to the AI', () => {
       audience: 'parents',
       primaryKeyword: 'french courses',
     });
+    expect(lib.draftOptions('ARTICLE', settings, null, true).voice).toBe('natural');
+    expect(lib.draftOptions('INSTAGRAM', settings, null, true).voice).toBeUndefined();
     expect(lib.draftOptions('INSTAGRAM', { ...settings, language: 'fr' })).toEqual({
       style: 'informative',
       tone: 'friendly',

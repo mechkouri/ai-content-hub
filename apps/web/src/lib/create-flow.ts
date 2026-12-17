@@ -78,6 +78,7 @@ export function draftOptions(
     relatedKeywords: string[];
     outline: { level: 2 | 3; heading: string }[];
   } | null,
+  natural = false,
 ): Record<string, unknown> {
   const audience = s.audience.trim();
   const keyword = s.keyword.trim();
@@ -90,6 +91,7 @@ export function draftOptions(
     ...(audience ? { audience } : {}),
     ...(kind === 'ARTICLE' && keyword ? { primaryKeyword: keyword } : {}),
     ...(instructions ? { instructions } : {}),
+    ...(kind === 'ARTICLE' && natural ? { voice: 'natural' } : {}),
     ...(kind === 'ARTICLE' && brief
       ? {
           seoTitle: brief.title.slice(0, 90),
