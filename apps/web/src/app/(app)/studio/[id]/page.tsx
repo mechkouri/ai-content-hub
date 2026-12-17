@@ -45,6 +45,7 @@ import { contentToText, isDirty } from '@/lib/content-text';
 import { linkableArticles, sameKeywordArticles } from '@/lib/seo-plan';
 import { leavesPage } from '@/lib/unsaved';
 import { describeError } from '@/lib/errors';
+import { nextToFinish } from '@/lib/stages';
 import { useI18n } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
 
@@ -61,6 +62,12 @@ function hasImageIdea(kind: string, content: unknown): boolean {
 }
 
 export default function ContentDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  // A fresh editor for each piece, so one piece's text can never be saved over another.
+  return <ContentEditor key={id} />;
+}
+
+function ContentEditor() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { currentOrgId, currentRole, memberships, user } = useApp();
@@ -84,6 +91,7 @@ export default function ContentDetailPage() {
   const [translating, setTranslating] = useState(false);
   const [target, setTarget] = useState('');
   const [reviews, setReviews] = useState<ContentReview[]>([]);
+  const [all, setAll] = useState<ContentSummary[]>([]);
   const [comment, setComment] = useState('');
   const [deciding, setDeciding] = useState(false);
   // An article's focus keyword is saved with its text, and drives the SEO checks.
@@ -123,10 +131,14 @@ export default function ContentDetailPage() {
         setDraft(d.piece.content);
         setKeyword(kw);
       }
-      const all = await apiFetch<ContentSummary[]>(
+      const fromSource = await apiFetch<ContentSummary[]>(
         `/organizations/${currentOrgId}/content?sourceId=${d.piece.sourceId}`,
       );
-      setRelated(all);
+      setRelated(fromSource);
+      // only used for the "next" button, so the page works without it
+      apiFetch<ContentSummary[]>(`/organizations/${currentOrgId}/content`)
+        .then(setAll)
+        .catch(() => setAll([]));
       if (d.piece.kind === 'ARTICLE') {
         // only used for a warning, so the page works without it
         apiFetch<ContentSummary[]>(`/organizations/${currentOrgId}/content?kind=ARTICLE`)
@@ -351,17 +363,30 @@ export default function ContentDetailPage() {
     />
   );
 
+  // The list may be a moment older than this piece: trust what is open.
+  const next = nextToFinish(
+    all.map((p) => (p.id === piece.id ? { ...p, approvalStatus: piece.approvalStatus } : p)),
+    piece.id,
+  );
+
   return (
     <div className="space-y-4">
-      <Link href="/studio" className="text-sm font-semibold text-brand">
-        <span aria-hidden className="rtl:hidden">
-          ←
-        </span>
-        <span aria-hidden className="hidden rtl:inline">
-          →
-        </span>{' '}
-        {t('det.back')}
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Link href="/studio" className="text-sm font-semibold text-brand">
+          <span aria-hidden className="rtl:hidden">
+            ←
+          </span>
+          <span aria-hidden className="hidden rtl:inline">
+            →
+          </span>{' '}
+          {t('det.back')}
+        </Link>
+        {next && (
+          <Link href={`/studio/${next.id}`} className="btn-ghost btn-sm">
+            {t('next.piece', { n: next.left })}
+          </Link>
+        )}
+      </div>
 
       <section className="card p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
