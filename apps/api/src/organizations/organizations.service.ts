@@ -15,6 +15,9 @@ export function slugify(name: string): string {
   return `${base || 'org'}-${randomBytes(3).toString('hex')}`;
 }
 
+/** What each organization holds, so people can tell them apart before deleting one. */
+const COUNTED = { memberships: true, contentPieces: true, sources: true, mediaAssets: true };
+
 @Injectable()
 export class OrganizationsService {
   private readonly logger = new Logger('Organizations');
@@ -39,7 +42,7 @@ export class OrganizationsService {
     return this.prisma.membership.findMany({
       where: { userId },
       // The size tells the app whether leaving is possible at all.
-      include: { organization: { include: { _count: { select: { memberships: true } } } } },
+      include: { organization: { include: { _count: { select: COUNTED } } } },
       orderBy: { createdAt: 'asc' },
     });
   }
@@ -52,6 +55,62 @@ export class OrganizationsService {
 
   update(orgId: string, data: { name?: string; defaultLanguage?: string }) {
     return this.prisma.organization.update({ where: { id: orgId }, data });
+  }
+
+  async profile(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { name: true },
+    });
+    return { name: user?.name ?? null };
+  }
+
+  rename(userId: string, name: string) {
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: { name },
+      select: { name: true },
+    });
+  }
+
+  /** A readable copy of the organization's work. Saved logins and keys are never included. */
+  async export(orgId: string) {
+    const where = { organizationId: orgId };
+    const organization = await this.get(orgId);
+    const [members, brandKits, sources, content, campaigns, channels, designs, automations, files] =
+      await Promise.all([
+        this.prisma.membership.findMany({
+          where,
+          select: { role: true, user: { select: { email: true, name: true } } },
+        }),
+        this.prisma.brandKit.findMany({ where }),
+        this.prisma.source.findMany({ where, include: { facts: true } }),
+        this.prisma.contentPiece.findMany({ where }),
+        this.prisma.campaign.findMany({ where }),
+        this.prisma.channel.findMany({
+          where,
+          select: { id: true, provider: true, name: true, status: true, createdAt: true },
+        }),
+        this.prisma.designTemplate.findMany({ where }),
+        this.prisma.automationRule.findMany({ where }),
+        this.prisma.mediaAsset.findMany({
+          where,
+          select: { id: true, filename: true, mimeType: true, sizeBytes: true, createdAt: true },
+        }),
+      ]);
+    return {
+      exportedAt: new Date().toISOString(),
+      organization,
+      members,
+      brandKits,
+      sources,
+      content,
+      campaigns,
+      channels,
+      designs,
+      automations,
+      files,
+    };
   }
 
   /** Permanent. The database removes everything the workspace owns; its files are removed after. */

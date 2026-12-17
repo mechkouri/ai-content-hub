@@ -8,6 +8,12 @@ import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
 
+interface Pending {
+  id: string;
+  email: string;
+  role: Role;
+}
+
 export default function MembersPage() {
   const { currentOrgId, currentRole, user } = useApp();
   const { t } = useI18n();
@@ -18,6 +24,31 @@ export default function MembersPage() {
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<Role>('EDITOR');
   const [inviteLink, setInviteLink] = useState('');
+  const [pending, setPending] = useState<Pending[]>([]);
+
+  const loadPending = useCallback(async () => {
+    if (!currentOrgId || !canManage) return setPending([]);
+    try {
+      setPending(await apiFetch<Pending[]>(`/organizations/${currentOrgId}/invitations`));
+    } catch {
+      setPending([]);
+    }
+  }, [currentOrgId, canManage]);
+
+  useEffect(() => {
+    void loadPending();
+  }, [loadPending]);
+
+  async function cancel(id: string) {
+    setError('');
+    try {
+      await apiFetch(`/organizations/${currentOrgId}/invitations/${id}`, { method: 'DELETE' });
+      setInviteLink('');
+      await loadPending();
+    } catch (e) {
+      setError(describeError(e));
+    }
+  }
 
   const load = useCallback(async () => {
     if (!currentOrgId) return;
@@ -45,6 +76,7 @@ export default function MembersPage() {
       });
       setInviteLink(`${window.location.origin}/accept-invite?token=${res.token}`);
       setEmail('');
+      await loadPending();
     } catch (e) {
       setError(describeError(e));
     }
@@ -84,7 +116,10 @@ export default function MembersPage() {
           {members.map((m) => (
             <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
               <div>
-                <p className="text-sm font-semibold">{m.user.email}</p>
+                <p className="text-sm font-semibold" dir="auto">
+                  {m.user.name || m.user.email}
+                </p>
+                {m.user.name && <p className="text-xs text-slate-400">{m.user.email}</p>}
                 {m.userId === user?.id && <p className="text-xs text-slate-400">{t('mem.you')}</p>}
               </div>
               <div className="flex items-center gap-2">
@@ -145,6 +180,22 @@ export default function MembersPage() {
             <div className="mt-3 rounded-lg bg-green-50 p-3 text-sm text-green-900">
               <p className="mb-1 font-semibold">{t('mem.sendLink')}</p>
               <code className="break-all">{inviteLink}</code>
+            </div>
+          )}
+          {pending.length > 0 && (
+            <div className="mt-4">
+              <h3 className="mb-1 text-sm font-bold">{t('set.pending')}</h3>
+              <ul className="divide-y divide-slate-100">
+                {pending.map((p) => (
+                  <li key={p.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+                    <span className="min-w-0 flex-1 truncate">{p.email}</span>
+                    <span className="text-xs text-slate-400">{roleName(p.role)}</span>
+                    <button type="button" className="btn-ghost btn-sm" onClick={() => cancel(p.id)}>
+                      {t('set.cancelInvite')}
+                    </button>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
         </section>

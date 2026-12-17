@@ -10,3 +10,10 @@ export function newNameOk(typed: string, current?: string): boolean {
 
 /** An owner who is alone cannot leave, only delete, so the button would always fail. */
 export const canLeave = (role: string, members?: number) => !(role === 'OWNER' && members === 1);
+
+/** True only when the server said there is nothing in it. */
+export const isEmptyOrg = (count?: {
+  contentPieces?: number;
+  sources?: number;
+  mediaAssets?: number;
+}) => count?.contentPieces === 0 && count.sources === 0 && count.mediaAssets === 0;

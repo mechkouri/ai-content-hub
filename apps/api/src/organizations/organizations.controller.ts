@@ -1,4 +1,15 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { z } from 'zod';
 import { AuthGuard } from '../auth/auth.guard';
@@ -18,6 +29,7 @@ const updateOrg = z
   .object({ name: z.string().trim().min(2).max(100).optional(), defaultLanguage: lang.optional() })
   .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
 const deleteOrg = z.object({ confirmName: z.string().max(200) });
+const profile = z.object({ name: z.string().trim().min(1).max(80) });
 const roleEnum = z.nativeEnum(Role);
 const inviteSchema = z.object({ email: z.string().email().max(254), role: roleEnum });
 const changeRole = z.object({ role: roleEnum });
@@ -35,7 +47,13 @@ export class OrganizationsController {
   @Get('me')
   async me(@Req() req: AuthenticatedRequest) {
     const memberships = await this.orgs.listForUser(req.user.id);
-    return { user: req.user, memberships };
+    const { name } = await this.orgs.profile(req.user.id);
+    return { user: { ...req.user, name }, memberships };
+  }
+
+  @Patch('me')
+  updateMe(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    return this.orgs.rename(req.user.id, parseBody(profile, body).name);
   }
 
   @Post('organizations')
@@ -108,6 +126,27 @@ export class OrganizationsController {
   invite(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
     const dto = parseBody(inviteSchema, body);
     return this.invitations.create(req.membership!, dto.email, dto.role);
+  }
+
+  @Get('organizations/:orgId/invitations')
+  @UseGuards(OrgAccessGuard)
+  @RequirePermission('members:invite')
+  pendingInvitations(@Param('orgId') orgId: string) {
+    return this.invitations.pending(orgId);
+  }
+
+  @Delete('organizations/:orgId/invitations/:id')
+  @UseGuards(OrgAccessGuard)
+  @RequirePermission('members:invite')
+  cancelInvitation(@Req() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.invitations.cancel(req.membership!, id);
+  }
+
+  @Get('organizations/:orgId/export')
+  @UseGuards(OrgAccessGuard)
+  @RequirePermission('org:update')
+  exportData(@Param('orgId') orgId: string) {
+    return this.orgs.export(orgId);
   }
 
   @Post('invitations/accept')
