@@ -1106,6 +1106,7 @@ export const en = {
   'check.length.fix': 'Only {words} words. Explain more: aim for 600 or more.',
   'gsc.nothing': 'Nothing stands out yet. Come back when your site has more searches.',
   'gsc.open': 'Open article',
+  'gsc.blue': 'The blue button is the best first step for that search.',
   'gsc.write': 'Write an article',
   'problem.errorTitle': 'Something went wrong',
   'problem.errorText': 'Try again, or go back to the start.',
@@ -3024,6 +3025,7 @@ export const fr: Messages = {
   'gsc.nothing':
     'Rien ne ressort pour le moment. Revenez quand votre site aura plus de recherches.',
   'gsc.open': 'Ouvrir l’article',
+  'gsc.blue': 'Le bouton bleu est la meilleure première étape pour cette recherche.',
   'gsc.write': 'Écrire un article',
   'problem.errorTitle': 'Un problème est survenu',
   'problem.errorText': 'Réessayez, ou revenez à l’accueil.',
@@ -4904,6 +4906,7 @@ export const ar: Messages = {
   'check.length.fix': 'فقط {words} كلمة. اشرح أكثر: استهدف 600 أو أكثر.',
   'gsc.nothing': 'لا شيء بارز بعد. عد عندما يحصل موقعك على عمليات بحث أكثر.',
   'gsc.open': 'افتح المقال',
+  'gsc.blue': 'الزر الأزرق هو أفضل خطوة أولى لهذا البحث.',
   'gsc.write': 'اكتب مقالاً',
   'problem.errorTitle': 'حدث خطأ ما',
   'problem.errorText': 'حاول مرة أخرى أو ارجع إلى البداية.',

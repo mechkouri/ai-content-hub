@@ -127,6 +127,13 @@ export const keptSearches = (rows: SearchRow[]) =>
  * What to do first. "Unclicked": on the first page but chosen far less than usual, so the title and description
  * need work. "Close": between places 4 and 20, where a better article can gain the most visits.
  */
+/**
+ * A search already on the first page has a page of yours behind it: improving that page is safer than writing a second
+ * one that competes with it. Further down, a new article is the way up.
+ */
+export const bestAction = (row: { need: 'title' | 'up'; position: number }) =>
+  row.need === 'title' || Math.round(row.position) <= 10 ? 'page' : 'article';
+
 export function searchAdvice(rows: SearchRow[]) {
   const bySeen = (a: SearchRow, b: SearchRow) => b.impressions - a.impressions;
   const unclicked = rows

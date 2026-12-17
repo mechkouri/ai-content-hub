@@ -8,6 +8,7 @@ import { keepSeo } from '@/lib/use-seo-sync';
 import {
   keptSearches,
   readSearches,
+  bestAction,
   searchAdvice,
   SearchRow,
   nextSaved,
@@ -281,7 +282,7 @@ export function SearchData({
                       {canWrite && (
                         <button
                           type="button"
-                          className="btn-ghost btn-sm"
+                          className={`btn-sm ${bestAction(r) === 'page' ? 'btn-primary' : 'btn-ghost'}`}
                           aria-expanded={fixing === r.query}
                           onClick={() => setFixing(fixing === r.query ? '' : r.query)}
                         >
@@ -297,7 +298,7 @@ export function SearchData({
                           canWrite && (
                             <Link
                               href={writeArticleLink(r.query, r.query, { language })}
-                              className="btn-ghost btn-sm"
+                              className={`btn-sm ${bestAction(r) === 'article' ? 'btn-primary' : 'btn-ghost'}`}
                             >
                               {t('gsc.write')}
                             </Link>
@@ -333,7 +334,9 @@ export function SearchData({
                   {all ? t('gsc.less') : t('gsc.all', { count: todo.length })}
                 </button>
               )}
-              <p className="mt-3 text-xs text-muted">{t('gsc.legend')}</p>
+              <p className="mt-3 text-xs text-muted">
+                {t('gsc.legend')} {t('gsc.blue')}
+              </p>
             </div>
           )}
           {changed.length > 0 && (
