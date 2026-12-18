@@ -396,6 +396,14 @@ const prismaMock: any = {
   },
 };
 
+let attached: any[] = [];
+prismaMock.contentImage = {
+  findMany: jest.fn(async ({ where }: any) =>
+    attached.filter((i) => i.contentId === where.contentId),
+  ),
+  createMany: jest.fn(async ({ data }: any) => void attached.push(...data)),
+};
+
 // Publishing is tested on its own; here it only has to be reachable from approvals and scheduling.
 prismaMock.publishJob = { updateMany: jest.fn(async () => ({ count: 0 })) };
 prismaMock.channel = { findMany: jest.fn(async () => []) };
@@ -1516,6 +1524,49 @@ describe('content studio API', () => {
       const ig = (await generate({ sourceId: SRC, kind: 'INSTAGRAM' }).expect(201)).body.piece;
       nextRaw = { suggestions: ['open day rabat'] };
       await ask({ field: 'keywords' }, U_EDITOR, ig.id).expect(400);
+    });
+
+    it('copies a piece as a new draft, with its pictures but not its schedule, approval or link', async () => {
+      const a = await make();
+      attached = [
+        {
+          contentId: a.id,
+          organizationId: ORG_A,
+          assetId: 'asset-1',
+          position: 0,
+          altText: 'Campus',
+        },
+      ];
+      pieces.find((p) => p.id === a.id).scheduledFor = new Date('2030-01-01T10:00:00Z');
+      pieces.find((p) => p.id === a.id).approvalStatus = 'APPROVED';
+      pieces.find((p) => p.id === a.id).shareToken = 'secret-link';
+      const copy = (
+        await request(app.getHttpServer())
+          .post(`${base}/${a.id}/duplicate`)
+          .set('Authorization', as(U_EDITOR))
+          .expect(201)
+      ).body.piece;
+      expect(copy.id).not.toBe(a.id);
+      expect(copy.content).toEqual(a.content);
+      expect(copy.approvalStatus).toBe('DRAFT');
+      expect(copy.scheduledFor).toBeNull();
+      expect(pieces.find((p) => p.id === copy.id).shareToken).toBeFalsy();
+      expect(attached.filter((i) => i.contentId === copy.id)).toEqual([
+        expect.objectContaining({ assetId: 'asset-1', position: 0, altText: 'Campus' }),
+      ]);
+      expect(pieces).toHaveLength(2);
+      attached = [];
+    });
+
+    it('lets only writers copy, and only within their own organization', async () => {
+      const a = await make();
+      const go = (user: string, org = ORG_A) =>
+        request(app.getHttpServer())
+          .post(`/api/organizations/${org}/content/${a.id}/duplicate`)
+          .set('Authorization', as(user));
+      await go(U_VIEWER).expect(403);
+      await go(U_OTHER, ORG_B).expect(404);
+      expect(pieces).toHaveLength(1);
     });
 
     it('deletes content', async () => {
