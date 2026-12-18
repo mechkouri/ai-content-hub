@@ -1,4 +1,5 @@
 import {
+  ANGLES,
   ARTICLE_WORD_TARGET,
   articleTarget,
   GenerationOptions,
@@ -169,6 +170,15 @@ function internalLinkLines(pages: string[]): string[] {
   ];
 }
 
+const ANGLE_TEXT: Record<(typeof ANGLES)[number], string> = {
+  tip: 'give one practical tip the reader can use today.',
+  question: 'open with a question the reader really asks themselves, then answer it.',
+  myth: 'bust a common myth: politely correct a wrong idea, then say what is true.',
+  story: 'tell a short everyday scene the reader will recognise, then link it to the topic.',
+  checklist: 'give a short list of things to check or remember.',
+  offer: 'present what is on offer and invite one clear next step.',
+};
+
 const clean = (s: string | null | undefined, max = 600) =>
   (s ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 
@@ -188,6 +198,12 @@ export function buildPrompt(
       : '',
     '',
     ...(kind === 'ARTICLE' ? briefLines(o) : []),
+    ...(kind !== 'ARTICLE' && o.angle
+      ? [
+          `ANGLE FOR THIS POST: ${ANGLE_TEXT[o.angle]} Use only the verified facts, and say something other posts about this document would not.`,
+          '',
+        ]
+      : []),
     '<organization_data>',
     `Name: ${clean(ctx.orgName, 150)}`,
     ctx.brand?.description ? `Description: ${clean(ctx.brand.description, 600)}` : '',

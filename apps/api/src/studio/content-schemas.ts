@@ -13,6 +13,7 @@ export const STYLES = [
 ] as const;
 export const TONES = ['professional', 'friendly', 'inspiring', 'urgent', 'neutral'] as const;
 export const LENGTHS = ['short', 'medium', 'long'] as const;
+export const ANGLES = ['tip', 'question', 'myth', 'story', 'checklist', 'offer'] as const;
 export const KINDS = ['ARTICLE', 'INSTAGRAM', 'FACEBOOK', 'LINKEDIN'] as const;
 export type Kind = (typeof KINDS)[number];
 export type Language = (typeof LANGUAGES)[number];
@@ -28,6 +29,8 @@ export const optionsSchema = z.object({
   instructions: z.string().trim().max(500).optional(),
   // 'natural': written to read like a person, without the repeated summary blocks.
   voice: z.enum(['natural']).optional(),
+  // A social post takes one angle, so several posts from one document do not repeat each other.
+  angle: z.enum(ANGLES).optional(),
   // A prepared brief (see the SEO "Prepare an article" screen): the article follows it.
   seoTitle: z.string().trim().max(90).optional(),
   metaDescription: z.string().trim().max(200).optional(),
