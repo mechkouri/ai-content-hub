@@ -328,6 +328,17 @@ function ContentEditor() {
     }
   }
 
+  async function duplicate() {
+    try {
+      const res = await apiFetch<{ piece: { id: string } }>(`${base}/duplicate`, {
+        method: 'POST',
+      });
+      router.push(`/studio/${res.piece.id}`);
+    } catch (e) {
+      setError(describeError(e));
+    }
+  }
+
   async function copy() {
     if (!detail || !draft) return;
     try {
@@ -454,6 +465,9 @@ function ContentEditor() {
                   title={t('det.recheckTitle')}
                 >
                   {t('det.recheck')}
+                </button>
+                <button className="btn-ghost" onClick={duplicate} title={t('det.duplicateTitle')}>
+                  {t('det.duplicate')}
                 </button>
                 <button className="btn-danger" onClick={remove}>
                   {t('common.delete')}

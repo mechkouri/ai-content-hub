@@ -357,6 +357,16 @@ export class StudioController {
     return this.approvals.requestChanges(orgId, uuid(id), req.user.id, comment);
   }
 
+  @Post(':id/duplicate')
+  @RequirePermission('content:write')
+  duplicate(
+    @Param('orgId') orgId: string,
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+  ) {
+    return this.studio.duplicate(orgId, req.user.id, uuid(id));
+  }
+
   @Delete(':id')
   @RequirePermission('content:write')
   remove(@Param('orgId') orgId: string, @Param('id') id: string) {

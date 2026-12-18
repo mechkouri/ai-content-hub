@@ -916,6 +916,46 @@ export class StudioService {
     return o ? flattenStrings(o.content) : [];
   }
 
+  /** A copy to rework or reuse: same text and options, back to a plain draft (no schedule, approval or public link). */
+  async duplicate(orgId: string, userId: string, id: string) {
+    const piece = await this.find(orgId, id);
+    const copy = await this.prisma.contentPiece.create({
+      data: {
+        organizationId: orgId,
+        sourceId: piece.sourceId,
+        kind: piece.kind,
+        status: piece.status,
+        language: piece.language,
+        title: piece.title,
+        content: piece.content as Prisma.InputJsonValue,
+        options: piece.options as Prisma.InputJsonValue,
+        warnings: piece.warnings as Prisma.InputJsonValue,
+        usedFactIds: piece.usedFactIds as Prisma.InputJsonValue,
+        edited: piece.edited,
+        campaignId: piece.campaignId,
+        model: piece.model,
+        provider: piece.provider,
+        createdById: userId,
+      },
+    });
+    const pictures = await this.prisma.contentImage.findMany({
+      where: { contentId: piece.id },
+      orderBy: { position: 'asc' },
+    });
+    if (pictures.length) {
+      await this.prisma.contentImage.createMany({
+        data: pictures.map((p) => ({
+          organizationId: orgId,
+          contentId: copy.id,
+          assetId: p.assetId,
+          position: p.position,
+          altText: p.altText,
+        })),
+      });
+    }
+    return this.present(copy);
+  }
+
   async remove(orgId: string, id: string) {
     const piece = await this.find(orgId, id);
     await this.prisma.contentPiece.delete({ where: { id: piece.id } });
