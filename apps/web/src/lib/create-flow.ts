@@ -42,6 +42,11 @@ export const linkLanguage = (value: string | null) =>
 export function topicInstructions(topic: string, instructions: string, fromDocument: boolean) {
   if (!fromDocument) return instructions;
   const title = topic
+    // a range with its time unit ("2 to 4 days", "1-2 days"), then any other figure
+    .replace(
+      /\p{Nd}+(?:\s*(?:to|and|or|-|–|—)\s*\p{Nd}+)?(?:\s*(?:days?|nights?|hours?|minutes?|weeks?|months?|years?|jours?|nuits?|heures?|semaines?|mois|ans?)\b)?/giu,
+      '',
+    )
     .replace(/\p{Nd}+/gu, '')
     .replace(/\s+/g, ' ')
     .trim();

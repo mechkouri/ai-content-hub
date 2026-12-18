@@ -24,6 +24,12 @@ const NO_TEXT = ' Photo style, natural light, no text, no logos, no watermark.';
 
 const clip = (text: string, max: number) => text.trim().slice(0, max).trim();
 
+/** What a section picture shows, with the article it belongs to; search engines read up to about 125 characters. */
+const sectionAlt = (heading: string, title: string) => {
+  const both = title ? `${heading} – ${title}` : heading;
+  return clip(both.length <= 125 ? both : heading, 500);
+};
+
 /**
  * Two or three pictures: the first for the top (from the writer's own image idea), the others spread over the
  * article, each about the section it sits in. Short articles get fewer.
@@ -55,7 +61,7 @@ export function pictureIdeas(
           `${heading}. An illustration for an article titled "${title}".${NO_TEXT}`,
           500,
         ),
-        alt: clip(heading, 500),
+        alt: sectionAlt(heading, title),
         section: index,
       };
     });

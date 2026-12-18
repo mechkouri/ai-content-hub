@@ -934,6 +934,7 @@ describe('content studio API', () => {
       expect(aiMock.generateJson).toHaveBeenCalledTimes(3);
       expect(prompts[1]).toContain('MORE sections');
       expect(prompts[1]).toContain('Do not repeat');
+      expect(prompts[1]).toMatch(/fact.*only once/i);
       expect(prompts[2]).toContain('Morning rush'); // told what is already covered
       expect(res.body.piece.content.sections.map((x: any) => x.heading)).toEqual([
         'What to expect',

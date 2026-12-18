@@ -67,6 +67,7 @@ const NATURAL_VOICE = `WRITE EXACTLY LIKE A PERSON WHO DOES THIS JOB AND IS TALK
 - Put the focus keyword in the first 100 words, inside a natural sentence.
 - Get the length from a new angle in every section, never from repeating: the reader's daily problems, mistakes people make, how to choose, doubts and honest answers, a small everyday scene. This is general common sense about the reader's work, with no numbers, laws, names or claims about the business that the facts do not give.
 ON-PAGE SEO (what Rank Math and similar tools check), without breaking the natural voice:
+- When there are few facts, write fewer, deeper sections about the reader's situation instead of repeating facts. Mention each confirmed fact once; do not bring a policy or a price note back in every section.
 - Put the focus keyword near the start of seoTitle, and in the first sentences of the introduction.
 - Use it in at least one H2 heading and in imageAltText.
 - Keep paragraphs under 100 words, so the page is easy to read on a phone.

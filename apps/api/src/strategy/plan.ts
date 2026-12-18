@@ -135,6 +135,20 @@ const covers = (title: string, keyword: string) => {
   return words.length > 0 && words.every((w) => haystack.includes(w));
 };
 
+/** Whether at least half of the keyword's words (three letters or more, accents ignored) are in the title. */
+const sharesWord = (title: string, keyword: string) => {
+  const words = (s: string) =>
+    plain(s)
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((w) => w.length >= 3);
+  const inTitle = words(title);
+  const kw = words(keyword);
+  const hits = kw.filter((w) =>
+    inTitle.some((t) => t === w || (w.length >= 4 && (t.startsWith(w) || w.startsWith(t)))),
+  );
+  return kw.length > 0 && hits.length * 2 >= kw.length;
+};
+
 /** Removes duplicates and empty items, orders by priority and marks topics the client already wrote about. */
 export function cleanPlan(raw: RawPlan, existingTitles: string[], language?: Language) {
   const fix = language === 'fr' ? frenchApostrophes : (s: string) => s;
@@ -161,6 +175,18 @@ export function cleanPlan(raw: RawPlan, existingTitles: string[], language?: Lan
       seen.add(key);
       return true;
     })
+    // a keyword that shares no word with its title belongs to another topic: the title's own start is used
+    .map((a) =>
+      sharesWord(a.title, a.keyword)
+        ? a
+        : {
+            ...a,
+            keyword: a.title
+              .split(/[:|–—]/)[0]
+              .trim()
+              .slice(0, 80),
+          },
+    )
     .map((a) => ({ ...a, covered: existingTitles.some((t) => covers(t, a.keyword)) }))
     .sort((a, b) => a.priority - b.priority)
     .slice(0, 12);

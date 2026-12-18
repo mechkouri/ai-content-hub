@@ -56,7 +56,7 @@ describe('pictures for an article', () => {
     for (const s of sections) expect(s).toBeGreaterThanOrEqual(0);
     for (const s of sections) expect(s).toBeLessThan(6);
     expect(sections[0]).toBeLessThan(sections[1] as number);
-    expect(ideas[1].alt).toBe(`Step ${(sections[0] as number) + 1}`);
+    expect(ideas[1].alt).toBe(`Step ${(sections[0] as number) + 1} – Learn to bake`);
     expect(ideas[1].prompt).toContain(`Step ${(sections[0] as number) + 1}`);
     expect(ideas[1].prompt).toContain('Learn to bake');
     for (const i of ideas) expect(i.prompt.length).toBeLessThanOrEqual(500);
@@ -174,5 +174,19 @@ describe('reading the final article for display', () => {
       { id: 'faq', title: 'FAQ' },
     ]);
     expect(view.tableOfContents({ sections: [], faq: [] })).toEqual([]);
+  });
+
+  it('describes a section picture with its heading and the article title, within 125 characters', () => {
+    const long = 'x'.repeat(130);
+    const ideas = lib.pictureIdeas({
+      h1: long,
+      sections: [{ heading: 'Morning rush', body: 'b' }],
+    });
+    expect(ideas[1].alt).toBe('Morning rush');
+    const ok = lib.pictureIdeas({
+      h1: 'Marrakech guide',
+      sections: [{ heading: 'Morning rush', body: 'b' }],
+    });
+    expect(ok[1].alt).toBe('Morning rush – Marrakech guide');
   });
 });
