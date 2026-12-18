@@ -89,6 +89,33 @@ describe('plan', () => {
     expect(plan.quickWins).toEqual(['Add your opening hours']);
   });
 
+  it('gives an article the words of its title when the keyword belongs to another topic', () => {
+    const wrong = {
+      ...raw,
+      articles: [
+        {
+          title: '21 Things to Do in Morocco: From Camel Treks to Hammams',
+          keyword: 'free business listing Morocco',
+          intent: 'informational',
+          why: 'w',
+          outline: [],
+          priority: 1,
+        },
+        {
+          title: 'Marrakech Travel Guide',
+          keyword: 'marrakech travel guide',
+          intent: 'informational',
+          why: 'w',
+          outline: [],
+          priority: 1,
+        },
+      ],
+    };
+    const plan = cleanPlan(wrong as any, []);
+    expect(plan.articles[0].keyword).toBe('21 Things to Do in Morocco');
+    expect(plan.articles[1].keyword).toBe('marrakech travel guide');
+  });
+
   it('marks topics the client already wrote about', () => {
     const plan = cleanPlan(raw, ['Our bakery in Casablanca opens']);
     expect(plan.articles[0].covered).toBe(true);

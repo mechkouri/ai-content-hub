@@ -141,6 +141,21 @@ describe('opening the create page from the SEO plan', () => {
     expect(out).not.toMatch(/\d/);
   });
 
+  it('removes figures without leaving broken words behind', () => {
+    const a = topicInstructions('Marrakech Travel Guide: 2 to 4 Days in the Red City', '', true);
+    expect(a).toContain('Marrakech Travel Guide');
+    expect(a).toContain('Red City');
+    expect(a).not.toMatch(/\bto\s+days\b/i);
+    expect(a).not.toMatch(/\d/);
+    const b = topicInstructions(
+      '21 Things to Do in Morocco: From Camel Treks to Hammams',
+      '',
+      true,
+    );
+    expect(b).toContain('Things to Do in Morocco');
+    expect(topicInstructions('Chefchaouen in 1-2 Days', '', true)).not.toMatch(/\bin\s*$|-/);
+  });
+
   it('keeps the instructions alone when the topic is in the typed text', () => {
     expect(topicInstructions('Titre', 'Réponse courte', false)).toBe('Réponse courte');
   });

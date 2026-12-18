@@ -164,4 +164,9 @@ describe('the natural voice, for text that reads as written by a person', () => 
     expect(natural()).toMatch(/never "tu"/i);
     expect(natural()).toMatch(/do not describe any step, screen, device, form or follow-up/i);
   });
+
+  it('mentions a confirmed fact once, even when there are few of them', () => {
+    expect(natural()).toMatch(/few facts/i);
+    expect(natural()).toMatch(/fewer, deeper sections/i);
+  });
 });
