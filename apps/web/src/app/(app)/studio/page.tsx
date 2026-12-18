@@ -25,6 +25,7 @@ import { readyPieces } from '@/lib/download-ready';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
 import { matchesSearch } from '@/lib/quick-create';
+import { SORT_MODES, SortMode, sortPieces } from '@/lib/sort-pieces';
 import { sameTitleIds } from '@/lib/same-title';
 import { Stage, stageCounts, stageOf } from '@/lib/stages';
 
@@ -42,6 +43,7 @@ export default function StudioPage() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [filterKind, setFilterKind] = useState<'' | ContentKind>('');
+  const [sort, setSort] = useState<SortMode>('newest');
   const [stage, setStage] = useState<'' | Stage | 'check'>('');
 
   const load = useCallback(async () => {
@@ -64,7 +66,7 @@ export default function StudioPage() {
 
   const twins = sameTitleIds(pieces ?? []);
   const toCheck = needsAttention(pieces ?? [], twins);
-  const visible = (pieces ?? []).filter(
+  const visible = sortPieces(pieces ?? [], sort).filter(
     (p) =>
       matchesSearch(p.title, search) &&
       (!filterKind || p.kind === filterKind) &&
@@ -115,6 +117,18 @@ export default function StudioPage() {
               {CONTENT_KINDS.map((k) => (
                 <option key={k.id} value={k.id}>
                   {t(`kind.${k.id}`)}
+                </option>
+              ))}
+            </select>
+            <select
+              className="input !w-auto"
+              value={sort}
+              onChange={(e) => setSort(e.target.value as SortMode)}
+              aria-label={t('studio.sort')}
+            >
+              {SORT_MODES.map((m) => (
+                <option key={m} value={m}>
+                  {t(`studio.sort.${m}`)}
                 </option>
               ))}
             </select>
