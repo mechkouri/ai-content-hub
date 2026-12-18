@@ -44,6 +44,9 @@ export const optionsSchema = z.object({
 });
 export type GenerationOptions = z.infer<typeof optionsSchema>;
 
+/** Natural articles grow section by section, so they need more room than a structured one. */
+export const MAX_SECTIONS = 16;
+
 const str = (max: number) => z.string().trim().min(1).max(max);
 
 /** Normalizes "hello world", "#Hello", "##hello" into "#helloworld" and validates the result. */
@@ -90,7 +93,7 @@ export const articleSchema = z.object({
       }),
     )
     .min(1)
-    .max(10),
+    .max(MAX_SECTIONS),
   conclusion: str(2500),
   faq: z.array(z.object({ question: str(220), answer: str(900) })).max(8),
   internalLinkSuggestions: z
