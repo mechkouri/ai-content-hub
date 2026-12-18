@@ -918,21 +918,48 @@ describe('content studio API', () => {
       expect(res.body.seoChecks.find((c: any) => c.id === 'word-count').ok).toBe(true);
     });
 
-    it('asks for new angles, not repetition, when a natural article is too short', async () => {
+    it('grows a short natural article by adding new sections instead of rewriting it', async () => {
       const prompts: string[] = [];
-      for (const n of [100, 800])
+      const extra = (heading: string) => ({ sections: [{ heading, body: words(400) }] });
+      for (const raw of [draftOf(100), extra('Morning rush'), extra('Common mistakes')])
         aiMock.generateJson.mockImplementationOnce(async (c: any, o: any) => {
           prompts.push(o.prompt);
-          return reply(draftOf(n))(c, o);
+          return reply(raw)(c, o);
         });
-      await generate({
+      const res = await generate({
         sourceId: SRC,
         kind: 'ARTICLE',
         options: { length: 'short', voice: 'natural' },
       }).expect(201);
-      expect(aiMock.generateJson).toHaveBeenCalledTimes(2);
-      expect(prompts[1]).toContain('AT LEAST 900 words');
+      expect(aiMock.generateJson).toHaveBeenCalledTimes(3);
+      expect(prompts[1]).toContain('MORE sections');
       expect(prompts[1]).toContain('Do not repeat');
+      expect(prompts[2]).toContain('Morning rush'); // told what is already covered
+      expect(res.body.piece.content.sections.map((x: any) => x.heading)).toEqual([
+        'What to expect',
+        'Morning rush',
+        'Common mistakes',
+      ]);
+      // without a focus keyword, the main heading gives one, so the SEO checks can run
+      expect(res.body.piece.options.primaryKeyword).toBeTruthy();
+    });
+
+    it('keeps what it has when adding sections fails', async () => {
+      aiMock.generateJson
+        .mockImplementationOnce(reply(draftOf(100)))
+        .mockImplementationOnce(async () => {
+          throw new HttpException(
+            { code: 'QUOTA_EXHAUSTED', message: 'Limit reached' },
+            HttpStatus.TOO_MANY_REQUESTS,
+          );
+        });
+      const res = await generate({
+        sourceId: SRC,
+        kind: 'ARTICLE',
+        options: { voice: 'natural' },
+      }).expect(201);
+      expect(res.body.piece.content.sections).toHaveLength(1);
+      expect(aiMock.generateJson).toHaveBeenCalledTimes(2);
     });
 
     it('does not ask again when the draft is long enough', async () => {
