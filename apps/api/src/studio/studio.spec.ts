@@ -944,6 +944,33 @@ describe('content studio API', () => {
       expect(res.body.piece.options.primaryKeyword).toBeTruthy();
     });
 
+    it('keeps the closing section last when it adds more', async () => {
+      const two = {
+        usedFacts: ['F1'],
+        content: article({
+          sections: [
+            { heading: 'What to expect', body: words(100) },
+            { heading: 'Book a demo', body: words(20) },
+          ],
+        }),
+      };
+      aiMock.generateJson
+        .mockImplementationOnce(reply(two))
+        .mockImplementationOnce(
+          reply({ sections: [{ heading: 'Morning rush', body: words(900) }] }),
+        );
+      const res = await generate({
+        sourceId: SRC,
+        kind: 'ARTICLE',
+        options: { voice: 'natural' },
+      }).expect(201);
+      expect(res.body.piece.content.sections.map((x: any) => x.heading)).toEqual([
+        'What to expect',
+        'Morning rush',
+        'Book a demo',
+      ]);
+    });
+
     it('keeps what it has when adding sections fails', async () => {
       aiMock.generateJson
         .mockImplementationOnce(reply(draftOf(100)))
