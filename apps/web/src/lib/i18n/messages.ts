@@ -270,6 +270,10 @@ export const en = {
   'create.natural': 'Write like a person',
   'create.naturalHint':
     'Warm, direct text with no repeated summaries. Untick for the structured style with tables and answer boxes.',
+  'create.perPlatform': 'Posts for each network',
+  'create.perPlatformN': '{n} post(s)',
+  'create.perPlatformHint':
+    'Each extra post takes a different angle (tip, question, myth, story…), so they do not repeat each other.',
   'next.all': 'All',
   'next.draft': 'To finish',
   'next.review': 'Waiting for approval',
@@ -2166,6 +2170,10 @@ export const fr: Messages = {
   'create.natural': 'Écrire comme une personne',
   'create.naturalHint':
     'Un texte chaleureux et direct, sans résumés répétés. Décochez pour le style structuré avec tableaux et encadrés.',
+  'create.perPlatform': 'Publications par réseau',
+  'create.perPlatformN': '{n} publication(s)',
+  'create.perPlatformHint':
+    'Chaque publication en plus prend un angle différent (conseil, question, idée reçue, histoire…), pour ne pas se répéter.',
   'next.all': 'Tout',
   'next.draft': 'À terminer',
   'next.review': 'En attente d’approbation',
@@ -4105,6 +4113,10 @@ export const ar: Messages = {
   'create.natural': 'اكتب بأسلوب إنسان',
   'create.naturalHint':
     'نص دافئ ومباشر دون ملخصات متكررة. ألغِ التحديد للأسلوب المنظم بالجداول ومربعات الإجابة.',
+  'create.perPlatform': 'عدد المنشورات لكل شبكة',
+  'create.perPlatformN': '{n} منشور',
+  'create.perPlatformHint':
+    'كل منشور إضافي له زاوية مختلفة (نصيحة، سؤال، فكرة خاطئة، قصة…) حتى لا تتكرر.',
   'next.all': 'الكل',
   'next.draft': 'للإكمال',
   'next.review': 'في انتظار الموافقة',

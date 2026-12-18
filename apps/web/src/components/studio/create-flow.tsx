@@ -36,6 +36,7 @@ import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
 import { PictureSourceChoice, usePictureSource } from './picture-source';
 import type { MessageKey } from '@/lib/i18n/messages';
+import { POSTS_PER_PLATFORM, postPlan } from '@/lib/post-angles';
 import { createDrafts } from '@/lib/quick-create';
 import { readBriefHandoff, SeoBrief } from '@/lib/seo-brief';
 import { pageAfterWriting } from '@/lib/design/slides';
@@ -89,6 +90,7 @@ export function CreateFlow({
   const [filled, setFilled] = useState('');
   const [ownDetails, setOwnDetails] = useState(false);
   const [natural, setNatural] = useState(true);
+  const [perPlatform, setPerPlatform] = useState(1);
   // Read by the article page when it adds the pictures of a new article.
   const [picturesFrom, setPicturesFrom] = usePictureSource();
 
@@ -258,15 +260,18 @@ export function CreateFlow({
         id = read;
       }
       setStep('writing');
+      const plan = postPlan(kinds, perPlatform);
+      let next = 0; // the drafts are written one after the other, in the order of the plan
       const result = await createDrafts(
-        kinds,
+        plan.map((p) => p.kind as ContentKind),
         async (kind) => {
+          const angle = plan[next++]?.angle;
           const res = await apiFetch<ContentDetail>(`${base}/content/generate`, {
             method: 'POST',
             body: JSON.stringify({
               sourceId: id,
               kind,
-              options: draftOptions(kind, settings, brief, natural),
+              options: draftOptions(kind, settings, brief, natural, angle),
             }),
           });
           return res.piece.id;
@@ -285,7 +290,8 @@ export function CreateFlow({
         // Try again only what failed, from the document already saved, so it is not saved twice.
         setMode('saved');
         setSourceId(id);
-        setKinds(result.failed.map((f) => f.kind));
+        setKinds([...new Set(result.failed.map((f) => f.kind))]);
+        setPerPlatform(1);
       }
       setStep('');
     } catch (err) {
@@ -303,6 +309,7 @@ export function CreateFlow({
   ];
 
   const table = businessTable(locale);
+  const planned = postPlan(kinds, perPlatform);
   const heading = (n: number, label: MessageKey) => (
     <h2 className="flex items-center gap-2 font-display text-base font-semibold">
       <span
@@ -560,6 +567,27 @@ export function CreateFlow({
         </div>
       </section>
 
+      {kinds.some((k) => k !== 'ARTICLE') && (
+        <label className="block text-sm">
+          <span className="font-semibold">{t('create.perPlatform')}</span>
+          <select
+            className="input mt-1 sm:w-64"
+            value={perPlatform}
+            onChange={(e) => setPerPlatform(Number(e.target.value))}
+            disabled={busy}
+          >
+            {POSTS_PER_PLATFORM.map((n) => (
+              <option key={n} value={n}>
+                {t('create.perPlatformN', { n })}
+              </option>
+            ))}
+          </select>
+          {perPlatform > 1 && (
+            <span className="mt-1 block text-xs text-muted">{t('create.perPlatformHint')}</span>
+          )}
+        </label>
+      )}
+
       {kinds.includes('ARTICLE') && (
         <label className="flex items-start gap-2 text-sm">
           <input
@@ -675,8 +703,8 @@ export function CreateFlow({
           >
             {busy
               ? t('studio.writing')
-              : kinds.length > 1
-                ? t('qc.goN', { n: kinds.length })
+              : planned.length > 1
+                ? t('qc.goN', { n: planned.length })
                 : t('qc.go')}
           </button>
           {!busy && missing && (
@@ -699,23 +727,26 @@ export function CreateFlow({
                   {t('qc.reading')}
                 </li>
               )}
-              {kinds.map((k, i) => (
-                <li
-                  key={k}
-                  className={`flex items-center gap-2 ${
-                    step === 'writing' && i <= done ? '' : 'text-muted'
-                  }`}
-                >
-                  {step === 'writing' && i < done ? (
-                    <Check size={16} aria-hidden className="text-green-700" />
-                  ) : step === 'writing' && i === done ? (
-                    <Loader2 size={16} aria-hidden className="animate-spin text-brand" />
-                  ) : (
-                    <span aria-hidden className="h-4 w-4 rounded-full border border-slate-300" />
-                  )}
-                  {t('create.writingFor', { name: t(`kind.${k}`) })}
-                </li>
-              ))}
+              {planned.map(({ kind }, i) => {
+                const k = kind as ContentKind;
+                return (
+                  <li
+                    key={`${k}-${i}`}
+                    className={`flex items-center gap-2 ${
+                      step === 'writing' && i <= done ? '' : 'text-muted'
+                    }`}
+                  >
+                    {step === 'writing' && i < done ? (
+                      <Check size={16} aria-hidden className="text-green-700" />
+                    ) : step === 'writing' && i === done ? (
+                      <Loader2 size={16} aria-hidden className="animate-spin text-brand" />
+                    ) : (
+                      <span aria-hidden className="h-4 w-4 rounded-full border border-slate-300" />
+                    )}
+                    {t('create.writingFor', { name: t(`kind.${k}`) })}
+                  </li>
+                );
+              })}
             </ol>
             <p className="mt-2 text-xs text-muted">{t('qc.wait')}</p>
           </div>
