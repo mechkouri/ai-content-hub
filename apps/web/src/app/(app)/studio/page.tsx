@@ -15,6 +15,7 @@ import { useApp } from '@/lib/app-context';
 import { KindBadge } from '@/components/dashboard/widgets';
 import { ApprovalBadge } from '@/components/studio/approval';
 import { ApproveSeveral } from '@/components/studio/approve-several';
+import { DeleteSeveral } from '@/components/studio/delete-several';
 import { DownloadReady } from '@/components/studio/download-ready';
 import { CreateFlow } from '@/components/studio/create-flow';
 import { StatusBadge } from '@/components/studio/status-badge';
@@ -147,6 +148,9 @@ export default function StudioPage() {
             items={approvable(currentRole, pieces, twins)}
             onChanged={load}
           />
+        )}
+        {canWrite && currentOrgId && !!pieces?.length && (
+          <DeleteSeveral key={currentOrgId} orgId={currentOrgId} items={pieces} onChanged={load} />
         )}
         {currentOrgId && !!pieces?.length && (
           <DownloadReady key={currentOrgId} orgId={currentOrgId} items={readyPieces(pieces)} />
