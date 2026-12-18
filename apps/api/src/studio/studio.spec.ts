@@ -971,6 +971,24 @@ describe('content studio API', () => {
       ]);
     });
 
+    it('never grows past what the editor can save', async () => {
+      const many = (n: number, name: string) =>
+        Array.from({ length: n }, (_, i) => ({ heading: `${name} ${i}`, body: words(5) }));
+      aiMock.generateJson
+        .mockImplementationOnce(
+          reply({ usedFacts: ['F1'], content: article({ sections: many(10, 'a') }) }),
+        )
+        .mockImplementationOnce(reply({ sections: many(4, 'b') }))
+        .mockImplementationOnce(reply({ sections: many(4, 'c') }));
+      const res = await generate({
+        sourceId: SRC,
+        kind: 'ARTICLE',
+        options: { voice: 'natural' },
+      }).expect(201);
+      expect(res.body.piece.content.sections).toHaveLength(16);
+      expect(articleSchema.safeParse(res.body.piece.content).success).toBe(true);
+    });
+
     it('keeps what it has when adding sections fails', async () => {
       aiMock.generateJson
         .mockImplementationOnce(reply(draftOf(100)))

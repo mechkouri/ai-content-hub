@@ -44,6 +44,7 @@ import {
 import { PromptContext, buildPrompt, buildTranslationPrompt } from './content-prompts';
 import {
   articleTarget,
+  MAX_SECTIONS,
   ArticleContent,
   articleWordCount,
   GenerationOptions,
@@ -183,7 +184,8 @@ export class StudioService {
       article.sections.length > 1 ? article.sections[article.sections.length - 1] : null;
     for (let round = 0; round < 2; round++) {
       const have = articleWordCount(article);
-      if (have >= target * SHORT_ARTICLE_RATIO) break;
+      const room = MAX_SECTIONS - article.sections.length;
+      if (have >= target * SHORT_ARTICLE_RATIO || room <= 0) break;
       try {
         const out = await this.ai.generateJson(
           { orgId, userId },
@@ -195,7 +197,7 @@ export class StudioService {
           },
         );
         const at = closing ? article.sections.indexOf(closing) : article.sections.length;
-        article.sections.splice(at, 0, ...out.data.sections);
+        article.sections.splice(at, 0, ...out.data.sections.slice(0, room));
       } catch {
         break;
       }
