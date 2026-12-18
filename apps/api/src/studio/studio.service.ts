@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import {
   BadRequestException,
   HttpException,
@@ -59,6 +60,19 @@ import { postedAt } from './posted';
 
 /** A first draft under this share of its word target is asked for again, once. */
 const SHORT_ARTICLE_RATIO = 0.8;
+
+const moreSectionsSchema = z.object({
+  sections: z
+    .array(z.object({ heading: z.string().trim().min(1), body: z.string().trim().min(1) }))
+    .min(1)
+    .max(6),
+});
+
+/** SEO checks need a focus keyword: the start of the main heading, when it is short enough to be one. */
+function keywordFromHeading(h1: string): string | undefined {
+  const start = h1.split(/[:|?]| [–—-] /)[0].trim();
+  return start && start.length <= 80 && start.split(/\s+/).length <= 7 ? start : undefined;
+}
 
 const isLanguage = (v: unknown): v is Language => LANGUAGES.includes(v as Language);
 
@@ -128,10 +142,6 @@ export class StudioService {
     options: GenerationOptions,
   ): Promise<T> {
     const target = articleTarget(options);
-    const how =
-      options.voice === 'natural'
-        ? 'add sections that each bring a new angle for the reader. Do not repeat anything already said'
-        : 'develop every section with full paragraphs and add useful general explanation';
     const words = (r: T) => {
       try {
         return articleWordCount(r.data.content as ArticleContent);
@@ -146,13 +156,47 @@ export class StudioService {
         { orgId, userId },
         {
           ...request,
-          prompt: `${request.prompt}\n\nIMPORTANT: your previous draft had only ${firstWords} words, but the article body must be AT LEAST ${target} words. Write the complete article again, longer: ${how} (no new facts, dates, numbers or links).`,
+          prompt: `${request.prompt}\n\nIMPORTANT: your previous draft had only ${firstWords} words, but the article body must be AT LEAST ${target} words. Write the complete article again, longer: develop every section with full paragraphs and add useful general explanation (no new facts, dates, numbers or links).`,
         },
       )) as unknown as T;
       return words(second) > firstWords ? second : first;
     } catch {
       return first;
     }
+  }
+
+  /**
+   * Free models ignore "write more" when rewriting a whole article, so a natural one grows instead: a few more
+   * sections are asked for and added, at most twice. What exists stays untouched; a failure keeps it as it is.
+   */
+  private async addSections<T extends { data: { content: unknown } }>(
+    orgId: string,
+    userId: string,
+    request: Parameters<AiService['generateJson']>[1],
+    first: T,
+    options: GenerationOptions,
+  ): Promise<T> {
+    const article = first.data.content as ArticleContent;
+    const target = articleTarget(options);
+    for (let round = 0; round < 2; round++) {
+      const have = articleWordCount(article);
+      if (have >= target * SHORT_ARTICLE_RATIO) break;
+      try {
+        const out = await this.ai.generateJson(
+          { orgId, userId },
+          {
+            ...request,
+            maxTokens: 3000,
+            schema: moreSectionsSchema,
+            prompt: `${request.prompt}\n\nThe article is already written but has only ${have} of ${target} words. Its headings are: ${article.sections.map((s) => s.heading).join(' | ')}.\nWrite 4 MORE sections of 120 to 180 words each, in the same voice, each about a new angle for the reader. Do not repeat anything those headings cover, and add no new facts, dates, numbers or links.\nIgnore the JSON format above and return ONLY {"sections":[{"heading": string, "body": string}]}.`,
+          },
+        );
+        article.sections.push(...out.data.sections);
+      } catch {
+        break;
+      }
+    }
+    return first;
   }
 
   /**
@@ -368,7 +412,10 @@ export class StudioService {
     };
     let out = await this.ai.generateJson({ orgId, userId }, request);
     if (dto.kind === 'ARTICLE')
-      out = await this.lengthenIfShort(orgId, userId, request, out, options);
+      out =
+        options.voice === 'natural'
+          ? await this.addSections(orgId, userId, request, out, options)
+          : await this.lengthenIfShort(orgId, userId, request, out, options);
 
     let content = this.postProcess(dto.kind, out.data.content as any);
     let internalUrls: string[] = [];
@@ -414,6 +461,9 @@ export class StudioService {
         // The addresses the system itself checked or found, so later edits do not flag them.
         options: {
           ...options,
+          ...(options.voice === 'natural' && !options.primaryKeyword
+            ? { primaryKeyword: keywordFromHeading((content as ArticleContent).h1) }
+            : {}),
           verifiedUrls: [...sourceUrls, ...internalUrls],
         } as unknown as Prisma.InputJsonValue,
         warnings: warnings as unknown as Prisma.InputJsonValue,
