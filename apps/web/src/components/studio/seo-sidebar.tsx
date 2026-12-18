@@ -39,7 +39,7 @@ const GROUPS: { id: 'basic' | 'additional' | 'title' | 'content' | 'geo'; ids: s
     ],
   },
   { id: 'title', ids: ['title-length', 'heading-length', 'heading-unique'] },
-  { id: 'content', ids: ['sentence-length', 'paragraph-length'] },
+  { id: 'content', ids: ['sentence-length', 'paragraph-length', 'repeated-ideas'] },
   // Being found and quoted by AI answer engines.
   {
     id: 'geo',

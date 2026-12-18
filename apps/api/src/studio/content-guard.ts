@@ -143,6 +143,31 @@ function sentences(blocks: string[]): string[] {
 
 const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
+/** How many sentences come back almost word for word (a fact said again in another section). */
+function repeatedIdeas(sent: string[]): number {
+  const sets = sent
+    .map(
+      (s) =>
+        new Set(
+          s
+            .toLowerCase()
+            .split(/[^\p{L}\p{N}]+/u)
+            .filter((w) => w.length >= 3),
+        ),
+    )
+    .filter((s) => s.size >= 5);
+  let repeats = 0;
+  sets.forEach((s, i) => {
+    const again = sets.slice(0, i).some((earlier) => {
+      let shared = 0;
+      for (const w of s) if (earlier.has(w)) shared++;
+      return shared / (s.size + earlier.size - shared) >= 0.6;
+    });
+    if (again) repeats++;
+  });
+  return repeats;
+}
+
 /** How often the keyword appears in the running text, and its share of all words. */
 function keywordUse(blocks: string[], kw: string) {
   const text = blocks.join(' ').toLowerCase();
@@ -263,6 +288,18 @@ export function seoChecks(
       avg <= 22 && longSentences <= Math.max(1, Math.floor(lens.length * 0.1)),
       `Sentences average ${avg} words, ${longSentences} over 35 words (aim for an average under 22).`,
       { avg, long: longSentences },
+    ),
+  );
+
+  const again = repeatedIdeas(sent);
+  checks.push(
+    make(
+      'repeated-ideas',
+      again === 0,
+      again
+        ? `${again} sentence(s) say almost the same thing as an earlier one (say each fact once).`
+        : 'No sentence repeats an earlier one.',
+      { n: again },
     ),
   );
 
