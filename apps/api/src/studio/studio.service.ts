@@ -178,6 +178,9 @@ export class StudioService {
   ): Promise<T> {
     const article = first.data.content as ArticleContent;
     const target = articleTarget(options);
+    // the last section usually leads to the conclusion (next step, demo), so it stays last
+    const closing =
+      article.sections.length > 1 ? article.sections[article.sections.length - 1] : null;
     for (let round = 0; round < 2; round++) {
       const have = articleWordCount(article);
       if (have >= target * SHORT_ARTICLE_RATIO) break;
@@ -191,7 +194,8 @@ export class StudioService {
             prompt: `${request.prompt}\n\nThe article is already written but has only ${have} of ${target} words. Its headings are: ${article.sections.map((s) => s.heading).join(' | ')}.\nWrite 4 MORE sections of 120 to 180 words each, in the same voice, each about a new angle for the reader. Do not repeat anything those headings cover, and add no new facts, dates, numbers or links.\nIgnore the JSON format above and return ONLY {"sections":[{"heading": string, "body": string}]}.`,
           },
         );
-        article.sections.push(...out.data.sections);
+        const at = closing ? article.sections.indexOf(closing) : article.sections.length;
+        article.sections.splice(at, 0, ...out.data.sections);
       } catch {
         break;
       }
