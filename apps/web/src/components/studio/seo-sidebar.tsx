@@ -1,5 +1,6 @@
 'use client';
 
+import { readingMinutes } from '@/lib/reading-time';
 import { removeRepeats } from '@/lib/remove-repeats';
 import Link from 'next/link';
 import { ReactNode, useMemo, useState } from 'react';
@@ -223,6 +224,14 @@ export function SeoSidebar({
           <div className="min-w-0">
             <h2 className="font-display text-base font-semibold">SEO</h2>
             <p className="text-xs font-semibold text-slate-600">{t(tn.label)}</p>
+            {typeof checks.find((c) => c.id === 'word-count')?.params?.n === 'number' && (
+              <p className="text-[11px] text-slate-500">
+                {t('seo.readTime', {
+                  words: Number(checks.find((c) => c.id === 'word-count')?.params?.n),
+                  min: readingMinutes(Number(checks.find((c) => c.id === 'word-count')?.params?.n)),
+                })}
+              </p>
+            )}
             <p className="text-[11px] text-slate-400">
               {live ? t('rm.unsaved') : t('det.seoBased')}
             </p>
