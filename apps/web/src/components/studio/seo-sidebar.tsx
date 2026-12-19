@@ -432,7 +432,7 @@ export function SeoSidebar({
                             {t('seo.removeRepeats')}
                           </button>
                         )}
-                        {c.id === 'repeated-ideas' && c.ok && removed > 0 && (
+                        {c.id === 'repeated-ideas' && removed > 0 && (
                           <span className="mt-1 block text-slate-500">
                             {t('seo.removedRepeats', { n: removed })}
                           </span>
