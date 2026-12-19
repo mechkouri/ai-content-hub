@@ -27,6 +27,8 @@ const GROUPS: { id: 'basic' | 'additional' | 'title' | 'content' | 'geo'; ids: s
     id: 'additional',
     ids: [
       'keyword-h1',
+      'keyword-start',
+      'keyword-image-alt',
       'keyword-subheading',
       'alt-text',
       'internal-links',
@@ -40,7 +42,16 @@ const GROUPS: { id: 'basic' | 'additional' | 'title' | 'content' | 'geo'; ids: s
     ],
   },
   { id: 'title', ids: ['title-length', 'heading-length', 'heading-unique'] },
-  { id: 'content', ids: ['sentence-length', 'paragraph-length', 'repeated-ideas'] },
+  {
+    id: 'content',
+    ids: [
+      'sentence-length',
+      'paragraph-length',
+      'intro-length',
+      'transition-words',
+      'repeated-ideas',
+    ],
+  },
   // Being found and quoted by AI answer engines.
   {
     id: 'geo',
