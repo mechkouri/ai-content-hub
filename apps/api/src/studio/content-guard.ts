@@ -143,6 +143,88 @@ function sentences(blocks: string[]): string[] {
 
 const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
+/** Words and short phrases that link one idea to the next, in English and French. */
+const TRANSITIONS = [
+  'however',
+  'therefore',
+  'moreover',
+  'furthermore',
+  'also',
+  'besides',
+  'instead',
+  'meanwhile',
+  'finally',
+  'first',
+  'second',
+  'third',
+  'next',
+  'then',
+  'because',
+  'since',
+  'although',
+  'while',
+  'but',
+  'so',
+  'thus',
+  'hence',
+  'for example',
+  'for instance',
+  'in addition',
+  'as a result',
+  'in fact',
+  'still',
+  'yet',
+  'once',
+  'after',
+  'before',
+  'if',
+  'when',
+  'otherwise',
+  'similarly',
+  'likewise',
+  'in short',
+  'overall',
+  'pourtant',
+  'cependant',
+  'toutefois',
+  'ainsi',
+  'donc',
+  'car',
+  'mais',
+  'puis',
+  'ensuite',
+  'enfin',
+  "d'abord",
+  'aussi',
+  'de plus',
+  'en effet',
+  'par exemple',
+  'par contre',
+  'alors',
+  'parce que',
+  'comme',
+  'lorsque',
+  'quand',
+  'si',
+  'sinon',
+  'également',
+  "d'ailleurs",
+  'en revanche',
+  'bref',
+  'après',
+  'avant',
+];
+const TRANSITION_RE = new RegExp(
+  `(?<![\\p{L}])(?:${TRANSITIONS.map((t) => t.replace(/ /g, '\\s+')).join('|')})(?![\\p{L}])`,
+  'iu',
+);
+
+/** The share of letters that are Arabic: the word list above is not for that script. */
+const arabicShare = (text: string) => {
+  const letters = text.match(/\p{L}/gu)?.length ?? 0;
+  return letters ? (text.match(/[\u0600-\u06FF]/g)?.length ?? 0) / letters : 0;
+};
+
 /** How many sentences come back almost word for word (a fact said again in another section). */
 function repeatedIdeas(sent: string[]): number {
   const sets = sent
@@ -250,6 +332,24 @@ export function seoChecks(
     );
     checks.push(make('keyword-h1', has(a.h1), 'Primary keyword in the main heading (H1).'));
     checks.push(make('keyword-intro', has(a.introduction), 'Primary keyword in the introduction.'));
+    const at = a.seoTitle.toLowerCase().indexOf(kw);
+    checks.push(
+      make(
+        'keyword-start',
+        at !== -1 && at <= a.seoTitle.length / 2,
+        'Primary keyword near the start of the SEO title.',
+      ),
+    );
+    const kwPictures = rawBlocks(a).flatMap(imageBlocksIn);
+    if (kwPictures.length > 0) {
+      checks.push(
+        make(
+          'keyword-image-alt',
+          kwPictures.some((p) => p.alt.toLowerCase().includes(kw)),
+          'Primary keyword in the description of at least one picture.',
+        ),
+      );
+    }
     const kwSlug = slugify(kw);
     if (kwSlug)
       checks.push(
@@ -292,6 +392,29 @@ export function seoChecks(
   );
 
   // A FAQ answer is meant to stand alone, so it may restate a fact from the text.
+  const fullText = sent.join(' ');
+  if (sent.length >= 5 && arabicShare(fullText) < 0.3) {
+    const linkedCount = sent.filter((s) => TRANSITION_RE.test(s.replace(/[’]/g, "'"))).length;
+    const share = Math.round((linkedCount / sent.length) * 100);
+    checks.push(
+      make(
+        'transition-words',
+        share >= 25,
+        `${share}% of the sentences use a word that links ideas, like "however" or "then" (aim for 25% or more).`,
+        { n: share, min: 25 },
+      ),
+    );
+  }
+  const introWords = words(stripInline(a.introduction));
+  checks.push(
+    make(
+      'intro-length',
+      introWords <= 120,
+      `The introduction has ${introWords} words (aim for 120 or fewer, so readers reach the point quickly).`,
+      { n: introWords, max: 120 },
+    ),
+  );
+
   const again = repeatedIdeas(sentences(bodyBlocks(a, false)));
   checks.push(
     make(
