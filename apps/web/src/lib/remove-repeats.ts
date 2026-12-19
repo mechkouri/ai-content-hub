@@ -27,7 +27,18 @@ export function removeRepeats<T extends Article>(article: T): { article: T; remo
   const seen: Set<string>[] = [];
   let removed = 0;
 
-  const clean = (text: string): string =>
+  /** A part of the article that would end up empty keeps its text, and its sentences are not counted. */
+  const clean = (text: string): string => {
+    const before = removed;
+    const set = seen.length;
+    const out = cut(text);
+    if (out.trim() || !text.trim()) return out;
+    removed = before;
+    seen.length = set;
+    return text;
+  };
+
+  const cut = (text: string): string =>
     text
       .split(/\n{2,}/)
       .map((para) => {
