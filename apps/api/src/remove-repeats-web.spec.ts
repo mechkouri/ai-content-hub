@@ -30,11 +30,12 @@ const art = (over: Partial<Art> = {}): Art => ({
 describe('removing sentences that repeat an earlier one', () => {
   it('keeps the first time a sentence appears and drops the later ones', () => {
     const { article, removed } = repeatsLib.removeRepeats(art());
-    expect(removed).toBe(3);
+    expect(removed).toBe(2);
     expect(article.introduction).toContain('Always confirm details');
     expect(article.sections[0].body).toContain('Prices are shown');
     expect(article.sections[1].body).toBe('Two to four days is enough.');
-    expect(article.conclusion).toBe('');
+    // a part that would be left empty keeps its text: every part of an article needs some
+    expect(article.conclusion).toBe('Always confirm details with the operator before you book!');
   });
 
   it('does not touch an article without repeats, and does not change the original', () => {
@@ -63,7 +64,7 @@ describe('removing sentences that repeat an earlier one', () => {
       ],
     });
     const { article, removed } = repeatsLib.removeRepeats(a);
-    expect(removed).toBe(1); // only the conclusion repeat of the introduction
+    expect(removed).toBe(0); // the conclusion repeats the introduction but would be left empty
     expect(article.sections[1].body).toBe(list);
     expect(article.sections[2].body).toContain('> Prices');
   });
