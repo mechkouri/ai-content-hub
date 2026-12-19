@@ -1,5 +1,6 @@
 'use client';
 
+import { removeRepeats } from '@/lib/remove-repeats';
 import Link from 'next/link';
 import { ReactNode, useMemo, useState } from 'react';
 import { ArticleContent, SeoCheck } from '@/lib/api';
@@ -170,6 +171,7 @@ export function SeoSidebar({
     }
   }
 
+  const [removed, setRemoved] = useState(0);
   const set = (patch: Partial<ArticleContent>) => onChange({ ...article, ...patch });
   const host = siteName.trim()
     ? `${siteName.trim().toLowerCase().replace(/\s+/g, '')}.com`
@@ -415,6 +417,26 @@ export function SeoSidebar({
                       <span className={c.ok ? 'text-slate-600' : 'text-slate-800'}>
                         <span className="sr-only">{c.ok ? '✓ ' : '! '}</span>
                         {describe(c)}
+                        {c.id === 'repeated-ideas' && !c.ok && (
+                          <button
+                            type="button"
+                            className="btn-ghost btn-sm mt-1 block"
+                            disabled={disabled}
+                            title={t('seo.removeRepeatsHint')}
+                            onClick={() => {
+                              const out = removeRepeats(article);
+                              onChange(out.article);
+                              setRemoved(out.removed);
+                            }}
+                          >
+                            {t('seo.removeRepeats')}
+                          </button>
+                        )}
+                        {c.id === 'repeated-ideas' && c.ok && removed > 0 && (
+                          <span className="mt-1 block text-slate-500">
+                            {t('seo.removedRepeats', { n: removed })}
+                          </span>
+                        )}
                       </span>
                     </li>
                   ))}

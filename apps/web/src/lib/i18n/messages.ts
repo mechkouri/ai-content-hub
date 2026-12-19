@@ -1790,6 +1790,10 @@ export const en = {
   'seo.paragraph-length':
     'The longest paragraph has {n} words (aim for 160 or fewer, split long blocks).',
   'seo.heading-length': '{n} heading(s) over 70 characters (aim for none).',
+  'seo.removeRepeats': 'Remove the repeats',
+  'seo.removeRepeatsHint':
+    'Deletes the later sentences that repeat an earlier one. Nothing is saved until you save.',
+  'seo.removedRepeats': 'Removed {n} repeated sentence(s). Save to keep the change.',
   'seo.repeated-ideas':
     '{n} sentence(s) say almost the same as an earlier one (say each fact once).',
   'seo.heading-unique': '{n} heading(s) repeat another heading (aim for none).',
@@ -3751,6 +3755,11 @@ export const fr: Messages = {
   'seo.paragraph-length':
     'Le plus long paragraphe fait {n} mots (visez 160 au maximum, découpez les longs blocs).',
   'seo.heading-length': '{n} intertitre(s) de plus de 70 caractères (visez zéro).',
+  'seo.removeRepeats': 'Supprimer les répétitions',
+  'seo.removeRepeatsHint':
+    'Supprime les phrases qui répètent une phrase précédente. Rien n’est enregistré tant que vous n’enregistrez pas.',
+  'seo.removedRepeats':
+    '{n} phrase(s) répétée(s) supprimée(s). Enregistrez pour garder le changement.',
   'seo.repeated-ideas':
     '{n} phrase(s) disent presque la même chose qu’une phrase précédente (dites chaque fait une seule fois).',
   'seo.heading-unique': '{n} intertitre(s) répètent un autre intertitre (visez zéro).',
@@ -5622,6 +5631,9 @@ export const ar: Messages = {
     'متوسط طول الجملة {avg} كلمة، منها {long} تتجاوز 35 كلمة (الأفضل متوسط أقل من 22).',
   'seo.paragraph-length': 'أطول فقرة تضم {n} كلمة (الأفضل 160 كلمة أو أقل، قسّم الكتل الطويلة).',
   'seo.heading-length': '{n} عنوان يتجاوز 70 حرفًا (الأفضل ألا يوجد أي منها).',
+  'seo.removeRepeats': 'حذف التكرار',
+  'seo.removeRepeatsHint': 'يحذف الجمل اللاحقة التي تكرر جملة سابقة. لا يُحفظ شيء حتى تضغط حفظ.',
+  'seo.removedRepeats': 'تم حذف {n} جملة مكررة. احفظ للإبقاء على التغيير.',
   'seo.repeated-ideas': '{n} جملة تكرر تقريبًا ما قيل قبلها (اذكر كل معلومة مرة واحدة).',
   'seo.heading-unique': '{n} عنوان يكرر عنوانًا آخر (الأفضل ألا يوجد أي منها).',
   'seo.internal-links': '{n} فكرة رابط داخلي (الأفضل اثنتان على الأقل).',
