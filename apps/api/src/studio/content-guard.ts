@@ -125,10 +125,10 @@ const make = (
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 /** All the running text of an article (not headings), as separate blocks. */
-function bodyBlocks(a: ArticleContent): string[] {
+function bodyBlocks(a: ArticleContent, withFaq = true): string[] {
   const out = [a.introduction, a.conclusion];
   for (const s of a.sections) out.push(s.body, ...(s.subsections ?? []).map((x) => x.body));
-  out.push(...a.faq.map((f) => f.answer));
+  if (withFaq) out.push(...a.faq.map((f) => f.answer));
   // Readability and keyword checks look at the words people read, not the formatting marks.
   return out.map(stripInline).filter((b) => b.trim());
 }
@@ -291,7 +291,8 @@ export function seoChecks(
     ),
   );
 
-  const again = repeatedIdeas(sent);
+  // A FAQ answer is meant to stand alone, so it may restate a fact from the text.
+  const again = repeatedIdeas(sentences(bodyBlocks(a, false)));
   checks.push(
     make(
       'repeated-ideas',

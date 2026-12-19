@@ -38,6 +38,18 @@ describe('removing sentences that repeat an earlier one', () => {
     expect(article.conclusion).toBe('Always confirm details with the operator before you book!');
   });
 
+  it('leaves FAQ answers alone', () => {
+    const a = art({
+      faq: [
+        {
+          question: 'Booking?',
+          answer: 'Always confirm details with the operator before you book.',
+        },
+      ],
+    });
+    expect(repeatsLib.removeRepeats(a).article.faq).toEqual(a.faq);
+  });
+
   it('does not touch an article without repeats, and does not change the original', () => {
     const clean = art({
       introduction: 'You stand on a terrace at sunset.',

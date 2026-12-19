@@ -47,6 +47,13 @@ describe('the same idea said twice', () => {
     expect(c.params).toEqual({ n: 1 });
   });
 
+  it('lets a FAQ answer restate a fact from the text', () => {
+    const a = piece({
+      faq: [{ question: 'How long?', answer: 'Two to four days is enough for the main squares.' }],
+    });
+    expect(repeated(a).ok).toBe(true);
+  });
+
   it('counts each repeat once and ignores short phrases and different ideas', () => {
     const a = piece({
       introduction: 'Book early. Book early.',

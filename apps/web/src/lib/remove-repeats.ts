@@ -60,7 +60,7 @@ export function removeRepeats<T extends Article>(article: T): { article: T; remo
       .filter((p) => p.trim())
       .join('\n\n');
 
-  // The order below is the order people read: introduction, sections, conclusion, then the FAQ.
+  // The order below is the order people read. A FAQ answer may restate a fact, so the FAQ is left alone.
   const next = {
     ...article,
     introduction: clean(article.introduction),
@@ -72,7 +72,6 @@ export function removeRepeats<T extends Article>(article: T): { article: T; remo
         : {}),
     })),
     conclusion: clean(article.conclusion),
-    faq: article.faq.map((f) => ({ ...f, answer: clean(f.answer) })),
   };
   return { article: next, removed };
 }
