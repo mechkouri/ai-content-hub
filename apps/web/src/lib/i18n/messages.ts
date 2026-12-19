@@ -1800,6 +1800,7 @@ export const en = {
     'The introduction has {n} words (aim for {max} or fewer, so readers reach the point quickly).',
   'seo.transition-words':
     '{n}% of the sentences use a word that links ideas, like “however” or “then” (aim for {min}% or more).',
+  'seo.readTime': '{words} words · about {min} min to read',
   'seo.repeated-ideas':
     '{n} sentence(s) say almost the same as an earlier one (say each fact once).',
   'seo.heading-unique': '{n} heading(s) repeat another heading (aim for none).',
@@ -3772,6 +3773,7 @@ export const fr: Messages = {
     'L’introduction compte {n} mots (visez {max} ou moins, pour aller droit au but).',
   'seo.transition-words':
     '{n} % des phrases utilisent un mot de liaison, comme « pourtant » ou « ensuite » (visez {min} % ou plus).',
+  'seo.readTime': '{words} mots · environ {min} min de lecture',
   'seo.repeated-ideas':
     '{n} phrase(s) disent presque la même chose qu’une phrase précédente (dites chaque fait une seule fois).',
   'seo.heading-unique': '{n} intertitre(s) répètent un autre intertitre (visez zéro).',
@@ -5650,6 +5652,7 @@ export const ar: Messages = {
   'seo.keyword-image-alt': 'الكلمة المفتاحية الرئيسية في وصف صورة واحدة على الأقل.',
   'seo.intro-length': 'المقدمة فيها {n} كلمة (الأفضل {max} أو أقل ليصل القارئ للفكرة بسرعة).',
   'seo.transition-words': '{n}% من الجمل تستعمل كلمة تربط الأفكار (الأفضل {min}% أو أكثر).',
+  'seo.readTime': '{words} كلمة · نحو {min} دقيقة للقراءة',
   'seo.repeated-ideas': '{n} جملة تكرر تقريبًا ما قيل قبلها (اذكر كل معلومة مرة واحدة).',
   'seo.heading-unique': '{n} عنوان يكرر عنوانًا آخر (الأفضل ألا يوجد أي منها).',
   'seo.internal-links': '{n} فكرة رابط داخلي (الأفضل اثنتان على الأقل).',
