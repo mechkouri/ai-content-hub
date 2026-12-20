@@ -184,6 +184,36 @@ const ENTRIES: readonly Entry[] = [
     'La connexion n’a pas pu être supprimée',
     'تعذّر حذف بيانات الدخول',
   ],
+  [
+    'Use the https address of your site. The messages would travel unprotected over http.',
+    'Utilisez l’adresse https de votre site. Les messages circuleraient sans protection en http.',
+    'استخدم عنوان https لموقعك. ستنتقل الرسائل دون حماية عبر http.',
+  ],
+  [
+    'Your site did not accept the secret key. Use the same key on the site and here.',
+    'Votre site n’a pas accepté la clé secrète. Utilisez la même clé sur le site et ici.',
+    'لم يقبل موقعك المفتاح السري. استخدم المفتاح نفسه في الموقع وهنا.',
+  ],
+  [
+    'The receiving address was not found on your site. Check the address.',
+    'L’adresse de réception est introuvable sur votre site. Vérifiez l’adresse.',
+    'لم يُعثر على عنوان الاستقبال في موقعك. تحقق من العنوان.',
+  ],
+  [
+    'Your site did not answer the test the right way. It must answer {"ok": true}.',
+    'Votre site n’a pas répondu correctement au test. Il doit répondre {"ok": true}.',
+    'لم يردّ موقعك على الاختبار بالشكل الصحيح. يجب أن يردّ {"ok": true}.',
+  ],
+  [
+    'This channel has no saved key. Reconnect it.',
+    'Ce canal n’a pas de clé enregistrée. Reconnectez-le.',
+    'لا تحتوي هذه القناة على مفتاح محفوظ. أعد ربطها.',
+  ],
+  [
+    'Your site rejected the secret key (it may have been changed). Reconnect the channel.',
+    'Votre site a refusé la clé secrète (elle a peut-être changé). Reconnectez le canal.',
+    'رفض موقعك المفتاح السري (ربما تغيّر). أعد ربط القناة.',
+  ],
   ['Account not found', 'Compte introuvable', 'الحساب غير موجود'],
   ['Invitation not found', 'Invitation introuvable', 'الدعوة غير موجودة'],
   [

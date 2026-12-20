@@ -9,6 +9,8 @@ export interface ChannelFormValues {
   siteUrl?: string;
   username?: string;
   applicationPassword?: string;
+  endpointUrl?: string;
+  signingKey?: string;
   publishAs?: 'publish' | 'draft';
   pageId?: string;
   igUserId?: string;
@@ -32,6 +34,7 @@ export function ChannelForm({
 }) {
   const t = useT();
   const wordpress = provider === 'WORDPRESS';
+  const website = provider === 'WEBSITE';
   const facebook = provider === 'FACEBOOK';
   const linkedin = provider === 'LINKEDIN';
   const instagram = provider === 'INSTAGRAM';
@@ -40,24 +43,39 @@ export function ChannelForm({
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [publishAs, setPublishAs] = useState<'publish' | 'draft'>('publish');
+  const [endpoint, setEndpoint] = useState('https://');
+  const [signingKey, setSigningKey] = useState('');
   const [pageId, setPageId] = useState('');
   const [igUserId, setIgUserId] = useState('');
   const [token, setToken] = useState('');
   const [autoPublish, setAutoPublish] = useState(false);
 
   const insecure = wordpress && /^http:\/\//i.test(siteUrl.trim());
+  const webInsecure = website && /^http:\/\//i.test(endpoint.trim());
   const ready =
     name.trim().length >= 2 &&
     (!wordpress ||
       (/^https:\/\/\S+\.\S+/i.test(siteUrl.trim()) &&
         username.trim().length > 0 &&
         password.trim().length >= 8)) &&
+    (!website ||
+      (/^https:\/\/\S+\.\S+/i.test(endpoint.trim()) && signingKey.trim().length >= 24)) &&
     (!facebook || (/^\d{5,25}$/.test(pageId.trim()) && token.trim().length >= 20)) &&
     (!linkedin || token.trim().length >= 20) &&
     (!instagram || (/^\d{5,25}$/.test(igUserId.trim()) && token.trim().length >= 20));
 
   function submit(e: FormEvent) {
     e.preventDefault();
+    if (website) {
+      onSubmit({
+        name: name.trim(),
+        endpointUrl: endpoint.trim(),
+        signingKey: signingKey.trim(),
+        publishAs,
+        autoPublish,
+      });
+      return;
+    }
     if (facebook) {
       onSubmit({
         name: name.trim(),
@@ -174,6 +192,72 @@ export function ChannelForm({
             </ol>
             <p className="mt-1.5">{t('form.wpNote')}</p>
           </details>
+        </>
+      )}
+      {website && (
+        <>
+          <input
+            className="input"
+            type="url"
+            inputMode="url"
+            value={endpoint}
+            onChange={(e) => setEndpoint(e.target.value)}
+            required
+            maxLength={300}
+            dir="ltr"
+            aria-label={t('form.endpoint')}
+            placeholder="https://your-site.com/api/hub/articles"
+          />
+          {webInsecure && <p className="text-xs text-danger-ink">{t('form.useHttps')}</p>}
+          <div className="flex gap-2">
+            <input
+              className="input font-mono text-xs"
+              value={signingKey}
+              onChange={(e) => setSigningKey(e.target.value)}
+              required
+              minLength={24}
+              maxLength={200}
+              autoComplete="off"
+              dir="ltr"
+              aria-label={t('form.signingKey')}
+              placeholder={t('form.signingKey')}
+            />
+            <button
+              type="button"
+              className="btn-ghost shrink-0"
+              onClick={() => {
+                const b = new Uint8Array(24);
+                crypto.getRandomValues(b);
+                setSigningKey(Array.from(b, (x) => x.toString(16).padStart(2, '0')).join(''));
+              }}
+            >
+              {t('form.makeKey')}
+            </button>
+          </div>
+          <fieldset className="space-y-1 text-sm">
+            <legend className="text-xs font-semibold text-slate-600">
+              {t('form.newPostsAre')}
+            </legend>
+            <label className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="publishAs"
+                checked={publishAs === 'publish'}
+                onChange={() => setPublishAs('publish')}
+              />
+              {t('form.publishNow')}
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="publishAs"
+                checked={publishAs === 'draft'}
+                onChange={() => setPublishAs('draft')}
+              />
+              {t('form.saveDrafts')}
+            </label>
+          </fieldset>
+          <p className="rounded-lg bg-surface p-2.5 text-xs text-slate-600">{t('form.webNote')}</p>
         </>
       )}
       {facebook && (
@@ -310,6 +394,7 @@ export function ChannelForm({
 export interface ReconnectValues {
   username?: string;
   applicationPassword?: string;
+  signingKey?: string;
   accessToken?: string;
 }
 
@@ -329,10 +414,12 @@ export function ReconnectForm({
 }) {
   const t = useT();
   const wordpress = provider === 'WORDPRESS';
+  const website = provider === 'WEBSITE';
   const [username, setUsername] = useState('');
   const [secret, setSecret] = useState('');
   const ready =
-    secret.trim().length >= (wordpress ? 8 : 20) && (!wordpress || username.trim().length > 0);
+    secret.trim().length >= (wordpress ? 8 : website ? 24 : 20) &&
+    (!wordpress || username.trim().length > 0);
 
   return (
     <form
@@ -343,25 +430,31 @@ export function ReconnectForm({
         onSubmit(
           wordpress
             ? { username: username.trim(), applicationPassword: secret }
-            : { accessToken: secret.trim() },
+            : website
+              ? { signingKey: secret.trim() }
+              : { accessToken: secret.trim() },
         );
       }}
     >
       <p className="text-xs text-slate-600">
         {wordpress
           ? t('form.rcWp')
-          : provider === 'LINKEDIN'
-            ? t('form.rcLi')
-            : provider === 'INSTAGRAM'
-              ? t('form.rcIg')
-              : t('form.rcFb')}{' '}
+          : website
+            ? t('form.rcWeb')
+            : provider === 'LINKEDIN'
+              ? t('form.rcLi')
+              : provider === 'INSTAGRAM'
+                ? t('form.rcIg')
+                : t('form.rcFb')}{' '}
         {wordpress
           ? t('form.sameWp')
-          : provider === 'LINKEDIN'
-            ? t('form.sameLi')
-            : provider === 'INSTAGRAM'
-              ? t('form.sameIg')
-              : t('form.sameFb')}
+          : website
+            ? t('form.sameWeb')
+            : provider === 'LINKEDIN'
+              ? t('form.sameLi')
+              : provider === 'INSTAGRAM'
+                ? t('form.sameIg')
+                : t('form.sameFb')}
       </p>
       {wordpress && (
         <input
@@ -382,8 +475,12 @@ export function ReconnectForm({
         onChange={(e) => setSecret(e.target.value)}
         required
         autoComplete="new-password"
-        aria-label={wordpress ? t('form.newAppPassword') : t('form.newToken')}
-        placeholder={wordpress ? t('form.newAppPassword') : t('form.newToken')}
+        aria-label={
+          wordpress ? t('form.newAppPassword') : website ? t('form.signingKey') : t('form.newToken')
+        }
+        placeholder={
+          wordpress ? t('form.newAppPassword') : website ? t('form.signingKey') : t('form.newToken')
+        }
       />
       {error && (
         <p className="rounded-lg border border-red-200 bg-danger-soft p-2.5 text-xs text-danger-ink">

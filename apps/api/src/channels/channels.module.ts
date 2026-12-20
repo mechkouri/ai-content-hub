@@ -12,6 +12,7 @@ import { SecretsService } from './secrets.service';
 import { PublishingService } from './publishing.service';
 import { PublishingWorker } from './publishing.worker';
 import { TestPublisher } from './test.publisher';
+import { WebsitePublisher } from './website.publisher';
 import { WordPressPublisher } from './wordpress.publisher';
 
 @Module({
@@ -22,6 +23,7 @@ import { WordPressPublisher } from './wordpress.publisher';
     { provide: HTTP_CLIENT, useValue: makeSafeJsonRequest() },
     TestPublisher,
     WordPressPublisher,
+    WebsitePublisher,
     { provide: PUBLIC_MEDIA, useFactory: () => new SupabasePublicMedia() },
     FacebookPublisher,
     InstagramPublisher,
@@ -31,13 +33,15 @@ import { WordPressPublisher } from './wordpress.publisher';
       useFactory: (
         t: TestPublisher,
         w: WordPressPublisher,
+        s: WebsitePublisher,
         f: FacebookPublisher,
         i: InstagramPublisher,
         l: LinkedInPublisher,
-      ) => [t, w, f, i, l],
+      ) => [t, w, s, f, i, l],
       inject: [
         TestPublisher,
         WordPressPublisher,
+        WebsitePublisher,
         FacebookPublisher,
         InstagramPublisher,
         LinkedInPublisher,

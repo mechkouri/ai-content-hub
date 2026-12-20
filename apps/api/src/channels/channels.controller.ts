@@ -27,7 +27,7 @@ const uuid = (id: string) => {
 
 const createSchema = z
   .object({
-    provider: z.enum(['TEST', 'WORDPRESS', 'FACEBOOK', 'INSTAGRAM', 'LINKEDIN']),
+    provider: z.enum(['TEST', 'WORDPRESS', 'WEBSITE', 'FACEBOOK', 'INSTAGRAM', 'LINKEDIN']),
     name: z.string().trim().min(2).max(80),
     autoPublish: z.boolean().optional(),
   })
