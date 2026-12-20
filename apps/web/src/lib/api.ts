@@ -439,7 +439,8 @@ export interface CampaignDetail {
   stats: CampaignStats;
 }
 
-export type ChannelProvider = 'TEST' | 'WORDPRESS' | 'FACEBOOK' | 'INSTAGRAM' | 'LINKEDIN';
+export type ChannelProvider =
+  'TEST' | 'WORDPRESS' | 'WEBSITE' | 'FACEBOOK' | 'INSTAGRAM' | 'LINKEDIN';
 export interface Channel {
   id: string;
   provider: ChannelProvider;
@@ -500,6 +501,7 @@ export interface PublishQueued {
 export const PROVIDER_LABELS: Record<ChannelProvider, { label: string; blurb: string }> = {
   TEST: { label: 'Test channel', blurb: 'Posts nothing anywhere. Try the whole workflow safely.' },
   WORDPRESS: { label: 'WordPress website', blurb: 'Publish articles to your site.' },
+  WEBSITE: { label: 'Custom website', blurb: 'Send articles to any site built with code.' },
   FACEBOOK: { label: 'Facebook page', blurb: 'Publish posts to your page.' },
   INSTAGRAM: { label: 'Instagram', blurb: 'Publish posts to your business account.' },
   LINKEDIN: { label: 'LinkedIn', blurb: 'Publish posts to your page or profile.' },

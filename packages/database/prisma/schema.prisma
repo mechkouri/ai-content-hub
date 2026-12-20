@@ -57,6 +57,7 @@ model Organization {
 enum ChannelProvider {
   TEST
   WORDPRESS
+  WEBSITE
   FACEBOOK
   INSTAGRAM
   LINKEDIN
