@@ -1,3 +1,4 @@
+import { removeRepeats } from './remove-repeats';
 import { z } from 'zod';
 import {
   BadRequestException,
@@ -445,6 +446,8 @@ export class StudioService {
       ({ content, urls: sourceUrls } = await this.addSources(content, language));
     if (dto.kind === 'ARTICLE' && options.primaryKeyword)
       content = await this.fewerRepeats(orgId, userId, content, options.primaryKeyword, language);
+    // A fact said again in another section reads badly; the first mention stays.
+    if (dto.kind === 'ARTICLE') content = removeRepeats(content as ArticleContent).article;
     const allowed = this.corpus(verified, org, brand, options, [...sourceUrls, ...internalUrls]);
     const warnings = this.assess(dto.kind, content, allowed);
     const usedFactIds = [
