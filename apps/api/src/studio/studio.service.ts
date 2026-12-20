@@ -194,7 +194,7 @@ export class StudioService {
             ...request,
             maxTokens: 3000,
             schema: moreSectionsSchema,
-            prompt: `${request.prompt}\n\nThe article is already written but has only ${have} of ${target} words. Its headings are: ${article.sections.map((s) => s.heading).join(' | ')}.\nWrite 4 MORE sections of 120 to 180 words each, in the same voice, each about a new angle for the reader. Do not repeat anything those headings cover. Each confirmed fact may be mentioned only once in the whole article and the sections already written have used them, so write about the reader's situation instead. Add no new facts, dates, numbers or links.\nIgnore the JSON format above and return ONLY {"sections":[{"heading": string, "body": string}]}.`,
+            prompt: `${request.prompt}\n\nThe article is already written but has only ${have} of ${target} words. Its headings are: ${article.sections.map((s) => s.heading).join(' | ')}.\nWrite as few as needed (2 to 4) MORE sections of 120 to 180 words each, in the same voice, each about a new angle for the reader that is about the business and its services: how to choose, what to ask, common doubts about the subject of the facts. Never a general story or daily scene that has nothing to do with the business. Do not repeat anything those headings cover. Each confirmed fact may be mentioned only once in the whole article and the sections already written have used them, so write about the reader's situation instead. Add no new facts, dates, numbers or links.\nIgnore the JSON format above and return ONLY {"sections":[{"heading": string, "body": string}]}.`,
           },
         );
         const at = closing ? article.sections.indexOf(closing) : article.sections.length;

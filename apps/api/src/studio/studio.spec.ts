@@ -963,6 +963,8 @@ describe('content studio API', () => {
       expect(prompts[1]).toContain('MORE sections');
       expect(prompts[1]).toContain('Do not repeat');
       expect(prompts[1]).toMatch(/fact.*only once/i);
+      expect(prompts[1]).toMatch(/about the business/i); // never a generic story
+      expect(prompts[1]).toMatch(/as few as needed/i);
       expect(prompts[2]).toContain('Morning rush'); // told what is already covered
       expect(res.body.piece.content.sections.map((x: any) => x.heading)).toEqual([
         'What to expect',
