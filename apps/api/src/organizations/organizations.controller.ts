@@ -29,6 +29,7 @@ const updateOrg = z
   .object({ name: z.string().trim().min(2).max(100).optional(), defaultLanguage: lang.optional() })
   .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
 const deleteOrg = z.object({ confirmName: z.string().max(200) });
+const deleteAccount = z.object({ confirmEmail: z.string().max(254) });
 const profile = z.object({ name: z.string().trim().min(1).max(80) });
 const roleEnum = z.nativeEnum(Role);
 const inviteSchema = z.object({ email: z.string().email().max(254), role: roleEnum });
@@ -54,6 +55,11 @@ export class OrganizationsController {
   @Patch('me')
   updateMe(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
     return this.orgs.rename(req.user.id, parseBody(profile, body).name);
+  }
+
+  @Delete('me')
+  deleteMe(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    return this.orgs.removeAccount(req.user.id, parseBody(deleteAccount, body).confirmEmail);
   }
 
   @Post('organizations')

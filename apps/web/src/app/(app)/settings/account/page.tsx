@@ -6,7 +6,8 @@ import { LanguageSwitcher } from '@/components/language-switcher';
 import { Notice } from '@/components/settings/notice';
 import { SettingsTabs } from '@/components/settings/tabs';
 import { useAction } from '@/components/settings/use-action';
-import { apiFetch } from '@/lib/api';
+import { ApiError, apiFetch } from '@/lib/api';
+import { describeError } from '@/lib/errors';
 import { useApp } from '@/lib/app-context';
 import { useT } from '@/lib/i18n';
 import { cleanEmail, emailProblem } from '@/lib/email-change';
@@ -24,6 +25,7 @@ export default function AccountPage() {
   const [again, setAgain] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [emailAsked, setEmailAsked] = useState('');
+  const [goodbye, setGoodbye] = useState('');
   const { busy, error, done, run } = useAction();
 
   useEffect(() => {
@@ -85,6 +87,29 @@ export default function AccountPage() {
       setNewEmail('');
       setCurrent('');
     }, t('set.emailAsked'));
+  }
+
+  function deleteAccount(e: FormEvent) {
+    e.preventDefault();
+    if (!window.confirm(t('set.deleteConfirm'))) return;
+    void run(async () => {
+      try {
+        await apiFetch('/me', {
+          method: 'DELETE',
+          body: JSON.stringify({ confirmEmail: goodbye }),
+        });
+      } catch (err) {
+        const names =
+          err instanceof ApiError && err.code === 'ACCOUNT_OWNS_SHARED'
+            ? (err.body as { organizations?: string[] } | undefined)?.organizations
+            : undefined;
+        throw new Error(
+          names?.length ? `${describeError(err)} (${names.join(', ')})` : describeError(err),
+        );
+      }
+      await signOut();
+      router.replace('/dashboard');
+    });
   }
 
   const leaveApp = (scope: 'local' | 'global') =>
@@ -190,6 +215,30 @@ export default function AccountPage() {
             {t('set.signOutAll')}
           </button>
         </div>
+      </section>
+
+      <section className="card border-red-200 p-6">
+        <h2 className="mb-1 font-bold text-danger-ink">{t('set.deleteTitle')}</h2>
+        <p className="mb-3 text-sm text-muted">{t('set.deleteAccountHint')}</p>
+        <form onSubmit={deleteAccount} className="space-y-2">
+          <input
+            className="input"
+            type="email"
+            autoComplete="off"
+            aria-label={t('set.deleteType')}
+            placeholder={user?.email ?? ''}
+            dir="ltr"
+            value={goodbye}
+            onChange={(e) => setGoodbye(e.target.value)}
+          />
+          <p className="text-xs text-muted">{t('set.deleteType')}</p>
+          <button
+            className="btn-danger"
+            disabled={busy || goodbye.trim().toLowerCase() !== (user?.email ?? '').toLowerCase()}
+          >
+            {t('set.deleteGo')}
+          </button>
+        </form>
       </section>
     </div>
   );

@@ -1332,6 +1332,12 @@ export const en = {
     'Check your inboxes: confirm the link in the new address (and the old one) to finish.',
   'set.emailPending':
     'A confirmation was sent to {email}. Your email stays the same until you confirm.',
+  'set.deleteTitle': 'Delete my account',
+  'set.deleteAccountHint':
+    'This removes your login for good. Workspaces where you are the only person are deleted with all their content. In shared workspaces you just leave. If you are the only owner of a shared workspace, make someone else an owner first.',
+  'set.deleteType': 'Type your email address to confirm.',
+  'set.deleteConfirm': 'Delete my account for good? This cannot be undone.',
+  'set.deleteGo': 'Delete my account',
   'set.sessions': 'Sessions',
   'set.sessionsHint': 'Sign out here, or on every phone and computer at once.',
   'set.signOutAll': 'Sign out everywhere',
@@ -3303,6 +3309,12 @@ export const fr: Messages = {
     'Vérifiez vos boîtes mail : confirmez le lien reçu à la nouvelle adresse (et à l’ancienne) pour terminer.',
   'set.emailPending':
     'Une confirmation a été envoyée à {email}. Votre e-mail reste le même jusqu’à la confirmation.',
+  'set.deleteTitle': 'Supprimer mon compte',
+  'set.deleteAccountHint':
+    'Votre connexion est supprimée définitivement. Les espaces de travail où vous êtes seul(e) sont supprimés avec tout leur contenu. Dans les espaces partagés, vous les quittez simplement. Si vous êtes le seul propriétaire d’un espace partagé, nommez d’abord un autre propriétaire.',
+  'set.deleteType': 'Saisissez votre adresse e-mail pour confirmer.',
+  'set.deleteConfirm': 'Supprimer définitivement mon compte ? Cette action est irréversible.',
+  'set.deleteGo': 'Supprimer mon compte',
   'set.sessions': 'Sessions',
   'set.sessionsHint': 'Déconnectez-vous ici, ou de tous vos téléphones et ordinateurs à la fois.',
   'set.signOutAll': 'Se déconnecter partout',
@@ -5220,6 +5232,12 @@ export const ar: Messages = {
   'set.emailInvalid': 'هذا لا يبدو بريدًا إلكترونيًا.',
   'set.emailAsked': 'تحقق من بريدك: أكّد الرابط في البريد الجديد (والقديم) لإنهاء التغيير.',
   'set.emailPending': 'تم إرسال تأكيد إلى {email}. يبقى بريدك كما هو حتى تؤكد.',
+  'set.deleteTitle': 'حذف حسابي',
+  'set.deleteAccountHint':
+    'يُحذف دخولك نهائيًا. مساحات العمل التي أنت وحدك فيها تُحذف مع كل محتواها. في المساحات المشتركة تغادرها فقط. إذا كنت المالك الوحيد لمساحة مشتركة فعيّن مالكًا آخر أولًا.',
+  'set.deleteType': 'اكتب بريدك الإلكتروني للتأكيد.',
+  'set.deleteConfirm': 'حذف حسابي نهائيًا؟ لا يمكن التراجع.',
+  'set.deleteGo': 'حذف حسابي',
   'set.sessions': 'الجلسات',
   'set.sessionsHint': 'سجّل الخروج هنا أو من كل هواتفك وحواسيبك دفعة واحدة.',
   'set.signOutAll': 'تسجيل الخروج من كل الأجهزة',
