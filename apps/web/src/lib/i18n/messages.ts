@@ -1322,6 +1322,16 @@ export const en = {
   'set.currentPassword': 'Current password',
   'set.wrongPassword': 'The current password is not right.',
   'set.passwordSaved': 'Password changed.',
+  'set.email': 'Sign-in email',
+  'set.emailHint':
+    'We send a link to your new address and to the old one. The change happens only after you confirm.',
+  'set.newEmail': 'New email address',
+  'set.emailSame': 'This is already your email address.',
+  'set.emailInvalid': 'That does not look like an email address.',
+  'set.emailAsked':
+    'Check your inboxes: confirm the link in the new address (and the old one) to finish.',
+  'set.emailPending':
+    'A confirmation was sent to {email}. Your email stays the same until you confirm.',
   'set.sessions': 'Sessions',
   'set.sessionsHint': 'Sign out here, or on every phone and computer at once.',
   'set.signOutAll': 'Sign out everywhere',
@@ -3283,6 +3293,16 @@ export const fr: Messages = {
   'set.currentPassword': 'Mot de passe actuel',
   'set.wrongPassword': 'Le mot de passe actuel est incorrect.',
   'set.passwordSaved': 'Mot de passe modifié.',
+  'set.email': 'E-mail de connexion',
+  'set.emailHint':
+    'Nous envoyons un lien à la nouvelle adresse et à l’ancienne. Le changement n’a lieu qu’après confirmation.',
+  'set.newEmail': 'Nouvelle adresse e-mail',
+  'set.emailSame': 'C’est déjà l’adresse e-mail de votre compte.',
+  'set.emailInvalid': 'Ceci ne ressemble pas à une adresse e-mail.',
+  'set.emailAsked':
+    'Vérifiez vos boîtes mail : confirmez le lien reçu à la nouvelle adresse (et à l’ancienne) pour terminer.',
+  'set.emailPending':
+    'Une confirmation a été envoyée à {email}. Votre e-mail reste le même jusqu’à la confirmation.',
   'set.sessions': 'Sessions',
   'set.sessionsHint': 'Déconnectez-vous ici, ou de tous vos téléphones et ordinateurs à la fois.',
   'set.signOutAll': 'Se déconnecter partout',
@@ -5193,6 +5213,13 @@ export const ar: Messages = {
   'set.currentPassword': 'كلمة المرور الحالية',
   'set.wrongPassword': 'كلمة المرور الحالية غير صحيحة.',
   'set.passwordSaved': 'تم تغيير كلمة المرور.',
+  'set.email': 'بريد تسجيل الدخول',
+  'set.emailHint': 'نرسل رابطًا إلى بريدك الجديد وإلى القديم. لا يتم التغيير إلا بعد التأكيد.',
+  'set.newEmail': 'البريد الإلكتروني الجديد',
+  'set.emailSame': 'هذا هو بريد حسابك الحالي.',
+  'set.emailInvalid': 'هذا لا يبدو بريدًا إلكترونيًا.',
+  'set.emailAsked': 'تحقق من بريدك: أكّد الرابط في البريد الجديد (والقديم) لإنهاء التغيير.',
+  'set.emailPending': 'تم إرسال تأكيد إلى {email}. يبقى بريدك كما هو حتى تؤكد.',
   'set.sessions': 'الجلسات',
   'set.sessionsHint': 'سجّل الخروج هنا أو من كل هواتفك وحواسيبك دفعة واحدة.',
   'set.signOutAll': 'تسجيل الخروج من كل الأجهزة',

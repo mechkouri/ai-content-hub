@@ -9,6 +9,7 @@ import { useAction } from '@/components/settings/use-action';
 import { apiFetch } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
 import { useT } from '@/lib/i18n';
+import { cleanEmail, emailProblem } from '@/lib/email-change';
 import { PASSWORD_MIN, passwordProblem } from '@/lib/password-reset';
 import { supabase } from '@/lib/supabase';
 
@@ -21,6 +22,8 @@ export default function AccountPage() {
   const [current, setCurrent] = useState('');
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
+  const [newEmail, setNewEmail] = useState('');
+  const [emailAsked, setEmailAsked] = useState('');
   const { busy, error, done, run } = useAction();
 
   useEffect(() => {
@@ -59,6 +62,29 @@ export default function AccountPage() {
       setPassword('');
       setAgain('');
     }, t('set.passwordSaved'));
+  }
+
+  function changeEmail(e: FormEvent) {
+    e.preventDefault();
+    void run(async () => {
+      const problem = emailProblem(newEmail, user?.email ?? '');
+      if (problem) throw new Error(t(problem === 'same' ? 'set.emailSame' : 'set.emailInvalid'));
+      // The password is asked again, so an open screen is not enough to take the account.
+      const check = await supabase().auth.signInWithPassword({
+        email: user?.email ?? '',
+        password: current,
+      });
+      if (check.error) throw new Error(t('set.wrongPassword'));
+      const email = cleanEmail(newEmail);
+      const { error } = await supabase().auth.updateUser(
+        { email },
+        { emailRedirectTo: `${window.location.origin}/settings/account` },
+      );
+      if (error) throw error;
+      setEmailAsked(email);
+      setNewEmail('');
+      setCurrent('');
+    }, t('set.emailAsked'));
   }
 
   const leaveApp = (scope: 'local' | 'global') =>
@@ -124,6 +150,33 @@ export default function AccountPage() {
             {t('set.password')}
           </button>
         </form>
+      </section>
+
+      <section className="card p-6">
+        <h2 className="mb-1 font-bold">{t('set.email')}</h2>
+        <p className="mb-3 text-sm text-muted">{t('set.emailHint')}</p>
+        <form onSubmit={changeEmail} className="space-y-2">
+          <input
+            className="input"
+            type="email"
+            autoComplete="email"
+            aria-label={t('set.newEmail')}
+            placeholder={t('set.newEmail')}
+            required
+            dir="ltr"
+            value={newEmail}
+            onChange={(e) => setNewEmail(e.target.value)}
+          />
+          {secret(current, setCurrent, t('set.currentPassword'), 'current-password')}
+          <button className="btn-primary" disabled={busy || !newEmail || !current}>
+            {t('set.email')}
+          </button>
+        </form>
+        {emailAsked && (
+          <p role="status" className="mt-3 text-sm text-muted" dir="auto">
+            {t('set.emailPending', { email: emailAsked })}
+          </p>
+        )}
       </section>
 
       <section className="card p-6">
