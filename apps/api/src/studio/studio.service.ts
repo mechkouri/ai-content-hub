@@ -286,9 +286,9 @@ export class StudioService {
     ];
   }
 
-  private postProcess(kind: Kind, content: any) {
+  private postProcess(kind: Kind, content: any, keyword?: string) {
     if (kind === 'ARTICLE') {
-      content.slug = sanitizeSlug(content.slug, content.seoTitle ?? content.h1);
+      content.slug = sanitizeSlug(content.slug, content.seoTitle ?? content.h1, keyword);
       if (typeof content.metaDescription === 'string')
         content.metaDescription = fitMeta(content.metaDescription);
     }
@@ -424,7 +424,7 @@ export class StudioService {
           ? await this.addSections(orgId, userId, request, out, options)
           : await this.lengthenIfShort(orgId, userId, request, out, options);
 
-    let content = this.postProcess(dto.kind, out.data.content as any);
+    let content = this.postProcess(dto.kind, out.data.content as any, options.primaryKeyword);
     let internalUrls: string[] = [];
     if (dto.kind === 'ARTICLE') {
       // Own pages first: the authority links added next never replace an existing link.
