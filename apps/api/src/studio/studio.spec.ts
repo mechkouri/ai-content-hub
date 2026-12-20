@@ -892,6 +892,26 @@ describe('content studio API', () => {
     });
   });
 
+  describe('repeated sentences', () => {
+    it('cuts a sentence that repeats an earlier one before the draft is saved', async () => {
+      const said = 'Registration is free and takes two minutes for every family.';
+      nextRaw = {
+        usedFacts: [],
+        content: article({
+          introduction: `The open day is on 14 March. ${said}`,
+          sections: [
+            { heading: 'What to expect', body: 'Campus tours and meetings with teachers.' },
+            { heading: 'How to register', body: `${said} Use the website.` },
+          ],
+        }),
+      };
+      const res = await generate({ sourceId: SRC, kind: 'ARTICLE' }).expect(201);
+      const c = res.body.piece.content;
+      expect(c.introduction).toContain(said);
+      expect(c.sections[1].body).toBe('Use the website.');
+    });
+  });
+
   describe('article length', () => {
     const words = (n: number) => Array.from({ length: n }, () => 'word').join(' ');
     // A "short" article targets 350 words; a first draft under 80% of that (280) is asked for again once.
