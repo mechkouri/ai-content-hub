@@ -164,6 +164,27 @@ const ENTRIES: readonly Entry[] = [
     'Saisissez exactement le nom de l’espace de travail pour le supprimer',
     'اكتب اسم مساحة العمل كما هو تمامًا لحذفها',
   ],
+  [
+    'Type your email address exactly to delete your account',
+    'Saisissez exactement votre adresse e-mail pour supprimer votre compte',
+    'اكتب بريدك الإلكتروني كما هو تمامًا لحذف حسابك',
+  ],
+  [
+    'Deleting an account is not available on this server yet.',
+    'La suppression de compte n’est pas encore disponible sur ce serveur.',
+    'حذف الحساب غير متاح على هذا الخادم بعد.',
+  ],
+  [
+    'You are the only owner of a workspace that has other people. Make someone else an owner, or delete that workspace, first.',
+    'Vous êtes le seul propriétaire d’un espace de travail où il y a d’autres personnes. Nommez d’abord un autre propriétaire, ou supprimez cet espace de travail.',
+    'أنت المالك الوحيد لمساحة عمل فيها أشخاص آخرون. عيّن مالكًا آخر أو احذف مساحة العمل هذه أولًا.',
+  ],
+  [
+    'The login could not be removed',
+    'La connexion n’a pas pu être supprimée',
+    'تعذّر حذف بيانات الدخول',
+  ],
+  ['Account not found', 'Compte introuvable', 'الحساب غير موجود'],
   ['Invitation not found', 'Invitation introuvable', 'الدعوة غير موجودة'],
   [
     'You cannot cancel this invitation',

@@ -1,8 +1,17 @@
-import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { STORAGE, StorageProvider } from '../storage/storage';
+import { ACCOUNT_REMOVER, AccountRemover } from './account-remover';
 
 export function slugify(name: string): string {
   const base = name
@@ -25,6 +34,7 @@ export class OrganizationsService {
   constructor(
     private readonly prisma: PrismaService,
     @Inject(STORAGE) private readonly storage: StorageProvider,
+    @Inject(ACCOUNT_REMOVER) private readonly accounts: AccountRemover,
   ) {}
 
   create(userId: string, name: string, defaultLanguage?: string) {
@@ -137,6 +147,60 @@ export class OrganizationsService {
         this.logger.warn(`Could not remove a file of a deleted workspace: ${String(e)}`);
       }
     }
+    return { deleted: true };
+  }
+
+  /**
+   * Permanent. Workspaces where the person is alone are deleted with everything in them; in the others they just leave.
+   * It stops, changing nothing, when they are the only owner of a workspace that has other people.
+   */
+  async removeAccount(userId: string, confirmEmail: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException('Account not found');
+    if (confirmEmail.trim().toLowerCase() !== user.email.toLowerCase()) {
+      throw new BadRequestException('Type your email address exactly to delete your account');
+    }
+    if (!this.accounts.available()) {
+      throw new ServiceUnavailableException({
+        code: 'ACCOUNT_DELETE_UNAVAILABLE',
+        message: 'Deleting an account is not available on this server yet.',
+      });
+    }
+    const mine = await this.prisma.membership.findMany({
+      where: { userId },
+      select: {
+        organizationId: true,
+        role: true,
+        organization: { select: { id: true, name: true } },
+      },
+    });
+    const alone: { id: string; name: string }[] = [];
+    const blocked: string[] = [];
+    for (const m of mine) {
+      const others = await this.prisma.membership.count({
+        where: { organizationId: m.organizationId, userId: { not: userId } },
+      });
+      if (others === 0) {
+        alone.push(m.organization);
+        continue;
+      }
+      if (m.role !== Role.OWNER) continue;
+      const otherOwners = await this.prisma.membership.count({
+        where: { organizationId: m.organizationId, userId: { not: userId }, role: Role.OWNER },
+      });
+      if (otherOwners === 0) blocked.push(m.organization.name);
+    }
+    if (blocked.length) {
+      throw new ConflictException({
+        code: 'ACCOUNT_OWNS_SHARED',
+        message:
+          'You are the only owner of a workspace that has other people. Make someone else an owner, or delete that workspace, first.',
+        organizations: blocked,
+      });
+    }
+    for (const org of alone) await this.remove(org.id, org.name);
+    await this.prisma.user.delete({ where: { id: userId } }); // their memberships go with them
+    await this.accounts.remove(userId);
     return { deleted: true };
   }
 }
