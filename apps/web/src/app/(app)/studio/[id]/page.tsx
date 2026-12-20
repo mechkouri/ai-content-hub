@@ -7,6 +7,7 @@ import { FacebookEditor, InstagramEditor, LinkedinEditor } from '@/components/st
 import { FacebookPreview, InstagramPreview, LinkedinPreview } from '@/components/studio/previews';
 import { ApprovalBadge, ReviewHistory } from '@/components/studio/approval';
 import { PublishPanel } from '@/components/channels/publish-panel';
+import { SubmitBox } from '@/components/studio/submit-box';
 import { ImagesPanel } from '@/components/studio/images-panel';
 import { SlideCarousel } from '@/components/studio/slide-carousel';
 import { picturesWanted, slidePost } from '@/lib/design/slides';
@@ -710,6 +711,29 @@ function ContentEditor() {
               </div>
             </section>
           )}
+
+          {canWrite &&
+            canReview &&
+            canSchedule &&
+            currentOrgId &&
+            !postedAt &&
+            piece.approvalStatus !== 'APPROVED' && (
+              <SubmitBox
+                key={`submit-${piece.id}`}
+                orgId={currentOrgId}
+                base={base}
+                kind={piece.kind}
+                approvalStatus={piece.approvalStatus}
+                blocked={
+                  dirty
+                    ? t('det.saveBeforeSubmit')
+                    : warnings.length
+                      ? t('det.fixBeforeSubmit')
+                      : ''
+                }
+                onDone={load}
+              />
+            )}
 
           <section className="card p-4">
             <div className="flex items-center justify-between gap-2">
