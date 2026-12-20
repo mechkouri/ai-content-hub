@@ -66,6 +66,8 @@ const NATURAL_VOICE = `WRITE EXACTLY LIKE A PERSON WHO DOES THIS JOB AND IS TALK
 - The conclusion gives one piece of advice or a next step; it does not sum up.
 - FAQ: 0 to 3 questions, only when the answer is something the article has not already said.
 - Put the focus keyword in the first 100 words, inside a natural sentence.
+- EVERY section is about the business and what it offers, seen from the reader's side. Never fill space with a general story or scene that has nothing to do with the business (for example answering the same message again and again, when the facts are about something else). If the facts are few, write fewer sections.
+- No line after the last section: the conclusion is the end of the text. Proofread every word: correct spelling, never glue words together.
 - Get the length from a new angle in every section, never from repeating: the reader's daily problems, mistakes people make, how to choose, doubts and honest answers, a small everyday scene. This is general common sense about the reader's work, with no numbers, laws, names or claims about the business that the facts do not give.
 ON-PAGE SEO (what Rank Math and similar tools check), without breaking the natural voice:
 - When there are few facts, write fewer, deeper sections about the reader's situation instead of repeating facts. Mention each confirmed fact once; do not bring a policy or a price note back in every section.

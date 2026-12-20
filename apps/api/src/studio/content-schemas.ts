@@ -200,8 +200,22 @@ export function slugify(input: string): string {
 }
 
 /** Slugs must be plain ASCII (also for Arabic articles). Falls back to the title or a generic slug. */
-export function sanitizeSlug(slug: string, fallbackTitle: string): string {
-  return slugify(slug) || slugify(fallbackTitle) || 'article';
+export function sanitizeSlug(slug: string, fallbackTitle: string, keyword?: string): string {
+  const clean = slugify(slug) || slugify(fallbackTitle) || 'article';
+  const kw = keyword ? slugify(keyword) : '';
+  if (!kw || `-${clean}-`.includes(`-${kw}-`)) return clean;
+  // The keyword was left out or garbled ("marrach"): put it first and keep the rest, within 75 characters.
+  const used = new Set(kw.split('-'));
+  // A cut or misspelled copy of a keyword word ('marrach' for 'marrakech') is dropped too.
+  const garbled = (w: string) =>
+    w.length >= 5 && [...used].some((k) => k.length >= 5 && k.slice(0, 4) === w.slice(0, 4));
+  const rest = clean.split('-').filter((w) => !used.has(w) && !garbled(w));
+  let out = kw;
+  for (const w of rest) {
+    if (out.length + 1 + w.length > 75) break;
+    out += `-${w}`;
+  }
+  return out;
 }
 
 /** Keeps the image fields consistent with the chosen LinkedIn format. */
