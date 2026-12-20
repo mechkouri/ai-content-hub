@@ -1,5 +1,6 @@
 'use client';
 
+import { messageKey } from '@/lib/check-message';
 import { readingMinutes } from '@/lib/reading-time';
 import { removeRepeats } from '@/lib/remove-repeats';
 import Link from 'next/link';
@@ -158,7 +159,7 @@ export function SeoSidebar({
     if (c.id === 'word-count' && typeof params.length === 'string') {
       params.length = t(`len.${params.length}` as MessageKey).toLowerCase();
     }
-    return t(`seo.${c.id}` as MessageKey, params);
+    return t(messageKey(c) as MessageKey, params);
   };
 
   const grouped = GROUPS.map((g) => ({
