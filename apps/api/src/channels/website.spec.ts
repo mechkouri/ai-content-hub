@@ -160,6 +160,35 @@ describe('custom website channel', () => {
       expect(JSON.stringify(call)).not.toContain(key); // the key itself never travels
     });
 
+    it('does not send the cover picture a second time inside the article', async () => {
+      const { site, http } = make(async () => ({ status: 200, json: { id: 'a1' } }));
+      const same = Buffer.from('SAME-PICTURE');
+      const dup = '11111111-1111-4111-8111-111111111111';
+      const other = '22222222-2222-4222-8222-222222222222';
+      const html =
+        `<p>Intro</p><figure><img src="media:${dup}" alt="x"><figcaption>c</figcaption></figure>` +
+        `<p>More</p><figure><img src="media:${other}" alt="y"></figure>`;
+      await site.publish(
+        channel(),
+        { ...payload, html },
+        [{ filename: 'cover.webp', mimeType: 'image/webp', data: same, altText: 'A' }],
+        [
+          { filename: 'a.webp', mimeType: 'image/webp', data: same, assetId: dup, altText: 'x' },
+          {
+            filename: 'b.webp',
+            mimeType: 'image/webp',
+            data: Buffer.from('OTHER'),
+            assetId: other,
+          },
+        ],
+      );
+      const sent = body(http.mock.calls[0]);
+      expect(sent.images.map((i: { id: string }) => i.id)).toEqual(['featured', other]);
+      expect(sent.html).not.toContain(dup);
+      expect(sent.html).toContain(`media:${other}`);
+      expect(sent.html).toContain('<p>Intro</p>');
+    });
+
     it('asks for a draft when the channel is set to drafts', async () => {
       const { site, http } = make(async () => ({ status: 200, json: { id: 'a1' } }));
       const r = await site.publish(
