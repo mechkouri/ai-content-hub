@@ -45,6 +45,16 @@ function normalizeEndpoint(input: string): string {
 const message = (r: HttpResponse) =>
   typeof r.json?.message === 'string' ? String(r.json.message).slice(0, 300) : '';
 
+/** Removes the figure (picture and caption) that shows the picture with this id. */
+function removeFigure(html: string, assetId: string): string {
+  const escaped = assetId.replace(/[^A-Za-z0-9-]/g, '');
+  const figure = new RegExp(
+    `<figure>(?:(?!</figure>)[\\s\\S])*?src="media:${escaped}"(?:(?!</figure>)[\\s\\S])*?</figure>\\s*`,
+    'gi',
+  );
+  return html.replace(figure, '');
+}
+
 /**
  * Publishes articles to any website that has one small address for receiving them.
  * Every message is signed with a shared secret key, so the site can tell it comes from this app.
@@ -132,9 +142,18 @@ export class WebsitePublisher implements Publisher {
       ...(m.width && m.height ? { width: m.width, height: m.height } : {}),
       dataBase64: m.data.toString('base64'),
     });
+    // The site shows the cover on its own, above the article. The same picture inside the text would show twice.
+    const cover = media[0];
+    const repeatsCover = (m: PublishMedia) => !!cover && m.data.equals(cover.data);
+    const kept = inline.filter((m) => m.assetId && !repeatsCover(m));
+    let html = payload.html;
+    for (const m of inline) {
+      if (!m.assetId || !repeatsCover(m)) continue;
+      html = removeFigure(html, m.assetId);
+    }
     const images = [
-      ...(media[0] ? [picture(media[0], 'featured', 'featured')] : []),
-      ...inline.filter((m) => m.assetId).map((m) => picture(m, m.assetId!.toLowerCase(), 'inline')),
+      ...(cover ? [picture(cover, 'featured', 'featured')] : []),
+      ...kept.map((m) => picture(m, m.assetId!.toLowerCase(), 'inline')),
     ];
     const idempotency = createHash('sha256')
       .update(`${payload.slug}\n${payload.title}`)
@@ -149,7 +168,7 @@ export class WebsitePublisher implements Publisher {
         slug: payload.slug,
         excerpt: payload.excerpt ?? '',
         language: payload.language ?? 'en',
-        html: payload.html,
+        html,
         text: payload.text,
         images,
       },
