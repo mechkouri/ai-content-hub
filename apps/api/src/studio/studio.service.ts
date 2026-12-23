@@ -922,6 +922,8 @@ export class StudioService {
   /** A copy to rework or reuse: same text and options, back to a plain draft (no schedule, approval or public link). */
   async duplicate(orgId: string, userId: string, id: string) {
     const piece = await this.find(orgId, id);
+    // The copy has not been published anywhere yet, so it must not keep the "posted" mark.
+    const { postedAt: _posted, ...options } = (piece.options ?? {}) as Record<string, unknown>;
     const copy = await this.prisma.contentPiece.create({
       data: {
         organizationId: orgId,
@@ -931,7 +933,7 @@ export class StudioService {
         language: piece.language,
         title: piece.title,
         content: piece.content as Prisma.InputJsonValue,
-        options: piece.options as Prisma.InputJsonValue,
+        options: options as Prisma.InputJsonValue,
         warnings: piece.warnings as Prisma.InputJsonValue,
         usedFactIds: piece.usedFactIds as Prisma.InputJsonValue,
         edited: piece.edited,

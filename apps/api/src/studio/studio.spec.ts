@@ -1580,6 +1580,22 @@ describe('content studio API', () => {
       attached = [];
     });
 
+    it('does not carry the published mark to a copy, so the copy can be published again', async () => {
+      const a = await make();
+      const row = pieces.find((p) => p.id === a.id);
+      row.options = { ...(row.options ?? {}), postedAt: '2026-12-01T10:00:00.000Z', tone: 'warm' };
+      const copy = (
+        await request(app.getHttpServer())
+          .post(`${base}/${a.id}/duplicate`)
+          .set('Authorization', as(U_EDITOR))
+          .expect(201)
+      ).body.piece;
+      const stored = pieces.find((p) => p.id === copy.id).options;
+      expect(stored.postedAt).toBeUndefined();
+      expect(stored.tone).toBe('warm'); // other options are kept
+      expect(pieces.find((p) => p.id === a.id).options.postedAt).toBe('2026-12-01T10:00:00.000Z');
+    });
+
     it('lets only writers copy, and only within their own organization', async () => {
       const a = await make();
       const go = (user: string, org = ORG_A) =>
