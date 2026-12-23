@@ -118,6 +118,12 @@ export class ChannelsController {
     return this.publishing.cancel(orgId, uuid(id));
   }
 
+  @Post('publishing/jobs/:id/withdraw')
+  @RequirePermission('content:schedule')
+  withdraw(@Param('orgId') orgId: string, @Param('id') id: string) {
+    return this.publishing.withdraw(orgId, uuid(id));
+  }
+
   @Post('publishing/jobs/:id/retry')
   @RequirePermission('content:schedule')
   retry(@Param('orgId') orgId: string, @Param('id') id: string) {

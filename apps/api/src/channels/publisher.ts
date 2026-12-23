@@ -67,6 +67,8 @@ export interface Publisher {
     /** Pictures that sit inside the article text (websites place them in the page; networks ignore them). */
     inline?: PublishMedia[],
   ): Promise<PublishResult>;
+  /** Takes a published article off the site. Only providers that can remove a post have it. */
+  unpublish?(channel: PublishChannel, article: { slug: string; language: string }): Promise<void>;
 }
 
 export const PUBLISHERS = Symbol('PUBLISHERS');

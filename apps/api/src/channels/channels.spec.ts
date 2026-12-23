@@ -785,6 +785,102 @@ describe('channels and publishing', () => {
     });
   });
 
+  describe('withdrawing a post from a website', () => {
+    const endpoint = 'https://site.example/api/hub/articles';
+    const siteBody = {
+      provider: 'WEBSITE',
+      name: 'My site',
+      endpointUrl: endpoint,
+      signingKey: 'k'.repeat(40),
+    };
+    const create = (body: object = siteBody) =>
+      request(app.getHttpServer())
+        .post(`${base}/channels`)
+        .set('Authorization', as(U_ADMIN))
+        .send(body);
+    const article = () =>
+      piece({
+        kind: 'ARTICLE',
+        title: 'Open Day at Atlas',
+        language: 'fr',
+        content: {
+          seoTitle: 'Open Day',
+          metaDescription: 'Join us.',
+          slug: 'open-day-atlas',
+          h1: 'Open Day',
+          excerpt: 'Meet teachers.',
+          introduction: 'Atlas University holds its Open Day.',
+          sections: [{ heading: 'What to expect', body: 'Tours and talks.' }],
+          conclusion: 'See you there.',
+          faq: [],
+          imageAltText: 'Campus',
+        },
+      });
+    let calls: any[];
+    const publishOne = async () => {
+      const ch = (await create().expect(201)).body;
+      const art = article();
+      await queue({ contentId: art.id, channelIds: [ch.id], when: 'now' }).expect(201);
+      await publishing.processDue();
+      expect(jobs[0].status).toBe('PUBLISHED');
+      return { ch, art };
+    };
+
+    beforeEach(() => {
+      calls = [];
+      wpHttp = async (url, opts) => {
+        calls.push({ url, opts });
+        const sent = JSON.parse(opts.raw.data.toString('utf8'));
+        if (sent.event === 'article.publish')
+          return {
+            status: 200,
+            json: { id: 'p1', url: 'https://site.example/fr/blog/open-day-atlas' },
+          };
+        return { status: 200, json: { ok: true } };
+      };
+    });
+
+    it('takes the article off the site and lets it be published again', async () => {
+      const { ch } = await publishOne();
+      const res = await jobAction(jobs[0].id, 'withdraw').expect(201);
+      expect(res.body.status).toBe('CANCELLED');
+      expect(res.body.externalUrl).toBeNull();
+      const last = JSON.parse(calls[calls.length - 1].opts.raw.data.toString('utf8'));
+      expect(last).toEqual({ event: 'article.unpublish', slug: 'open-day-atlas', language: 'fr' });
+      // The same article can go out again to the same channel.
+      await queue({ contentId: jobs[0].contentId, channelIds: [ch.id], when: 'now' }).expect(201);
+      expect(jobs).toHaveLength(1);
+      expect(jobs[0].status).toBe('QUEUED');
+    });
+
+    it('only withdraws published posts, only for people who can publish, and only in the own organization', async () => {
+      await publishOne();
+      const id = jobs[0].id;
+      await jobAction(id, 'withdraw', U_EDITOR).expect(403);
+      await jobAction(id, 'withdraw', U_OTHER).expect(404);
+      jobs[0].status = 'QUEUED';
+      await jobAction(id, 'withdraw').expect(409);
+    });
+
+    it('keeps the post as published and says why when the site cannot remove it', async () => {
+      await publishOne();
+      wpHttp = async () => ({ status: 500, json: null });
+      const res = await jobAction(jobs[0].id, 'withdraw').expect(422);
+      expect(String(res.body.message)).toMatch(/not available right now/);
+      expect(jobs[0].status).toBe('PUBLISHED');
+    });
+
+    it('refuses for channels that cannot remove posts', async () => {
+      const ch = await makeChannel();
+      const p = piece();
+      await queue({ contentId: p.id, channelIds: [ch.id], when: 'now' }).expect(201);
+      await publishing.processDue();
+      const res = await jobAction(jobs[0].id, 'withdraw').expect(409);
+      expect(String(res.body.message)).toMatch(/cannot remove/);
+      expect(jobs[0].status).toBe('PUBLISHED');
+    });
+  });
+
   describe('Facebook channels', () => {
     const TOKEN = 'EAAB' + 'x'.repeat(40);
     const fbBody = {

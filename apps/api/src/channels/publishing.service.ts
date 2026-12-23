@@ -204,6 +204,45 @@ export class PublishingService {
     return this.findJob(orgId, id);
   }
 
+  /** Takes a published article off the connected site. The post can be published again afterwards. */
+  async withdraw(orgId: string, id: string) {
+    const job = await this.findJob(orgId, id);
+    if (job.status !== PublishStatus.PUBLISHED) {
+      throw new ConflictException('Only published posts can be withdrawn');
+    }
+    const channel = await this.prisma.channel.findFirst({
+      where: { id: job.channelId, organizationId: orgId },
+    });
+    const publisher = channel && this.publisherFor(channel.provider);
+    if (!channel || !publisher?.unpublish) {
+      throw new ConflictException('This channel cannot remove posts');
+    }
+    const sent = (job.payload ?? {}) as { slug?: unknown; language?: unknown };
+    if (typeof sent.slug !== 'string' || !sent.slug) {
+      throw new ConflictException('This post has no address to remove');
+    }
+    try {
+      const secret = channel.credentials ? this.secrets.decrypt(channel.credentials) : null;
+      await publisher.unpublish(
+        { id: channel.id, name: channel.name, config: channel.config, secret },
+        { slug: sent.slug, language: typeof sent.language === 'string' ? sent.language : 'en' },
+      );
+    } catch (e) {
+      throw new UnprocessableEntityException(
+        e instanceof Error ? e.message.slice(0, 300) : 'The post could not be removed.',
+      );
+    }
+    return this.prisma.publishJob.update({
+      where: { id: job.id },
+      data: {
+        status: PublishStatus.CANCELLED,
+        lastError: 'Withdrawn from the website',
+        externalUrl: null,
+        externalId: null,
+      },
+    });
+  }
+
   async retry(orgId: string, id: string, now = new Date()) {
     const job = await this.findJob(orgId, id);
     if (job.status !== PublishStatus.FAILED && job.status !== PublishStatus.CANCELLED) {
