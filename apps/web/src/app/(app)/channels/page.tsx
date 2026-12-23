@@ -22,6 +22,7 @@ import {
 import { useApp } from '@/lib/app-context';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
+import { postLink } from '@/lib/post-link';
 import { translateServerMessage } from '@/lib/i18n/server-messages';
 
 export default function ChannelsPage() {
@@ -363,6 +364,16 @@ export default function ChannelsPage() {
                   </p>
                   {j.lastError && j.status !== 'PUBLISHED' && (
                     <p className="text-xs text-danger-ink">{j.lastError}</p>
+                  )}
+                  {j.status === 'PUBLISHED' && postLink(j.externalUrl) && (
+                    <a
+                      href={postLink(j.externalUrl)!}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-block text-xs font-semibold text-brand"
+                    >
+                      {t('pub.viewPost')}
+                    </a>
                   )}
                   {j.payload?.text && (
                     <details className="text-xs text-slate-500">
