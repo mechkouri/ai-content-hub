@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ApiError, apiFetch, Channel, PublishJob, PublishQueued } from '@/lib/api';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
+import { isWithdrawn } from '@/lib/job-state';
 import { postLink } from '@/lib/post-link';
 import { JobBadge, jobWhen } from './job-parts';
 
@@ -117,10 +118,10 @@ export function PublishPanel({
                   <span className="min-w-0 truncate font-semibold text-slate-700">
                     {ch ? ch.name : t('ch.removedChannel')}
                   </span>
-                  <JobBadge status={j.status} />
+                  <JobBadge status={j.status} withdrawn={isWithdrawn(j)} />
                 </div>
                 <p className="mt-0.5 text-slate-500">{jobWhen(j, t, dateLocale)}</p>
-                {j.lastError && j.status !== 'PUBLISHED' && (
+                {j.lastError && j.status !== 'PUBLISHED' && !isWithdrawn(j) && (
                   <p className="mt-1 text-danger-ink">{j.lastError}</p>
                 )}
                 {postLink(j.externalUrl) && (

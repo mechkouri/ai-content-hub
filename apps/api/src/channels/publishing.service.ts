@@ -237,7 +237,7 @@ export class PublishingService {
       where: { id: job.id },
       data: {
         status: PublishStatus.CANCELLED,
-        lastError: 'Withdrawn from the website',
+        lastError: 'Withdrawn',
         externalUrl: null,
         externalId: null,
       },
