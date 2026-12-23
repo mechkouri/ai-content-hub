@@ -29,6 +29,7 @@ export function PublishPanel({
   const [error, setError] = useState('');
   const [problems, setProblems] = useState<string[]>([]);
   const [advice, setAdvice] = useState<string[]>([]);
+  const [confirming, setConfirming] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -91,11 +92,12 @@ export function PublishPanel({
     setBusy(false);
   }
 
-  async function act(jobId: string, action: 'cancel' | 'retry') {
+  async function act(jobId: string, action: 'cancel' | 'retry' | 'withdraw') {
     setBusy(true);
     setError('');
     try {
       await apiFetch(`${base}/publishing/jobs/${jobId}/${action}`, { method: 'POST' });
+      setConfirming(null);
       await load();
     } catch (e) {
       setError(describeError(e));
@@ -141,6 +143,37 @@ export function PublishPanel({
                       >
                         {t('common.cancel')}
                       </button>
+                    )}
+                    {j.status === 'PUBLISHED' && ch?.provider === 'WEBSITE' && (
+                      <>
+                        {confirming === j.id ? (
+                          <span className="flex flex-wrap items-center gap-2">
+                            <span className="text-slate-600">{t('pub.withdrawSure')}</span>
+                            <button
+                              className="font-semibold text-danger"
+                              onClick={() => act(j.id, 'withdraw')}
+                              disabled={busy}
+                            >
+                              {t('pub.withdrawYes')}
+                            </button>
+                            <button
+                              className="font-semibold text-slate-500"
+                              onClick={() => setConfirming(null)}
+                              disabled={busy}
+                            >
+                              {t('common.cancel')}
+                            </button>
+                          </span>
+                        ) : (
+                          <button
+                            className="font-semibold text-slate-500 hover:text-danger"
+                            onClick={() => setConfirming(j.id)}
+                            disabled={busy}
+                          >
+                            {t('pub.withdraw')}
+                          </button>
+                        )}
+                      </>
                     )}
                     {(j.status === 'FAILED' || j.status === 'CANCELLED') && (
                       <button

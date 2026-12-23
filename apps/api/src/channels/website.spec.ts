@@ -239,4 +239,37 @@ describe('custom website channel', () => {
       ).rejects.toThrow(PermanentPublishError);
     });
   });
+
+  describe('withdrawing', () => {
+    it('sends a signed request to take the article off the site', async () => {
+      const { site, http } = make(async () => ({ status: 200, json: { ok: true } }));
+      await site.unpublish(channel(), { slug: 'open-day', language: 'fr' });
+      const call = http.mock.calls[0];
+      expect(call[0]).toBe(endpoint);
+      expect(body(call)).toEqual({ event: 'article.unpublish', slug: 'open-day', language: 'fr' });
+      const h = call[1]?.headers as Record<string, string>;
+      expect(h['X-Hub-Signature']).toBe(
+        signBody(key, h['X-Hub-Timestamp'], (call[1] as any).raw.data.toString('utf8')),
+      );
+      expect(JSON.stringify(call)).not.toContain(key);
+    });
+
+    it('explains when the site is too old to remove articles, or the key was changed', async () => {
+      const run = (status: number) =>
+        make(async () => ({ status, json: { error: 'x' } })).site.unpublish(channel(), {
+          slug: 'open-day',
+          language: 'fr',
+        });
+      await expect(run(400)).rejects.toThrow(/does not support removing/);
+      await expect(run(401)).rejects.toThrow(ChannelAuthError);
+      await expect(run(500)).rejects.not.toThrow(PermanentPublishError);
+    });
+
+    it('refuses without a saved key', async () => {
+      const { site } = make(async () => ({ status: 200, json: {} }));
+      await expect(
+        site.unpublish(channel({ secret: null }), { slug: 'a', language: 'fr' }),
+      ).rejects.toThrow(ChannelAuthError);
+    });
+  });
 });

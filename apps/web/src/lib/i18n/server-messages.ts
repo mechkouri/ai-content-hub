@@ -215,6 +215,26 @@ const ENTRIES: readonly Entry[] = [
     'رفض موقعك المفتاح السري (ربما تغيّر). أعد ربط القناة.',
   ],
   [
+    'Only published posts can be withdrawn',
+    'Seules les publications en ligne peuvent être retirées',
+    'يمكن سحب المنشورات المنشورة فقط',
+  ],
+  [
+    'This channel cannot remove posts',
+    'Ce canal ne permet pas de retirer des publications',
+    'لا تتيح هذه القناة سحب المنشورات',
+  ],
+  [
+    'This post has no address to remove',
+    'Cette publication n’a pas d’adresse à retirer',
+    'ليس لهذا المنشور عنوان لسحبه',
+  ],
+  [
+    'Your site does not support removing articles yet. Update the receiving code on your site.',
+    'Votre site ne permet pas encore de retirer des articles. Mettez à jour le code de réception de votre site.',
+    'موقعك لا يدعم سحب المقالات بعد. حدّث كود الاستقبال في موقعك.',
+  ],
+  [
     'The saved login cannot be read. Reconnect the channel.',
     'Les identifiants enregistrés sont illisibles. Reconnectez le canal.',
     'تعذّرت قراءة بيانات الدخول المحفوظة. أعد ربط القناة.',

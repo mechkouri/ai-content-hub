@@ -181,6 +181,42 @@ export class WebsitePublisher implements Publisher {
     };
   }
 
+  /** Asks the site to remove an article. Safe to repeat: a site that no longer has it still answers "ok". */
+  async unpublish(
+    channel: PublishChannel,
+    article: { slug: string; language: string },
+  ): Promise<void> {
+    const cfg = channel.config as { endpointUrl?: string } | null;
+    const key = channel.secret?.signingKey;
+    if (!cfg?.endpointUrl || !key) {
+      throw new ChannelAuthError('This channel has no saved key. Reconnect it.');
+    }
+    let res: HttpResponse;
+    try {
+      res = await this.send(cfg.endpointUrl, key, {
+        event: 'article.unpublish',
+        slug: article.slug,
+        language: article.language,
+      });
+    } catch (e) {
+      if (e instanceof UnsafeUrlError)
+        throw new PermanentPublishError('The site address is not allowed.');
+      throw new Error(e instanceof FetchFailedError ? e.message : 'Could not reach the site.');
+    }
+    if (res.status >= 200 && res.status < 300) return;
+    if (res.status === 401 || res.status === 403) {
+      throw new ChannelAuthError(
+        'Your site rejected the secret key (it may have been changed). Reconnect the channel.',
+      );
+    }
+    if (res.status === 429 || res.status >= 500) {
+      throw new Error(`Your site is not available right now (${res.status}).`);
+    }
+    throw new PermanentPublishError(
+      'Your site does not support removing articles yet. Update the receiving code on your site.',
+    );
+  }
+
   private send(url: string, key: string, data: unknown, idempotency?: string) {
     const raw = JSON.stringify(data);
     const timestamp = String(Math.floor(Date.now() / 1000));
