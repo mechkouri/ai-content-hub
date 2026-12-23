@@ -68,7 +68,10 @@ export interface Publisher {
     inline?: PublishMedia[],
   ): Promise<PublishResult>;
   /** Takes a published article off the site. Only providers that can remove a post have it. */
-  unpublish?(channel: PublishChannel, article: { slug: string; language: string }): Promise<void>;
+  unpublish?(
+    channel: PublishChannel,
+    article: { slug: string; language: string; externalId: string | null },
+  ): Promise<void>;
 }
 
 export const PUBLISHERS = Symbol('PUBLISHERS');

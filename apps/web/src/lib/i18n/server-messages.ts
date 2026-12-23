@@ -215,6 +215,11 @@ const ENTRIES: readonly Entry[] = [
     'رفض موقعك المفتاح السري (ربما تغيّر). أعد ربط القناة.',
   ],
   [
+    'This post has no WordPress id, so it cannot be removed.',
+    'Cette publication n’a pas d’identifiant WordPress : elle ne peut pas être retirée.',
+    'ليس لهذا المنشور معرّف في ووردبريس، لذا لا يمكن سحبه.',
+  ],
+  [
     'Only published posts can be withdrawn',
     'Seules les publications en ligne peuvent être retirées',
     'يمكن سحب المنشورات المنشورة فقط',

@@ -190,6 +190,30 @@ export class WordPressPublisher implements Publisher {
     return { externalId: String(res.json.id), url: res.json.link ?? null };
   }
 
+  /** Moves the post to the trash of the site. A post that is already gone counts as removed. */
+  async unpublish(
+    channel: PublishChannel,
+    article: { slug: string; language: string; externalId: string | null },
+  ): Promise<void> {
+    const cfg = channel.config as Partial<WpConfig> | null;
+    const secret = channel.secret;
+    if (!cfg?.siteUrl || !secret?.username || !secret.applicationPassword) {
+      throw new ChannelAuthError('This channel has no saved login. Reconnect it.');
+    }
+    if (!article.externalId || !/^\d+$/.test(article.externalId)) {
+      throw new PermanentPublishError('This post has no WordPress id, so it cannot be removed.');
+    }
+    try {
+      await this.call(`${cfg.siteUrl}/wp-json/wp/v2/posts/${article.externalId}`, {
+        method: 'DELETE',
+        headers: authHeader(secret.username, secret.applicationPassword),
+      });
+    } catch (e) {
+      if (e instanceof PermanentPublishError && /\(404\)/.test(e.message)) return;
+      throw e;
+    }
+  }
+
   /**
    * Uploads each picture the text refers to and swaps the placeholder address for the site's own, adding the
    * picture's size (so the page does not jump while it loads). A picture that could not be found is removed from
