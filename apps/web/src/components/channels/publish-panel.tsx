@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ApiError, apiFetch, Channel, PublishJob, PublishQueued } from '@/lib/api';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
+import { postLink } from '@/lib/post-link';
 import { JobBadge, jobWhen } from './job-parts';
 
 /** Publishes approved content to connected channels, and shows what happened to each post. */
@@ -120,9 +121,9 @@ export function PublishPanel({
                 {j.lastError && j.status !== 'PUBLISHED' && (
                   <p className="mt-1 text-danger-ink">{j.lastError}</p>
                 )}
-                {j.externalUrl && (
+                {postLink(j.externalUrl) && (
                   <a
-                    href={j.externalUrl}
+                    href={postLink(j.externalUrl)!}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="mt-1 inline-block font-semibold text-brand"
