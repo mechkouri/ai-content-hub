@@ -88,6 +88,12 @@ export class ChannelsController {
     return this.channels.reconnect(orgId, uuid(id), parseBody(reconnectSchema, body ?? {}));
   }
 
+  @Post('channels/:id/test')
+  @RequirePermission('channel:write')
+  test(@Param('orgId') orgId: string, @Param('id') id: string) {
+    return this.channels.test(orgId, uuid(id));
+  }
+
   @Delete('channels/:id')
   @RequirePermission('channel:write')
   remove(@Param('orgId') orgId: string, @Param('id') id: string) {

@@ -1317,6 +1317,52 @@ describe('channels and publishing', () => {
       await reconnect(randomUUID(), { accessToken: NEW }).expect(404);
     });
 
+    describe('testing a saved channel', () => {
+      const test = (id: string, user = U_ADMIN) =>
+        request(app.getHttpServer())
+          .post(`${base}/channels/${id}/test`)
+          .set('Authorization', as(user));
+
+      it('checks the saved login again and says it works, without changing or showing anything', async () => {
+        wpHttp = async () => profile();
+        const ch = await connect('LINKEDIN', { accessToken: OLD });
+        const snapshot = { ...channels[0] };
+        const seen: any[] = [];
+        wpHttp = async (_url, opts) => {
+          seen.push(opts?.headers?.Authorization);
+          return profile();
+        };
+        const res = await test(ch.id).expect(201);
+        expect(res.body).toEqual({ ok: true });
+        expect(seen).toEqual([`Bearer ${OLD}`]); // the saved login was used
+        expect(JSON.stringify(res.body)).not.toContain(OLD);
+        expect(channels[0]).toEqual(snapshot);
+      });
+
+      it('explains what is wrong when the login no longer works, and changes nothing', async () => {
+        wpHttp = async () => profile();
+        const ch = await connect('LINKEDIN', { accessToken: OLD });
+        const snapshot = { ...channels[0] };
+        wpHttp = async () => ({ status: 401, json: null });
+        const res = await test(ch.id).expect(201);
+        expect(res.body.ok).toBe(false);
+        expect(String(res.body.message)).toMatch(/did not accept/);
+        expect(channels[0]).toEqual(snapshot);
+      });
+
+      it('says a channel without a login is fine, and is for admins in their own organization', async () => {
+        const plain = await makeChannel('Plain test');
+        expect((await test(plain.id).expect(201)).body).toEqual({ ok: true });
+
+        wpHttp = async () => profile();
+        const ch = await connect('LINKEDIN', { accessToken: OLD });
+        await test(ch.id, U_EDITOR).expect(403);
+        await test(ch.id, U_OTHER).expect(404);
+        await test('not-a-uuid').expect(404);
+        await test(randomUUID()).expect(404);
+      });
+    });
+
     it('says so when the server cannot store logins', async () => {
       wpHttp = async () => profile();
       const ch = await connect('LINKEDIN', { accessToken: OLD });

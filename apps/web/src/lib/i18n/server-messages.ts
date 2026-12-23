@@ -214,6 +214,16 @@ const ENTRIES: readonly Entry[] = [
     'Votre site a refusé la clé secrète (elle a peut-être changé). Reconnectez le canal.',
     'رفض موقعك المفتاح السري (ربما تغيّر). أعد ربط القناة.',
   ],
+  [
+    'The saved login cannot be read. Reconnect the channel.',
+    'Les identifiants enregistrés sont illisibles. Reconnectez le canal.',
+    'تعذّرت قراءة بيانات الدخول المحفوظة. أعد ربط القناة.',
+  ],
+  [
+    'The check could not be completed. Try again in a moment.',
+    'La vérification n’a pas pu aboutir. Réessayez dans un instant.',
+    'تعذّر إكمال الفحص. حاول مرة أخرى بعد قليل.',
+  ],
   ['Account not found', 'Compte introuvable', 'الحساب غير موجود'],
   ['Invitation not found', 'Invitation introuvable', 'الدعوة غير موجودة'],
   [

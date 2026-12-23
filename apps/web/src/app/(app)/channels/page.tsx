@@ -22,12 +22,13 @@ import {
 import { useApp } from '@/lib/app-context';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
+import { translateServerMessage } from '@/lib/i18n/server-messages';
 
 export default function ChannelsPage() {
   const { currentOrgId, currentRole } = useApp();
   const canManage = canManageChannels(currentRole);
   const canPublish = canScheduleContent(currentRole);
-  const { t, dateLocale } = useI18n();
+  const { t, dateLocale, locale } = useI18n();
   const base = `/organizations/${currentOrgId}`;
 
   const [channels, setChannels] = useState<Channel[] | null>(null);
@@ -38,6 +39,10 @@ export default function ChannelsPage() {
   const [formError, setFormError] = useState('');
   const [reconnecting, setReconnecting] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [testing, setTesting] = useState<string | null>(null);
+  const [testResults, setTestResults] = useState<Record<string, { ok: boolean; message: string }>>(
+    {},
+  );
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
@@ -74,6 +79,31 @@ export default function ChannelsPage() {
       return false;
     } finally {
       setBusy(false);
+    }
+  }
+
+  /** Asks the site or network again with the saved login; shows the answer under the channel. */
+  async function testChannel(id: string) {
+    setTesting(id);
+    setTestResults((r) => {
+      const { [id]: _gone, ...rest } = r;
+      return rest;
+    });
+    try {
+      const res = await apiFetch<{ ok: boolean; message?: string }>(`${base}/channels/${id}/test`, {
+        method: 'POST',
+      });
+      setTestResults((r) => ({
+        ...r,
+        [id]: {
+          ok: res.ok,
+          message: res.message ? translateServerMessage(locale, res.message) : '',
+        },
+      }));
+    } catch (e) {
+      setTestResults((r) => ({ ...r, [id]: { ok: false, message: describeError(e) } }));
+    } finally {
+      setTesting(null);
     }
   }
 
@@ -168,6 +198,15 @@ export default function ChannelsPage() {
                           {t('ch.reconnect')}
                         </button>
                       )}
+                      {c.provider !== 'TEST' && (
+                        <button
+                          className="text-xs font-semibold text-brand"
+                          disabled={busy || testing === c.id}
+                          onClick={() => testChannel(c.id)}
+                        >
+                          {testing === c.id ? t('form.checking') : t('ch.test')}
+                        </button>
+                      )}
                       {c.status !== 'ERROR' && (
                         <button
                           className="text-xs font-semibold text-brand"
@@ -200,6 +239,14 @@ export default function ChannelsPage() {
                     </>
                   )}
                 </div>
+                {testResults[c.id] && (
+                  <p
+                    role="status"
+                    className={`w-full text-xs ${testResults[c.id].ok ? 'text-emerald-700' : 'text-danger-ink'}`}
+                  >
+                    {testResults[c.id].ok ? t('ch.testOk') : testResults[c.id].message}
+                  </p>
+                )}
                 {reconnecting === c.id && (
                   <ReconnectForm
                     provider={c.provider}
