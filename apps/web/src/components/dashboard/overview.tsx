@@ -10,9 +10,18 @@ import {
   Wand2,
 } from 'lucide-react';
 import Link from 'next/link';
-import { AiStatus, CONTENT_KINDS, ContentSummary, LANG_LABELS, SourceSummary } from '@/lib/api';
+import {
+  AiStatus,
+  Channel,
+  CONTENT_KINDS,
+  ContentSummary,
+  LANG_LABELS,
+  PublishJob,
+  SourceSummary,
+} from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
+import { publishProblems } from '@/lib/publish-problems';
 import { SeoNext } from './seo-next';
 import { KindBadge, StatCard, StatusDot, StepItem } from './widgets';
 
@@ -21,6 +30,9 @@ export interface OverviewData {
   content: ContentSummary[];
   ai: AiStatus | null;
   hasBrandKit: boolean;
+  /** Where posts are published, and what happened to them. Empty for roles that cannot see them. */
+  channels: Channel[];
+  jobs: PublishJob[];
 }
 
 const KIND = Object.fromEntries(CONTENT_KINDS.map((k) => [k.id, k]));
@@ -60,13 +72,27 @@ export function Overview({
   guest?: boolean;
 }) {
   const t = useT();
-  const { sources, content, ai, hasBrandKit } = data;
+  const { sources, content, ai, hasBrandKit, channels, jobs } = data;
   const ready = sources.filter((s) => s.status === 'EXTRACTED');
   const needExtraction = sources.filter((s) => s.status !== 'EXTRACTED');
   const review = content.filter((c) => c.status === 'NEEDS_REVIEW');
   const recent = content.slice(0, 5);
 
+  const titles = new Map(content.map((c) => [c.id, c.title]));
   const attention = [
+    // Publishing problems come first: a post that did not go out is the most urgent thing here.
+    ...publishProblems(channels, jobs, (id) => titles.get(id)).map((p) => ({
+      key: p.key,
+      href: p.href,
+      title: p.title || t('ch.contentFallback'),
+      detail: p.detail ?? (p.kind === 'channel' ? t('ch.loginStopped') : t('dash.publishFailed')),
+      chip: (
+        <span className="chip-warn">
+          {p.kind === 'channel' ? t('ch.status.ERROR') : t('dash.publishFailed')}
+        </span>
+      ),
+      icon: <AlertTriangle size={18} className="text-danger" aria-hidden />,
+    })),
     ...review.map((c) => ({
       key: `c-${c.id}`,
       href: `/studio/${c.id}`,
@@ -85,7 +111,7 @@ export function Overview({
       chip: <span className="chip-draft">{t('status.needsExtraction')}</span>,
       icon: <FileText size={18} className="text-muted" aria-hidden />,
     })),
-  ].slice(0, 6);
+  ].slice(0, 8);
 
   const steps = [
     {

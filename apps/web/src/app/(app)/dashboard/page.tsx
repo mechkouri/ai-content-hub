@@ -3,11 +3,26 @@
 import { useEffect, useState } from 'react';
 import { GuestHome } from '@/components/dashboard/guest-home';
 import { Overview, OverviewData, nameFromEmail } from '@/components/dashboard/overview';
-import { AiStatus, apiFetch, BrandKit, ContentSummary, SourceSummary } from '@/lib/api';
+import {
+  AiStatus,
+  apiFetch,
+  BrandKit,
+  Channel,
+  ContentSummary,
+  PublishJob,
+  SourceSummary,
+} from '@/lib/api';
 import { useApp } from '@/lib/app-context';
 import { useT } from '@/lib/i18n';
 
-const EMPTY: OverviewData = { sources: [], content: [], ai: null, hasBrandKit: false };
+const EMPTY: OverviewData = {
+  sources: [],
+  content: [],
+  ai: null,
+  hasBrandKit: false,
+  channels: [],
+  jobs: [],
+};
 
 export default function Dashboard() {
   const { currentOrgId, memberships, user } = useApp();
@@ -27,13 +42,17 @@ export default function Dashboard() {
       apiFetch<ContentSummary[]>(`${base}/content`),
       apiFetch<AiStatus>(`${base}/ai/status`),
       apiFetch<BrandKit>(`${base}/brand-kits/active`),
-    ]).then(([sources, content, ai, brand]) => {
+      apiFetch<Channel[]>(`${base}/channels`),
+      apiFetch<PublishJob[]>(`${base}/publishing/jobs`),
+    ]).then(([sources, content, ai, brand, channels, jobs]) => {
       if (!live) return;
       setData({
         sources: sources.status === 'fulfilled' ? sources.value : [],
         content: content.status === 'fulfilled' ? content.value : [],
         ai: ai.status === 'fulfilled' ? ai.value : null,
         hasBrandKit: brand.status === 'fulfilled',
+        channels: channels.status === 'fulfilled' ? channels.value : [],
+        jobs: jobs.status === 'fulfilled' ? jobs.value : [],
       });
     });
     return () => {
