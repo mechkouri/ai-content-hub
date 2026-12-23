@@ -177,6 +177,7 @@ describe('messages carry the numbers a translation needs', () => {
             '0.4',
             '2.5',
             '300',
+            '6',
             '80',
             '125',
           ].includes(num)

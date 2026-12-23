@@ -1834,6 +1834,8 @@ export const en = {
     'The keyword makes up {density}% of the text, {count} time(s) (aim for 0.4% to 2.5%; more reads as keyword stuffing).',
   'seo.sentence-length':
     'Sentences average {avg} words, {long} over 35 words (aim for an average under 22).',
+  'seo.choppy-text':
+    '{n}% of the sentences have 6 words or fewer (aim for {max}% or less). A run of tiny sentences is hard to read: join related ideas into one sentence.',
   'seo.paragraph-length':
     'The longest paragraph has {n} words (aim for 160 or fewer, split long blocks).',
   'seo.heading-length': '{n} heading(s) over 70 characters (aim for none).',
@@ -3857,6 +3859,8 @@ export const fr: Messages = {
     'Le mot-clé représente {density} % du texte, {count} fois (visez 0,4 % à 2,5 % ; au-delà, c’est du bourrage de mots-clés).',
   'seo.sentence-length':
     'Les phrases font {avg} mots en moyenne, dont {long} de plus de 35 mots (visez une moyenne sous 22).',
+  'seo.choppy-text':
+    '{n} % des phrases ont 6 mots ou moins (visez {max} % ou moins). Une suite de toutes petites phrases se lit mal : réunissez les idées proches en une seule phrase.',
   'seo.paragraph-length':
     'Le plus long paragraphe fait {n} mots (visez 160 au maximum, découpez les longs blocs).',
   'seo.heading-length': '{n} intertitre(s) de plus de 70 caractères (visez zéro).',
@@ -5787,6 +5791,8 @@ export const ar: Messages = {
     'تمثل الكلمة المفتاحية {density}% من النص، بتكرار {count} (الأفضل من 0.4% إلى 2.5%؛ أكثر من ذلك يُعد حشوًا).',
   'seo.sentence-length':
     'متوسط طول الجملة {avg} كلمة، منها {long} تتجاوز 35 كلمة (الأفضل متوسط أقل من 22).',
+  'seo.choppy-text':
+    '{n}٪ من الجمل تضم 6 كلمات أو أقل (الأفضل {max}٪ أو أقل). توالي الجمل القصيرة جدًا يصعّب القراءة: اجمع الأفكار المتقاربة في جملة واحدة.',
   'seo.paragraph-length': 'أطول فقرة تضم {n} كلمة (الأفضل 160 كلمة أو أقل، قسّم الكتل الطويلة).',
   'seo.heading-length': '{n} عنوان يتجاوز 70 حرفًا (الأفضل ألا يوجد أي منها).',
   'seo.removeRepeats': 'حذف التكرار',

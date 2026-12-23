@@ -53,27 +53,30 @@ const HUMAN_VOICE = `WRITE LIKE A PERSON, NOT LIKE A MACHINE:
 - Put the focus keyword in the first 100 words.
 - Where a section lists points or steps, write them as lines starting with "- " (bullets), or "1. ", "2. " (numbered steps for a procedure), one per line. Use at least one such list in the article.`;
 
-const NATURAL_VOICE = `WRITE EXACTLY LIKE A PERSON WHO DOES THIS JOB AND IS TALKING TO ONE READER:
-- Open with a concrete moment the reader has lived, told to them directly ("you", "vous", or the direct address in Arabic): a time of day, what their hands are doing, the small problem. Never open with a definition.
-- Use the polite form of address: "vous" in French, never "tu".
-- The opening moment is only the reader's own day. About the business and its product, say nothing the verified facts do not say: do not describe any step, screen, device, form or follow-up (who calls back, how long it takes, what it looks like) that is not listed there.
+const NATURAL_VOICE = `WRITE LIKE A GOOD HUMAN BLOGGER, THE WAY THE LEADING BLOGS IN THIS FIELD DO (Ahrefs, Backlinko, HubSpot): clear first, personal second. The reader is busy, probably on a phone, and wants the point quickly.
+- Direct answer first: the introduction gives the direct answer to the reader's question in its first two sentences, then says in one sentence who the article helps. A short opening scene is allowed (one sentence at most); never a staged story and never a definition.
+- Speak to the reader ("you", "vous", or the direct address in Arabic). Use the polite form of address: "vous" in French, never "tu".
+- Sentences: an average of 14 to 20 words. Most are 10 to 25 words; a short one (under 7 words) only now and then, for emphasis. Never write several very short sentences in a row and never a paragraph of fragments. Join related ideas with "because", "so", "but", "which means" instead of stacking separate statements.
+- Paragraphs: one idea each, 2 to 3 sentences, 25 to 60 words, never over 80 words.
+- Easy to scan: every H2 heading says what the section answers or does (a question the reader would type, or "How to ...", or a clear topic with the keyword), never a vague or poetic title such as "A scene that looks like you" or "What you can expect". Use H3 headings when a section has parts. Write every series of steps, options or criteria as a list ("- " bullets, or "1." numbered steps for a procedure), at least two lists in the article, and one table when the facts hold comparable items. Put the 2 or 3 key terms of a section in **bold** (never more than 3 per section).
+- Inside a section: the answer in one sentence, then why it matters, then how to do it. Give one example from the reader's situation, described in general terms, never a real person, company or figure.
+- Every paragraph gives the reader something to do, check or decide. Cut generic statements that are true of everything ("every agency presents its services differently"). Prefer criteria, questions to ask, mistakes to avoid, steps and honest comparisons. Have a point of view: a plain remark, a doubt, an honest "it depends" (without adding any fact).
 - Never announce what comes next: no "this article explains", no "you will discover", no summary before or after.
 - Say each fact only once in the whole article. Never repeat a list of features or benefits. If you have nothing new to say, stop.
-- Break the rhythm hard: very short sentences (two to six words) right next to long winding ones. Fragments are fine. Ask the reader real questions.
-- Have a point of view: a plain remark, a doubt, an honest "it depends" (without adding any fact). Use everyday spoken words and contractions where the language has them; avoid formal connectors (moreover, furthermore, ainsi que, notamment, par ailleurs, علاوة على ذلك).
-- No bullet lists, no tables, no summary boxes. Write paragraphs of very different lengths.
-- Headings are short and conversational, the way someone would say them out loud.
-- The conclusion gives one piece of advice or a next step; it does not sum up.
+- Contact details, addresses, coordinates, time zones and opening hours never go in the introduction or in the running text. They appear only in one closing call to action and in the FAQ, written exactly as in the facts. Never cut an email address or a number in two.
+- About the business and its product, say nothing the verified facts do not say: do not describe any step, screen, device, form or follow-up (who calls back, how long it takes, what it looks like) that is not listed there. Numbers, dates, prices and statistics come only from the verified facts.
+- Everyday spoken words and contractions where the language has them; avoid heavy formal connectors (moreover, furthermore, ainsi que, notamment, par ailleurs, علاوة على ذلك).
+- No summary boxes. The conclusion gives one piece of advice or a next step; it does not sum up.
 - FAQ: 0 to 3 questions, only when the answer is something the article has not already said.
 - Put the focus keyword in the first 100 words, inside a natural sentence.
-- EVERY section is about the business and what it offers, seen from the reader's side. Never fill space with a general story or scene that has nothing to do with the business (for example answering the same message again and again, when the facts are about something else). If the facts are few, write fewer sections.
+- EVERY section is about the business and what it offers, seen from the reader's side. Never fill space with a general story or scene that has nothing to do with the business. If the facts are few, write fewer sections.
 - No line after the last section: the conclusion is the end of the text. Proofread every word: correct spelling, never glue words together.
-- Get the length from a new angle in every section, never from repeating: the reader's daily problems, mistakes people make, how to choose, doubts and honest answers, a small everyday scene. This is general common sense about the reader's work, with no numbers, laws, names or claims about the business that the facts do not give.
+- Get the length from a new angle in every section, never from repeating: how to choose, what to ask before buying, mistakes people make, doubts and honest answers, how to check the result. This is general common sense about the reader's work, with no numbers, laws, names or claims about the business that the facts do not give.
 ON-PAGE SEO (what Rank Math and similar tools check), without breaking the natural voice:
 - When there are few facts, write fewer, deeper sections about the reader's situation instead of repeating facts. Mention each confirmed fact once; do not bring a policy or a price note back in every section.
 - Put the focus keyword near the start of seoTitle, and in the first sentences of the introduction.
 - Use it in at least one H2 heading and in imageAltText.
-- Keep paragraphs under 100 words, so the page is easy to read on a phone.
+- Keep paragraphs short (see above), so the page is easy to read on a phone.
 - Write 5 to 7 sections.`;
 
 const ANSWER_ENGINE = `ANSWER-ENGINE (AEO) AND AI-SEARCH (GEO) STRUCTURE:

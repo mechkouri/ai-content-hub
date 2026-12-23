@@ -391,6 +391,19 @@ export function seoChecks(
     ),
   );
 
+  // Leading blogs keep under 5% of sentences this short. A run of tiny sentences reads as choppy and robotic.
+  if (lens.length >= 8) {
+    const tiny = Math.round((lens.filter((n) => n <= 6).length / lens.length) * 100);
+    checks.push(
+      make(
+        'choppy-text',
+        tiny <= 20,
+        `${tiny}% of the sentences have 6 words or fewer (aim for 20% or less). A run of tiny sentences is hard to read: join related ideas into one sentence.`,
+        { n: tiny, max: 20 },
+      ),
+    );
+  }
+
   // A FAQ answer is meant to stand alone, so it may restate a fact from the text.
   const fullText = sent.join(' ');
   if (sent.length >= 5 && arabicShare(fullText) < 0.3) {

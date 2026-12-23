@@ -48,6 +48,7 @@ const GROUPS: { id: 'basic' | 'additional' | 'title' | 'content' | 'geo'; ids: s
     id: 'content',
     ids: [
       'sentence-length',
+      'choppy-text',
       'paragraph-length',
       'intro-length',
       'transition-words',

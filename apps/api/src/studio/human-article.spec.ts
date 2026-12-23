@@ -126,10 +126,29 @@ describe('writing an article like a person', () => {
 describe('the natural voice, for text that reads as written by a person', () => {
   const natural = () => article({ voice: 'natural' }).prompt;
 
-  it('starts from a real moment and never announces what comes next', () => {
-    expect(natural()).toMatch(/concrete moment/i);
+  it('writes clear text like the leading blogs: the answer first, sentences of a normal length', () => {
+    expect(natural()).toMatch(/direct answer/i);
+    expect(natural()).toMatch(/average of 14 to 20 words/i);
+    expect(natural()).toMatch(/never write several very short sentences in a row/i);
     expect(natural()).toMatch(/never announce/i);
-    expect(natural()).toMatch(/very short sentences/i);
+    expect(natural()).not.toMatch(/fragments are fine/i);
+    expect(natural()).not.toMatch(/break the rhythm hard/i);
+    expect(natural()).not.toMatch(/two to six words/i);
+  });
+
+  it('keeps paragraphs short and easy to scan, with clear headings, lists and bold key words', () => {
+    expect(natural()).toMatch(/2 to 3 sentences/i);
+    expect(natural()).toMatch(/never over 80 words/i);
+    expect(natural()).toMatch(/what the section answers/i);
+    expect(natural()).toMatch(/at least two lists/i);
+    expect(natural()).toMatch(/\*\*bold\*\*/i);
+    expect(natural()).toMatch(/one table/i);
+  });
+
+  it('gives each paragraph something to do, check or decide, and keeps contact details out of the text', () => {
+    expect(natural()).toMatch(/something to do, check or decide/i);
+    expect(natural()).toMatch(/contact details.*never go in the introduction/i);
+    expect(natural()).toMatch(/coordinates/i);
   });
 
   it('is a full-length article that grows by new angles, not by repeating', () => {
@@ -143,13 +162,12 @@ describe('the natural voice, for text that reads as written by a person', () => 
     expect(natural()).toMatch(/first sentences of the introduction/i);
     expect(natural()).toMatch(/at least one H2 heading/i);
     expect(natural()).toMatch(/imageAltText/);
-    expect(natural()).toMatch(/under 100 words/i);
   });
 
-  it('leaves out the repetitive blocks that read as machine-made', () => {
+  it('leaves out the repeated summary boxes, which read as machine-made', () => {
     expect(natural()).not.toContain('starts with "> "');
-    expect(natural()).not.toContain('| --- | --- |');
-    expect(natural()).not.toMatch(/at least one such list/i);
+    expect(natural()).toMatch(/no summary boxes/i);
+    expect(natural()).not.toMatch(/no bullet lists/i);
   });
 
   it('keeps the facts, keyword and link rules', () => {

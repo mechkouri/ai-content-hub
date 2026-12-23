@@ -100,3 +100,47 @@ describe('a short introduction', () => {
     expect(run(long)['intro-length'].params).toEqual({ n: 130, max: 120 });
   });
 });
+
+describe('choppy text', () => {
+  // A paragraph from a published article that readers found hard to read: one tiny sentence after another.
+  const choppy =
+    "Vous ouvrez Google. Vous tapez votre métier. Vous voyez d'autres noms. Le vôtre n'est pas là. Ce n'est pas une fatalité. Votre voisin apparaît. Vous restez invisible. Vous pouvez inverser la tendance.";
+  // The way the leading blogs write: one idea per sentence, ten to twenty-five words, a short one now and then.
+  const clear =
+    'Local SEO helps Google understand where your business is and what you offer, so it can show you to people who search nearby. ' +
+    'Start with your Google Business Profile, because it decides whether you appear on the map at all. ' +
+    'Then check that your name, address and phone number are written the same way everywhere. ' +
+    'That is the boring part. It is also the part most businesses get wrong.';
+  const longer = {
+    introduction:
+      'Local SEO helps people near you find your business, and this guide shows the few things that matter most.',
+    conclusion:
+      'Fix your profile first, then check your details everywhere, and only after that think about adding more pages.',
+  };
+  const withBody = (body: string) =>
+    base({
+      ...longer,
+      faq: [
+        {
+          question: 'Is it free?',
+          answer: 'Yes, creating and editing your Google profile costs nothing at all.',
+        },
+      ],
+      sections: [
+        { heading: 'One', body },
+        { heading: 'Two', body },
+      ],
+    });
+
+  it('fails when most sentences have six words or fewer', () => {
+    const c = run(withBody(choppy))['choppy-text'];
+    expect(c.ok).toBe(false);
+    expect(c.params?.n).toBeGreaterThan(80);
+  });
+
+  it('passes for text with a normal sentence length and an occasional short one', () => {
+    const c = run(withBody(clear))['choppy-text'];
+    expect(c.ok).toBe(true);
+    expect(c.params?.n).toBeLessThanOrEqual(25);
+  });
+});
