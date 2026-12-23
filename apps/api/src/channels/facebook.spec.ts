@@ -144,6 +144,48 @@ describe('Facebook publisher', () => {
     });
   });
 
+  describe('withdrawing', () => {
+    const run = (res: { status: number; json: any }) => {
+      const { fb, http } = make(async () => res);
+      return {
+        http,
+        done: fb.unpublish(channel(), { slug: '', language: 'en', externalId: '1234567890_555' }),
+      };
+    };
+
+    it('deletes the post from the Page', async () => {
+      const { http, done } = run(ok({ success: true }));
+      await done;
+      const [url, o] = http.mock.calls[0];
+      expect(url).toBe('https://graph.facebook.com/v21.0/1234567890_555');
+      expect(o?.method).toBe('DELETE');
+      expect(o?.headers?.Authorization).toBe(`Bearer ${TOKEN}`);
+    });
+
+    it('is fine when the post is already gone', async () => {
+      await run(graphErr(400, 100, 'Object does not exist')).done;
+      await run(graphErr(404, 803, 'gone')).done;
+    });
+
+    it('sorts failures into reconnect, retry later and never', async () => {
+      await expect(run(graphErr(401, 190)).done).rejects.toThrow(ChannelAuthError);
+      await expect(run(graphErr(400, 200, 'No permission')).done).rejects.toThrow(ChannelAuthError);
+      await expect(run({ status: 500, json: null }).done).rejects.not.toThrow(
+        PermanentPublishError,
+      );
+      await expect(run(graphErr(400, 1, 'Odd')).done).rejects.toThrow(PermanentPublishError);
+    });
+
+    it('needs the id of the post and a saved token, and never builds a strange address', async () => {
+      const { fb } = make(async () => ok({ success: true }));
+      const bad = (externalId: string | null, ch = channel()) =>
+        fb.unpublish(ch, { slug: '', language: 'en', externalId });
+      await expect(bad(null)).rejects.toThrow(PermanentPublishError);
+      await expect(bad('../me/accounts')).rejects.toThrow(PermanentPublishError);
+      await expect(bad('123_4', channel({ secret: null }))).rejects.toThrow(ChannelAuthError);
+    });
+  });
+
   describe('publishing', () => {
     it('posts text, with the link, to the Page feed', async () => {
       const { fb, http } = make(async () => ok({ id: '1234567890_555' }));

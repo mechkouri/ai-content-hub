@@ -168,6 +168,56 @@ export class FacebookPublisher implements Publisher {
     return { externalId: postId, url: `https://www.facebook.com/${postId}` };
   }
 
+  /** Deletes the post from the Page. A post that is already gone counts as removed. */
+  async unpublish(
+    channel: PublishChannel,
+    article: { slug: string; language: string; externalId: string | null },
+  ): Promise<void> {
+    const token = channel.secret?.accessToken;
+    if (!token) {
+      throw new ChannelAuthError('This channel has no saved access token. Reconnect it.');
+    }
+    if (!article.externalId || !/^[0-9_]+$/.test(article.externalId)) {
+      throw new PermanentPublishError('This post has no Facebook id, so it cannot be removed.');
+    }
+    let res: HttpResponse;
+    try {
+      res = await this.http(`${GRAPH}/${article.externalId}`, {
+        method: 'DELETE',
+        headers: authHeader(token),
+      });
+    } catch (e) {
+      if (e instanceof UnsafeUrlError)
+        throw new PermanentPublishError('Facebook cannot be reached from here.');
+      throw new Error(e instanceof FetchFailedError ? e.message : 'Facebook could not be reached.');
+    }
+    if (res.status >= 200 && res.status < 300 && res.json?.success === true) return;
+    const { code, message } = graphError(res);
+    // 100 with a missing object, or 404: the post is not there any more.
+    if (res.status === 404 || (res.status === 400 && code === 100)) return;
+    if (
+      res.status === 401 ||
+      code === 190 ||
+      code === 102 ||
+      code === 10 ||
+      (code !== undefined && code >= 200 && code < 300)
+    ) {
+      throw new ChannelAuthError(
+        `Facebook rejected the saved access token or its permissions${message ? ` (${message})` : ''}. Reconnect the channel with a new Page access token.`,
+      );
+    }
+    if (
+      res.status === 429 ||
+      res.status >= 500 ||
+      (code !== undefined && RATE_LIMIT_CODES.has(code))
+    ) {
+      throw new Error(`Facebook is not available right now (${res.status}).`);
+    }
+    throw new PermanentPublishError(
+      `Facebook refused to remove the post${message ? `: ${message}` : ` (${res.status})`}.`,
+    );
+  }
+
   /**
    * One request. Rate limits are always retryable. Any other uncertain failure of the request that
    * actually publishes is NOT retried: it may have gone through, and posting twice is worse than asking.

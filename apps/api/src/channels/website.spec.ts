@@ -265,6 +265,13 @@ describe('custom website channel', () => {
       await expect(run(500)).rejects.not.toThrow(PermanentPublishError);
     });
 
+    it('refuses without an address to remove', async () => {
+      const { site } = make(async () => ({ status: 200, json: {} }));
+      await expect(site.unpublish(channel(), { slug: '', language: 'fr' })).rejects.toThrow(
+        PermanentPublishError,
+      );
+    });
+
     it('refuses without a saved key', async () => {
       const { site } = make(async () => ({ status: 200, json: {} }));
       await expect(
