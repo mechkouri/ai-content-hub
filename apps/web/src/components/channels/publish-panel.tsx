@@ -31,6 +31,7 @@ export function PublishPanel({
   const [problems, setProblems] = useState<string[]>([]);
   const [advice, setAdvice] = useState<string[]>([]);
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [updated, setUpdated] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -93,12 +94,14 @@ export function PublishPanel({
     setBusy(false);
   }
 
-  async function act(jobId: string, action: 'cancel' | 'retry' | 'withdraw') {
+  async function act(jobId: string, action: 'cancel' | 'retry' | 'withdraw' | 'update') {
     setBusy(true);
     setError('');
+    setUpdated(false);
     try {
       await apiFetch(`${base}/publishing/jobs/${jobId}/${action}`, { method: 'POST' });
       setConfirming(null);
+      if (action === 'update') setUpdated(true);
       await load();
     } catch (e) {
       setError(describeError(e));
@@ -145,6 +148,16 @@ export function PublishPanel({
                         {t('common.cancel')}
                       </button>
                     )}
+                    {j.status === 'PUBLISHED' &&
+                      ['WEBSITE', 'WORDPRESS'].includes(ch?.provider ?? '') && (
+                        <button
+                          className="font-semibold text-brand"
+                          onClick={() => act(j.id, 'update')}
+                          disabled={busy}
+                        >
+                          {t('pub.update')}
+                        </button>
+                      )}
                     {j.status === 'PUBLISHED' &&
                       ['WEBSITE', 'WORDPRESS', 'FACEBOOK', 'LINKEDIN'].includes(
                         ch?.provider ?? '',
@@ -263,6 +276,11 @@ export function PublishPanel({
         <p className="text-xs text-muted">{t('pub.onlyPublishers')}</p>
       )}
 
+      {updated && (
+        <p role="status" className="text-xs font-semibold text-ok-ink">
+          {t('pub.updated')}
+        </p>
+      )}
       {error && (
         <div className="rounded-lg border border-red-200 bg-danger-soft p-2.5 text-xs text-danger-ink">
           <p className="font-semibold">{error}</p>

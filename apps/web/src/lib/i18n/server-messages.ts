@@ -230,6 +230,31 @@ const ENTRIES: readonly Entry[] = [
     'ليس لهذا المنشور معرّف في لينكدإن، لذا لا يمكن سحبه.',
   ],
   [
+    'Only published posts can be updated',
+    'Seules les publications en ligne peuvent être mises à jour',
+    'يمكن تحديث المنشورات المنشورة فقط',
+  ],
+  [
+    'Approve the content again before updating the post',
+    'Approuvez de nouveau le contenu avant de mettre à jour la publication',
+    'وافق على المحتوى مرة أخرى قبل تحديث المنشور',
+  ],
+  [
+    'This channel cannot update posts',
+    'Ce canal ne permet pas de mettre à jour des publications',
+    'لا تتيح هذه القناة تحديث المنشورات',
+  ],
+  [
+    'This post has no WordPress id, so it cannot be updated.',
+    'Cette publication n’a pas d’identifiant WordPress : elle ne peut pas être mise à jour.',
+    'ليس لهذا المنشور معرّف في ووردبريس، لذا لا يمكن تحديثه.',
+  ],
+  [
+    'The post no longer exists on your site. Withdraw it here, then publish it again.',
+    'La publication n’existe plus sur votre site. Retirez-la ici, puis publiez-la de nouveau.',
+    'المنشور لم يعد موجودًا في موقعك. اسحبه هنا ثم انشره مرة أخرى.',
+  ],
+  [
     'Only published posts can be withdrawn',
     'Seules les publications en ligne peuvent être retirées',
     'يمكن سحب المنشورات المنشورة فقط',

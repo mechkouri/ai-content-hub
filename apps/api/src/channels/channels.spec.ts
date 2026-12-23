@@ -905,6 +905,59 @@ describe('channels and publishing', () => {
       expect(jobs[0].status).toBe('CANCELLED');
     });
 
+    it('updates a published article on the site with the current text', async () => {
+      await publishOne();
+      const sent: any[] = [];
+      wpHttp = async (_u, opts) => {
+        sent.push(JSON.parse(opts.raw.data.toString('utf8')));
+        return {
+          status: 200,
+          json: { id: 'p1', url: 'https://site.example/fr/blog/open-day-atlas' },
+        };
+      };
+      pieces[0].content = { ...pieces[0].content, introduction: 'A brand new introduction.' };
+      const res = await jobAction(jobs[0].id, 'update').expect(201);
+      expect(res.body.status).toBe('PUBLISHED');
+      expect(sent[0]).toMatchObject({
+        event: 'article.publish',
+        update: true,
+        slug: 'open-day-atlas',
+      });
+      expect(sent[0].html).toContain('A brand new introduction.');
+      expect(jobs[0].payload.html).toContain('A brand new introduction.');
+    });
+
+    it('only updates published posts of approved content, for people who can publish', async () => {
+      await publishOne();
+      const id = jobs[0].id;
+      await jobAction(id, 'update', U_EDITOR).expect(403);
+      await jobAction(id, 'update', U_OTHER).expect(404);
+      pieces[0].approvalStatus = 'DRAFT';
+      await jobAction(id, 'update').expect(409);
+      pieces[0].approvalStatus = 'APPROVED';
+      jobs[0].status = 'QUEUED';
+      await jobAction(id, 'update').expect(409);
+    });
+
+    it('keeps the post as it is and says why when the site cannot take the update', async () => {
+      await publishOne();
+      const before = jobs[0].payload;
+      wpHttp = async () => ({ status: 500, json: null });
+      const res = await jobAction(jobs[0].id, 'update').expect(422);
+      expect(String(res.body.message)).toMatch(/not available right now/);
+      expect(jobs[0].status).toBe('PUBLISHED');
+      expect(jobs[0].payload).toBe(before);
+    });
+
+    it('refuses for channels that cannot update posts', async () => {
+      const ch = await makeChannel();
+      const p = piece();
+      await queue({ contentId: p.id, channelIds: [ch.id], when: 'now' }).expect(201);
+      await publishing.processDue();
+      const res = await jobAction(jobs[0].id, 'update').expect(409);
+      expect(String(res.body.message)).toMatch(/cannot update/);
+    });
+
     it('refuses for channels that cannot remove posts', async () => {
       const ch = await makeChannel();
       const p = piece();
