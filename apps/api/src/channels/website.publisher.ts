@@ -125,6 +125,27 @@ export class WebsitePublisher implements Publisher {
     media: PublishMedia[] = [],
     inline: PublishMedia[] = [],
   ): Promise<PublishResult> {
+    return this.sendArticle(channel, payload, media, inline, false);
+  }
+
+  /** Sends the article again so the site replaces its text. The address and publish date stay the same. */
+  async update(
+    channel: PublishChannel,
+    payload: PostPayload,
+    media: PublishMedia[] = [],
+    inline: PublishMedia[] = [],
+    _externalId?: string | null,
+  ): Promise<PublishResult> {
+    return this.sendArticle(channel, payload, media, inline, true);
+  }
+
+  private async sendArticle(
+    channel: PublishChannel,
+    payload: PostPayload,
+    media: PublishMedia[],
+    inline: PublishMedia[],
+    update: boolean,
+  ): Promise<PublishResult> {
     const cfg = channel.config as { endpointUrl?: string; publishAs?: string } | null;
     const key = channel.secret?.signingKey;
     if (!cfg?.endpointUrl || !key) {
@@ -155,14 +176,16 @@ export class WebsitePublisher implements Publisher {
       ...(cover ? [picture(cover, 'featured', 'featured')] : []),
       ...kept.map((m) => picture(m, m.assetId!.toLowerCase(), 'inline')),
     ];
+    // An update carries the text in its key: a retry of the same update repeats, a new edit is a new request.
     const idempotency = createHash('sha256')
-      .update(`${payload.slug}\n${payload.title}`)
+      .update(`${payload.slug}\n${payload.title}${update ? `\n${html}` : ''}`)
       .digest('hex');
     const res = await this.call(
       cfg.endpointUrl,
       key,
       {
         event: 'article.publish',
+        ...(update ? { update: true } : {}),
         status: cfg.publishAs === 'draft' ? 'draft' : 'publish',
         title: payload.title,
         slug: payload.slug,

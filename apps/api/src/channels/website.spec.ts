@@ -240,6 +240,59 @@ describe('custom website channel', () => {
     });
   });
 
+  describe('updating', () => {
+    it('sends the article again, marked as an update, and returns the link', async () => {
+      const { site, http } = make(async () => ({
+        status: 200,
+        json: { id: 42, url: 'https://media-elegant.example/fr/blog/open-day' },
+      }));
+      const r = await site.update(channel(), payload, [], [], '42');
+      expect(r).toEqual({
+        externalId: '42',
+        url: 'https://media-elegant.example/fr/blog/open-day',
+      });
+      const call = http.mock.calls[0];
+      expect(body(call)).toMatchObject({
+        event: 'article.publish',
+        update: true,
+        slug: 'open-day',
+        title: 'Open Day',
+        html: payload.html,
+      });
+      const h = call[1]?.headers as Record<string, string>;
+      expect(h['X-Hub-Signature']).toBe(
+        signBody(key, h['X-Hub-Timestamp'], (call[1] as any).raw.data.toString('utf8')),
+      );
+    });
+
+    it('uses a different idempotency key when the text changed, and the same one for a retry', async () => {
+      const keys: string[] = [];
+      const { site } = make(async (_u, o) => {
+        keys.push((o?.headers as Record<string, string>)['X-Hub-Idempotency-Key']);
+        return { status: 200, json: { id: 1 } };
+      });
+      await site.update(channel(), payload, [], [], '1');
+      await site.update(channel(), payload, [], [], '1');
+      await site.update(channel(), { ...payload, html: '<p>Changed</p>' }, [], [], '1');
+      expect(keys[0]).toBe(keys[1]);
+      expect(keys[2]).not.toBe(keys[0]);
+    });
+
+    it('sorts failures like publishing does', async () => {
+      const run = (status: number) =>
+        make(async () => ({ status, json: { message: 'No' } })).site.update(
+          channel(),
+          payload,
+          [],
+          [],
+          null,
+        );
+      await expect(run(401)).rejects.toThrow(ChannelAuthError);
+      await expect(run(422)).rejects.toThrow(PermanentPublishError);
+      await expect(run(500)).rejects.not.toThrow(PermanentPublishError);
+    });
+  });
+
   describe('withdrawing', () => {
     it('sends a signed request to take the article off the site', async () => {
       const { site, http } = make(async () => ({ status: 200, json: { ok: true } }));

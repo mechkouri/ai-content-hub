@@ -291,6 +291,52 @@ describe('WordPress publisher', () => {
     });
   });
 
+  describe('updating', () => {
+    it('changes the existing post by its id and returns its link', async () => {
+      const { wp, http } = make(async () => ({
+        status: 200,
+        json: { id: 42, link: `${site}/open-day/` },
+      }));
+      const r = await wp.update(channel(), { ...payload, html: '<p>New</p>' }, [], [], '42');
+      expect(r).toEqual({ externalId: '42', url: `${site}/open-day/` });
+      const [url, o] = http.mock.calls[0];
+      expect(url).toBe(`${site}/wp-json/wp/v2/posts/42`);
+      expect(o?.method).toBe('POST');
+      expect(o?.body).toEqual({
+        title: 'Open Day',
+        content: '<p>New</p>',
+        excerpt: 'Short',
+        slug: 'open-day',
+      });
+    });
+
+    it('does not change whether the post is published or a draft', async () => {
+      const { wp, http } = make(async () => ({ status: 200, json: { id: 42 } }));
+      await wp.update(channel(), payload, [], [], '42');
+      expect(JSON.stringify(http.mock.calls[0][1]?.body)).not.toContain('status');
+    });
+
+    it('says so when the post no longer exists, and needs its id', async () => {
+      const gone = make(async () => ({ status: 404, json: { message: 'Invalid post ID.' } }));
+      await expect(gone.wp.update(channel(), payload, [], [], '42')).rejects.toThrow(
+        /no longer exists/,
+      );
+      await expect(gone.wp.update(channel(), payload, [], [], null)).rejects.toThrow(
+        PermanentPublishError,
+      );
+      await expect(gone.wp.update(channel(), payload, [], [], '../users')).rejects.toThrow(
+        PermanentPublishError,
+      );
+    });
+
+    it('sorts other failures into reconnect and retry later', async () => {
+      const run = (status: number) =>
+        make(async () => ({ status, json: null })).wp.update(channel(), payload, [], [], '42');
+      await expect(run(401)).rejects.toThrow(ChannelAuthError);
+      await expect(run(500)).rejects.not.toThrow(PermanentPublishError);
+    });
+  });
+
   describe('withdrawing', () => {
     const run = (status: number) => {
       const { wp, http } = make(async () => ({ status, json: { message: 'x' } }));

@@ -204,6 +204,59 @@ export class PublishingService {
     return this.findJob(orgId, id);
   }
 
+  /** Sends the current text of an already published post to its channel, so the post there matches. */
+  async update(orgId: string, id: string) {
+    const job = await this.findJob(orgId, id);
+    if (job.status !== PublishStatus.PUBLISHED) {
+      throw new ConflictException('Only published posts can be updated');
+    }
+    const [piece, channel] = await Promise.all([
+      this.prisma.contentPiece.findFirst({ where: { id: job.contentId, organizationId: orgId } }),
+      this.prisma.channel.findFirst({ where: { id: job.channelId, organizationId: orgId } }),
+    ]);
+    if (!piece || piece.approvalStatus !== ApprovalStatus.APPROVED) {
+      throw new ConflictException('Approve the content again before updating the post');
+    }
+    const publisher = channel && this.publisherFor(channel.provider);
+    if (!channel || !publisher?.update) {
+      throw new ConflictException('This channel cannot update posts');
+    }
+    if (channel.status !== ChannelStatus.CONNECTED) {
+      throw new ConflictException(`The channel "${channel.name}" is not connected`);
+    }
+    const payload = renderPost(piece.kind, piece.title, piece.content, piece.language);
+    // The address of a published post is kept: changing it would break links people already have.
+    const sent = (job.payload ?? {}) as { slug?: unknown };
+    if (typeof sent.slug === 'string' && sent.slug) payload.slug = sent.slug;
+    let result;
+    try {
+      const secret = channel.credentials ? this.secrets.decrypt(channel.credentials) : null;
+      const media = await this.loadMedia(piece.id);
+      const inline = await this.loadInline(piece.organizationId, piece.kind, piece.content);
+      result = await publisher.update(
+        { id: channel.id, name: channel.name, config: channel.config, secret },
+        payload,
+        media,
+        inline,
+        job.externalId,
+      );
+      await this.prisma.publishJob.update({
+        where: { id: job.id },
+        data: {
+          payload: { ...payload, imageCount: media.length } as unknown as Prisma.InputJsonValue,
+          externalId: result.externalId,
+          externalUrl: result.url ?? job.externalUrl,
+          lastError: null,
+        },
+      });
+    } catch (e) {
+      throw new UnprocessableEntityException(
+        e instanceof Error ? e.message.slice(0, 300) : 'The post could not be updated.',
+      );
+    }
+    return this.findJob(orgId, id);
+  }
+
   /** Takes a published article off the connected site. The post can be published again afterwards. */
   async withdraw(orgId: string, id: string) {
     const job = await this.findJob(orgId, id);

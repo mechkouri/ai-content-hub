@@ -118,6 +118,12 @@ export class ChannelsController {
     return this.publishing.cancel(orgId, uuid(id));
   }
 
+  @Post('publishing/jobs/:id/update')
+  @RequirePermission('content:schedule')
+  updatePost(@Param('orgId') orgId: string, @Param('id') id: string) {
+    return this.publishing.update(orgId, uuid(id));
+  }
+
   @Post('publishing/jobs/:id/withdraw')
   @RequirePermission('content:schedule')
   withdraw(@Param('orgId') orgId: string, @Param('id') id: string) {

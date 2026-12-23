@@ -67,6 +67,14 @@ export interface Publisher {
     /** Pictures that sit inside the article text (websites place them in the page; networks ignore them). */
     inline?: PublishMedia[],
   ): Promise<PublishResult>;
+  /** Replaces the text of a post that is already published. Only providers that can edit a post have it. */
+  update?(
+    channel: PublishChannel,
+    payload: PostPayload,
+    media: PublishMedia[],
+    inline: PublishMedia[],
+    externalId: string | null,
+  ): Promise<PublishResult>;
   /** Takes a published article off the site. Only providers that can remove a post have it. */
   unpublish?(
     channel: PublishChannel,

@@ -190,6 +190,54 @@ export class WordPressPublisher implements Publisher {
     return { externalId: String(res.json.id), url: res.json.link ?? null };
   }
 
+  /** Changes the text of the existing post. Whether it is published or a draft is left as it is. */
+  async update(
+    channel: PublishChannel,
+    payload: PostPayload,
+    media: PublishMedia[] = [],
+    inline: PublishMedia[] = [],
+    externalId: string | null = null,
+  ): Promise<PublishResult> {
+    const cfg = channel.config as Partial<WpConfig> | null;
+    const secret = channel.secret;
+    if (!cfg?.siteUrl || !secret?.username || !secret.applicationPassword) {
+      throw new ChannelAuthError('This channel has no saved login. Reconnect it.');
+    }
+    if (!payload.html || !payload.slug) {
+      throw new PermanentPublishError('The article has no body or slug to publish.');
+    }
+    if (!externalId || !/^\d+$/.test(externalId)) {
+      throw new PermanentPublishError('This post has no WordPress id, so it cannot be updated.');
+    }
+    const headers = authHeader(secret.username, secret.applicationPassword);
+    const featured = media[0]
+      ? (await this.uploadPicture(cfg.siteUrl, headers, media[0])).id
+      : undefined;
+    const html = await this.placeInlinePictures(cfg.siteUrl, headers, payload.html, inline);
+    let res: HttpResponse;
+    try {
+      res = await this.call(`${cfg.siteUrl}/wp-json/wp/v2/posts/${externalId}`, {
+        method: 'POST',
+        headers,
+        body: {
+          title: payload.title,
+          content: html,
+          excerpt: payload.excerpt ?? '',
+          slug: payload.slug,
+          ...(featured ? { featured_media: featured } : {}),
+        },
+      });
+    } catch (e) {
+      if (e instanceof PermanentPublishError && /\(404\)/.test(e.message)) {
+        throw new PermanentPublishError(
+          'The post no longer exists on your site. Withdraw it here, then publish it again.',
+        );
+      }
+      throw e;
+    }
+    return { externalId, url: res.json?.link ?? null };
+  }
+
   /** Moves the post to the trash of the site. A post that is already gone counts as removed. */
   async unpublish(
     channel: PublishChannel,
