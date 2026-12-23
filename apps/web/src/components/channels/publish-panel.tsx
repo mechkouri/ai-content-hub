@@ -145,7 +145,9 @@ export function PublishPanel({
                       </button>
                     )}
                     {j.status === 'PUBLISHED' &&
-                      (ch?.provider === 'WEBSITE' || ch?.provider === 'WORDPRESS') && (
+                      ['WEBSITE', 'WORDPRESS', 'FACEBOOK', 'LINKEDIN'].includes(
+                        ch?.provider ?? '',
+                      ) && (
                         <>
                           {confirming === j.id ? (
                             <span className="flex flex-wrap items-center gap-2">

@@ -220,6 +220,16 @@ const ENTRIES: readonly Entry[] = [
     'ليس لهذا المنشور معرّف في ووردبريس، لذا لا يمكن سحبه.',
   ],
   [
+    'This post has no Facebook id, so it cannot be removed.',
+    'Cette publication n’a pas d’identifiant Facebook : elle ne peut pas être retirée.',
+    'ليس لهذا المنشور معرّف في فيسبوك، لذا لا يمكن سحبه.',
+  ],
+  [
+    'This post has no LinkedIn id, so it cannot be removed.',
+    'Cette publication n’a pas d’identifiant LinkedIn : elle ne peut pas être retirée.',
+    'ليس لهذا المنشور معرّف في لينكدإن، لذا لا يمكن سحبه.',
+  ],
+  [
     'Only published posts can be withdrawn',
     'Seules les publications en ligne peuvent être retirées',
     'يمكن سحب المنشورات المنشورة فقط',

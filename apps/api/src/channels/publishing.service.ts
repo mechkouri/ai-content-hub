@@ -218,15 +218,12 @@ export class PublishingService {
       throw new ConflictException('This channel cannot remove posts');
     }
     const sent = (job.payload ?? {}) as { slug?: unknown; language?: unknown };
-    if (typeof sent.slug !== 'string' || !sent.slug) {
-      throw new ConflictException('This post has no address to remove');
-    }
     try {
       const secret = channel.credentials ? this.secrets.decrypt(channel.credentials) : null;
       await publisher.unpublish(
         { id: channel.id, name: channel.name, config: channel.config, secret },
         {
-          slug: sent.slug,
+          slug: typeof sent.slug === 'string' ? sent.slug : '',
           language: typeof sent.language === 'string' ? sent.language : 'en',
           externalId: job.externalId,
         },

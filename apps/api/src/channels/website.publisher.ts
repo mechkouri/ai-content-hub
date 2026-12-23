@@ -191,6 +191,7 @@ export class WebsitePublisher implements Publisher {
     if (!cfg?.endpointUrl || !key) {
       throw new ChannelAuthError('This channel has no saved key. Reconnect it.');
     }
+    if (!article.slug) throw new PermanentPublishError('This post has no address to remove');
     let res: HttpResponse;
     try {
       res = await this.send(cfg.endpointUrl, key, {

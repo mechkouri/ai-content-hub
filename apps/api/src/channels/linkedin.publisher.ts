@@ -164,6 +164,44 @@ export class LinkedInPublisher implements Publisher {
     };
   }
 
+  /** Deletes the post from the profile. A post that is already gone counts as removed. */
+  async unpublish(
+    channel: PublishChannel,
+    article: { slug: string; language: string; externalId: string | null },
+  ): Promise<void> {
+    const token = channel.secret?.accessToken;
+    if (!token) {
+      throw new ChannelAuthError('This channel has no saved access token. Reconnect it.');
+    }
+    if (!article.externalId) {
+      throw new PermanentPublishError('This post has no LinkedIn id, so it cannot be removed.');
+    }
+    let res: HttpResponse;
+    try {
+      res = await this.http(`${API}/rest/posts/${encodeURIComponent(article.externalId)}`, {
+        method: 'DELETE',
+        headers: headersFor(token),
+      });
+    } catch (e) {
+      if (e instanceof UnsafeUrlError)
+        throw new PermanentPublishError('LinkedIn cannot be reached from here.');
+      throw new Error(e instanceof FetchFailedError ? e.message : 'LinkedIn could not be reached.');
+    }
+    if ((res.status >= 200 && res.status < 300) || res.status === 404) return;
+    const message = clean(res.json?.message);
+    if (res.status === 401 || res.status === 403) {
+      throw new ChannelAuthError(
+        `LinkedIn rejected the saved access token or its permissions${message ? ` (${message})` : ''}. Tokens last 60 days: reconnect the channel with a new one.`,
+      );
+    }
+    if (res.status === 429 || res.status >= 500) {
+      throw new Error(`LinkedIn is not available right now (${res.status}).`);
+    }
+    throw new PermanentPublishError(
+      `LinkedIn refused to remove the post${message ? `: ${message}` : ` (${res.status})`}.`,
+    );
+  }
+
   private async uploadImage(
     author: string,
     headers: Record<string, string>,

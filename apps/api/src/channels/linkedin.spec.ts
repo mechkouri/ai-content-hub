@@ -106,6 +106,44 @@ describe('LinkedIn publisher', () => {
     });
   });
 
+  describe('withdrawing', () => {
+    const urn = 'urn:li:share:123';
+    const run = (status: number, json: any = null) => {
+      const { li, http } = make(async () => ({ status, json }));
+      return { http, done: li.unpublish(channel(), { slug: '', language: 'en', externalId: urn }) };
+    };
+
+    it('deletes the post, with the id written safely into the address', async () => {
+      const { http, done } = run(204);
+      await done;
+      const [url, o] = http.mock.calls[0];
+      expect(url).toBe(`https://api.linkedin.com/rest/posts/${encodeURIComponent(urn)}`);
+      expect(o?.method).toBe('DELETE');
+      expect(o?.headers?.Authorization).toBe(`Bearer ${TOKEN}`);
+    });
+
+    it('is fine when the post is already gone', async () => {
+      await run(404, { message: 'Not found' }).done;
+    });
+
+    it('sorts failures into reconnect, retry later and never', async () => {
+      await expect(run(401).done).rejects.toThrow(ChannelAuthError);
+      await expect(run(429).done).rejects.not.toThrow(PermanentPublishError);
+      await expect(run(500).done).rejects.not.toThrow(PermanentPublishError);
+      await expect(run(400, { message: 'Bad' }).done).rejects.toThrow(PermanentPublishError);
+    });
+
+    it('needs the id of the post and a saved token', async () => {
+      const { li } = make(async () => ({ status: 204, json: null }));
+      await expect(
+        li.unpublish(channel(), { slug: '', language: 'en', externalId: null }),
+      ).rejects.toThrow(PermanentPublishError);
+      await expect(
+        li.unpublish(channel({ secret: null }), { slug: '', language: 'en', externalId: urn }),
+      ).rejects.toThrow(ChannelAuthError);
+    });
+  });
+
   describe('publishing', () => {
     it('posts text with the version headers, escaped text and hashtag template', async () => {
       const { li, http } = make(async () => created('urn:li:share:555'));
