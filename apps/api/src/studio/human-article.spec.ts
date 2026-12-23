@@ -170,6 +170,13 @@ describe('the natural voice, for text that reads as written by a person', () => 
     expect(natural()).not.toMatch(/no bullet lists/i);
   });
 
+  it('shows in the JSON shape that a section body may hold bullet lines, numbered steps, a table and bold', () => {
+    expect(natural()).toMatch(
+      /"body": string \(paragraphs.*"- " bullet lines.*table.*\*\*bold\*\*/s,
+    );
+    expect(article().prompt).not.toMatch(/"body": string \(paragraphs/);
+  });
+
   it('keeps the facts, keyword and link rules', () => {
     const { prompt, system } = article({ voice: 'natural' });
     expect(system).toMatch(/VERIFIED FACTS/);

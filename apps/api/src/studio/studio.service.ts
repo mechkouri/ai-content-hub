@@ -1,3 +1,4 @@
+import { removeContactNoise } from './contact-noise';
 import { removeRepeats } from './remove-repeats';
 import { z } from 'zod';
 import {
@@ -448,6 +449,8 @@ export class StudioService {
       content = await this.fewerRepeats(orgId, userId, content, options.primaryKeyword, language);
     // A fact said again in another section reads badly; the first mention stays.
     if (dto.kind === 'ARTICLE') content = removeRepeats(content as ArticleContent).article;
+    // Contact details and coordinates belong in the closing call to action and the FAQ, not in the running text.
+    if (dto.kind === 'ARTICLE') content = removeContactNoise(content as ArticleContent).article;
     const allowed = this.corpus(verified, org, brand, options, [...sourceUrls, ...internalUrls]);
     const warnings = this.assess(dto.kind, content, allowed);
     const usedFactIds = [

@@ -112,7 +112,11 @@ ${SOURCES_RULE}`,
     shape: `"content": {
   "seoTitle": string, "metaDescription": string, "slug": string, "h1": string, "excerpt": string (1-2 sentences),
   "introduction": string,
-  "sections": [ { "heading": string, "body": string, "subsections": [ { "heading": string, "body": string } ] (optional) } ],
+  "sections": [ { "heading": string, "body": ${
+    o.voice === 'natural'
+      ? 'string (paragraphs separated by a blank line; also "- " bullet lines or "1." numbered steps where a series is listed, a table when the facts compare items, and **bold** for the key terms)'
+      : 'string'
+  }, "subsections": [ { "heading": string, "body": string } ] (optional) } ],
   "conclusion": string,
   "faq": [ { "question": string, "answer": string } ],
   "internalLinkSuggestions": [ { "anchorText": string, "suggestedTopic": string } ],
