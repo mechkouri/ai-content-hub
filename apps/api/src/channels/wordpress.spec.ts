@@ -291,6 +291,48 @@ describe('WordPress publisher', () => {
     });
   });
 
+  describe('withdrawing', () => {
+    const run = (status: number) => {
+      const { wp, http } = make(async () => ({ status, json: { message: 'x' } }));
+      return {
+        http,
+        done: wp.unpublish(channel(), { slug: 'open-day', language: 'en', externalId: '42' }),
+      };
+    };
+
+    it('moves the post to the trash of the site', async () => {
+      const { http, done } = run(200);
+      await done;
+      const [url, o] = http.mock.calls[0];
+      expect(url).toBe(`${site}/wp-json/wp/v2/posts/42`);
+      expect(o?.method).toBe('DELETE');
+      expect(o?.headers?.Authorization).toMatch(/^Basic /);
+    });
+
+    it('is fine when the post is already gone', async () => {
+      await run(404).done;
+    });
+
+    it('sorts failures into reconnect, retry later and never', async () => {
+      await expect(run(401).done).rejects.toThrow(ChannelAuthError);
+      await expect(run(500).done).rejects.not.toThrow(PermanentPublishError);
+      await expect(run(400).done).rejects.toThrow(PermanentPublishError);
+    });
+
+    it('needs the id of the post and a saved login', async () => {
+      const { wp } = make(async () => ({ status: 200, json: {} }));
+      await expect(
+        wp.unpublish(channel(), { slug: 'a', language: 'en', externalId: null }),
+      ).rejects.toThrow(PermanentPublishError);
+      await expect(
+        wp.unpublish(channel({ secret: null }), { slug: 'a', language: 'en', externalId: '42' }),
+      ).rejects.toThrow(ChannelAuthError);
+      await expect(
+        wp.unpublish(channel(), { slug: 'a', language: 'en', externalId: '../users' }),
+      ).rejects.toThrow(PermanentPublishError);
+    });
+  });
+
   describe('publishing', () => {
     it('creates the post with the article HTML, slug, excerpt and status', async () => {
       const { wp, http } = make(async (url, o) =>

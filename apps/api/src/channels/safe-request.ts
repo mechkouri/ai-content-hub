@@ -19,7 +19,7 @@ export interface HttpResponse {
 }
 
 export interface HttpOptions {
-  method?: 'GET' | 'POST' | 'PUT';
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   headers?: Record<string, string>;
   /** JSON body. Ignored when `raw` is set. */
   body?: unknown;

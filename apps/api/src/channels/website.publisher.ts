@@ -184,7 +184,7 @@ export class WebsitePublisher implements Publisher {
   /** Asks the site to remove an article. Safe to repeat: a site that no longer has it still answers "ok". */
   async unpublish(
     channel: PublishChannel,
-    article: { slug: string; language: string },
+    article: { slug: string; language: string; externalId?: string | null },
   ): Promise<void> {
     const cfg = channel.config as { endpointUrl?: string } | null;
     const key = channel.secret?.signingKey;

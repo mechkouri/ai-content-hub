@@ -870,6 +870,41 @@ describe('channels and publishing', () => {
       expect(jobs[0].status).toBe('PUBLISHED');
     });
 
+    it('removes the post from WordPress by its id', async () => {
+      wpHttp = async () => ({
+        status: 200,
+        json: { id: 3, name: 'Jane', capabilities: { publish_posts: true } },
+      });
+      const ch = (
+        await request(app.getHttpServer())
+          .post(`${base}/channels`)
+          .set('Authorization', as(U_ADMIN))
+          .send({
+            provider: 'WORDPRESS',
+            name: 'WP',
+            siteUrl: 'https://wp.example',
+            username: 'editor',
+            applicationPassword: 'abcd efgh ijkl mnop',
+          })
+      ).body;
+      wpHttp = async (_u, opts) =>
+        opts?.method === 'POST'
+          ? { status: 201, json: { id: 77, link: 'https://wp.example/open-day-atlas/' } }
+          : { status: 200, json: [] };
+      const art = article();
+      await queue({ contentId: art.id, channelIds: [ch.id], when: 'now' }).expect(201);
+      await publishing.processDue();
+      const seen: any[] = [];
+      wpHttp = async (u, opts) => {
+        seen.push({ u, opts });
+        return { status: 200, json: { id: 77 } };
+      };
+      await jobAction(jobs[0].id, 'withdraw').expect(201);
+      expect(seen[0].u).toBe('https://wp.example/wp-json/wp/v2/posts/77');
+      expect(seen[0].opts.method).toBe('DELETE');
+      expect(jobs[0].status).toBe('CANCELLED');
+    });
+
     it('refuses for channels that cannot remove posts', async () => {
       const ch = await makeChannel();
       const p = piece();

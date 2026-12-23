@@ -225,7 +225,11 @@ export class PublishingService {
       const secret = channel.credentials ? this.secrets.decrypt(channel.credentials) : null;
       await publisher.unpublish(
         { id: channel.id, name: channel.name, config: channel.config, secret },
-        { slug: sent.slug, language: typeof sent.language === 'string' ? sent.language : 'en' },
+        {
+          slug: sent.slug,
+          language: typeof sent.language === 'string' ? sent.language : 'en',
+          externalId: job.externalId,
+        },
       );
     } catch (e) {
       throw new UnprocessableEntityException(
