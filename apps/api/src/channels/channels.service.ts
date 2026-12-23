@@ -126,6 +126,33 @@ export class ChannelsService {
     return toPublic(updated);
   }
 
+  /**
+   * Checks the saved login again, the same way it was checked when connecting, so a changed key or an
+   * expired token shows up before a post fails. Reads only: nothing is saved, and the login is never returned.
+   */
+  async test(orgId: string, id: string): Promise<{ ok: true } | { ok: false; message: string }> {
+    const channel = await this.findRaw(orgId, id);
+    const publisher = this.publishers.find((p) => p.provider === channel.provider);
+    if (!publisher?.prepare || !publisher.reconnectInput) return { ok: true };
+    let saved: Record<string, string>;
+    try {
+      saved = channel.credentials ? this.secrets.decrypt(channel.credentials) : {};
+    } catch {
+      return { ok: false, message: 'The saved login cannot be read. Reconnect the channel.' };
+    }
+    try {
+      await publisher.prepare(
+        publisher.reconnectInput((channel.config ?? {}) as Record<string, unknown>, saved),
+      );
+      return { ok: true };
+    } catch (e) {
+      if (e instanceof UnprocessableEntityException) {
+        return { ok: false, message: String(e.message) };
+      }
+      return { ok: false, message: 'The check could not be completed. Try again in a moment.' };
+    }
+  }
+
   async update(
     orgId: string,
     id: string,
