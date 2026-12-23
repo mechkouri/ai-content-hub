@@ -22,6 +22,7 @@ import {
 import { useApp } from '@/lib/app-context';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
+import { isWithdrawn } from '@/lib/job-state';
 import { postLink } from '@/lib/post-link';
 import { translateServerMessage } from '@/lib/i18n/server-messages';
 
@@ -357,12 +358,12 @@ export default function ChannelsPage() {
                     >
                       {piece?.title ?? j.payload?.title ?? t('ch.contentFallback')}
                     </Link>
-                    <JobBadge status={j.status} />
+                    <JobBadge status={j.status} withdrawn={isWithdrawn(j)} />
                   </div>
                   <p className="text-xs text-slate-400">
                     {ch?.name ?? t('ch.removedChannel')} · {jobWhen(j, t, dateLocale)}
                   </p>
-                  {j.lastError && j.status !== 'PUBLISHED' && (
+                  {j.lastError && j.status !== 'PUBLISHED' && !isWithdrawn(j) && (
                     <p className="text-xs text-danger-ink">{j.lastError}</p>
                   )}
                   {j.status === 'PUBLISHED' && postLink(j.externalUrl) && (

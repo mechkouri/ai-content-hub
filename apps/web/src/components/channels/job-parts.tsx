@@ -4,7 +4,7 @@ import { PublishJob, PublishStatus } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
 
-export function JobBadge({ status }: { status: PublishStatus }) {
+export function JobBadge({ status, withdrawn }: { status: PublishStatus; withdrawn?: boolean }) {
   const t = useT();
   const cls =
     status === 'PUBLISHED'
@@ -14,7 +14,7 @@ export function JobBadge({ status }: { status: PublishStatus }) {
         : status === 'QUEUED' || status === 'PUBLISHING'
           ? 'chip-info'
           : 'chip-draft';
-  return <span className={cls}>{t(`job.${status}`)}</span>;
+  return <span className={cls}>{withdrawn ? t('job.WITHDRAWN') : t(`job.${status}`)}</span>;
 }
 
 /** One line saying what happened or will happen to a post. */
