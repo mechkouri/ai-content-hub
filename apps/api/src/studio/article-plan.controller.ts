@@ -34,6 +34,8 @@ export const planInput = z.object({
         sourceId: z.string().uuid().optional(),
         /** Posts announcing the article, written right after it. */
         social: z.array(z.enum(SOCIAL_KINDS)).max(3).optional(),
+        /** Check the article and approve it when it passes. */
+        autoApprove: z.boolean().optional(),
         date: z
           .string()
           .regex(/^\d{4}-\d{2}-\d{2}$/)
