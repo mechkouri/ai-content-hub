@@ -16,7 +16,7 @@ import { SiteReport } from '@/components/seo/site-report';
 import { Strategies } from '@/components/seo/strategies';
 import { ContentCalendar } from '@/components/seo/content-calendar';
 import { briefLink } from '@/lib/seo-brief';
-import { addIdeas, nextBlog } from '@/lib/next-blog';
+import { addIdeas } from '@/lib/next-blog';
 import { StatusBadge } from '@/components/studio/status-badge';
 import {
   fullAddress,
@@ -247,7 +247,6 @@ export default function SeoPlanPage() {
   const intent = (i: string) => t(`strat.intent.${i}` as MessageKey);
   const planned = (plan?.articles ?? []).map((a) => ({ ...a, done: writtenArticle(a, articles) }));
   const doneCount = planned.filter((a) => a.done).length;
-  const next = nextBlog(planned, (a) => a.done);
 
   return (
     <div className="space-y-5">
@@ -612,11 +611,6 @@ export default function SeoPlanPage() {
                       <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">
                         {intent(a.intent)}
                       </span>
-                      {next && a.title === next.title && (
-                        <span className="rounded-full bg-brand px-2 py-0.5 text-white">
-                          {t('blogPlan.next')}
-                        </span>
-                      )}
                       {a.done && <StatusBadge status={a.done.status} />}
                       {a.covered && !a.done && (
                         <span className="rounded-full bg-green-100 px-2 py-0.5 text-green-800">

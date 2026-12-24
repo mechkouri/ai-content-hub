@@ -1114,7 +1114,6 @@ export const en = {
   'seoTab.plan': 'Plan',
   'seoTab.blogs': 'Your blog plan',
   'blogPlan.title': 'Your blog plan',
-  'blogPlan.next': 'Next',
   'blogPlan.empty': 'Make your plan first (Plan tab). Your blog ideas will appear here.',
   'seoTab.calendar': 'Calendar',
   'gsc.fix': 'Fix it',
@@ -3140,7 +3139,6 @@ export const fr: Messages = {
   'seoTab.plan': 'Plan',
   'seoTab.blogs': 'Votre plan de blog',
   'blogPlan.title': 'Votre plan de blog',
-  'blogPlan.next': 'Suivant',
   'blogPlan.empty':
     'Faites d’abord votre plan (onglet Plan). Vos idées d’articles apparaîtront ici.',
   'seoTab.calendar': 'Calendrier',
@@ -5131,7 +5129,6 @@ export const ar: Messages = {
   'seoTab.plan': 'الخطة',
   'seoTab.blogs': 'خطة مدونتك',
   'blogPlan.title': 'خطة مدونتك',
-  'blogPlan.next': 'التالي',
   'blogPlan.empty': 'أنشئ خطتك أولًا (تبويب الخطة). ستظهر أفكار مقالاتك هنا.',
   'seoTab.calendar': 'التقويم',
   'gsc.fix': 'أصلحه',
