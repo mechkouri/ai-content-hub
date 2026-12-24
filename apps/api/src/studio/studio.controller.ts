@@ -92,6 +92,18 @@ export class StudioController {
     return this.studio.answerBoxes(orgId, req.user.id, uuid(id), content);
   }
 
+  @Post(':id/clearer')
+  @RequirePermission('ai:use')
+  clearer(
+    @Param('orgId') orgId: string,
+    @Param('id') id: string,
+    @Req() req: AuthenticatedRequest,
+    @Body() body: unknown,
+  ) {
+    const { content } = parseBody(updateSchema, body);
+    return this.studio.clearer(orgId, req.user.id, uuid(id), content);
+  }
+
   @Post(':id/summary-table')
   @RequirePermission('ai:use')
   summaryTable(

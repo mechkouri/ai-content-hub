@@ -32,6 +32,11 @@ const ENTRIES: readonly Entry[] = [
     'Les encadrés réponse sont réservés aux articles.',
     'مربعات الإجابة للمقالات فقط.',
   ],
+  [
+    'Clearer text is for articles.',
+    'La réécriture plus claire est réservée aux articles.',
+    'إعادة الكتابة الأوضح للمقالات فقط.',
+  ],
   ['Tables are for articles.', 'Les tableaux sont réservés aux articles.', 'الجداول للمقالات فقط.'],
   ['That is not a web link.', 'Ce n’est pas un lien web.', 'هذا ليس رابط ويب.'],
   ['Document not found', 'Document introuvable', 'المستند غير موجود'],

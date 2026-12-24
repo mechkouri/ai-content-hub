@@ -1,5 +1,6 @@
-/** The one-click improvements, in the order that suits them: boxes come last so they stay at the end of sections. */
+/** The one-click improvements, in the order that suits them: clearer text first (links and tables are added to it), boxes last so they stay at the end of sections. */
 export const IMPROVEMENTS = [
+  { step: 'clearer', path: 'clearer' },
   { step: 'sitelinks', path: 'site-links' },
   { step: 'table', path: 'summary-table' },
   { step: 'boxes', path: 'answer-boxes' },

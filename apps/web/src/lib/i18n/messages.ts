@@ -1177,6 +1177,12 @@ export const en = {
   'artlink.copyFailed': 'Could not copy. Select the link and copy it.',
   'artlink.stop': 'Turn off',
   'artlink.gone': 'This link no longer works.',
+  'clearer.hint':
+    'Rewrites sections made of very short sentences or long blocks of text so they read clearly. Same facts, nothing added.',
+  'clearer.add': 'Make the text easier to read',
+  'clearer.added': 'Sections made easier to read: {n}. Check them, then save.',
+  'clearer.none':
+    'Nothing changed: the text is already easy to read, or the AI gave no safe rewrite.',
   'sitelinks.hint': 'Link words of this article to pages of your website, found in its sitemap.',
   'sitelinks.add': 'Add links to my website',
   'sitelinks.added': 'Links added: {n}. Check them, then save.',
@@ -3184,6 +3190,12 @@ export const fr: Messages = {
   'artlink.copyFailed': 'Copie impossible. Sélectionnez le lien et copiez-le.',
   'artlink.stop': 'Désactiver',
   'artlink.gone': 'Ce lien ne fonctionne plus.',
+  'clearer.hint':
+    'Réécrit les sections faites de phrases très courtes ou de longs blocs de texte pour qu’elles se lisent facilement. Mêmes faits, rien d’ajouté.',
+  'clearer.add': 'Rendre le texte plus facile à lire',
+  'clearer.added': 'Sections plus faciles à lire : {n}. Vérifiez-les puis enregistrez.',
+  'clearer.none':
+    'Rien de changé : le texte est déjà facile à lire, ou l’IA n’a donné aucune réécriture sûre.',
   'sitelinks.hint':
     'Liez des mots de cet article à des pages de votre site, trouvées dans son sitemap.',
   'sitelinks.add': 'Ajouter des liens vers mon site',
@@ -5149,6 +5161,12 @@ export const ar: Messages = {
   'artlink.copyFailed': 'تعذر النسخ. حدّد الرابط وانسخه.',
   'artlink.stop': 'إيقاف',
   'artlink.gone': 'هذا الرابط لم يعد يعمل.',
+  'clearer.hint':
+    'يعيد كتابة الأقسام المكوّنة من جمل قصيرة جدًا أو فقرات طويلة لتصبح سهلة القراءة. الوقائع نفسها دون إضافة.',
+  'clearer.add': 'اجعل النص أسهل في القراءة',
+  'clearer.added': 'أقسام صارت أسهل قراءة: {n}. راجعها ثم احفظ.',
+  'clearer.none':
+    'لم يتغيّر شيء: النص سهل القراءة أصلًا، أو لم يقدّم الذكاء الاصطناعي إعادة كتابة آمنة.',
   'sitelinks.hint': 'اربط كلمات هذا المقال بصفحات من موقعك موجودة في خريطة الموقع.',
   'sitelinks.add': 'إضافة روابط إلى موقعي',
   'sitelinks.added': 'الروابط المضافة: {n}. راجعها ثم احفظ.',
