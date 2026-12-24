@@ -912,6 +912,71 @@ describe('content studio API', () => {
     });
   });
 
+  describe('choppy text', () => {
+    const tiny = (i: number) => `Un${i} de${i} tro${i} qua${i} cin${i}.`;
+    const choppy = Array.from({ length: 120 }, (_, i) => tiny(i)).join(' ');
+    const chunk = (n: number) =>
+      `un${n} de${n} tro${n} qua${n} cin${n}, un${n}b de${n}b tro${n}b qua${n}b cin${n}b, un${n}c de${n}c tro${n}c qua${n}c cin${n}c`;
+    const joined = Array.from({ length: 30 }, (_, g) => `${chunk(g)}.`)
+      .reduce<string[]>(
+        (acc, x, i) => (i % 3 ? [...acc.slice(0, -1), `${acc[acc.length - 1]} ${x}`] : [...acc, x]),
+        [],
+      )
+      .join('\n\n');
+    // Normal, long sentences in two more sections, so the draft is long enough not to be extended.
+    const plain = (tag: string) =>
+      Array.from(
+        { length: 15 },
+        (_, i) =>
+          `${tag}${i} est un sujet que ${tag}${i}x explique ${tag}${i}y avec ${tag}${i}z soin.`,
+      ).join(' ');
+    const draft = (body: string) => ({
+      usedFacts: ['F1'],
+      content: article({
+        sections: [
+          { heading: 'What to expect', body },
+          { heading: 'Second part', body: plain('sec') },
+          { heading: 'Third part', body: plain('thi') },
+        ],
+      }),
+    });
+    const reply = (raw: any) => async (_ctx: any, opts: any) => ({
+      data: opts.schema.parse(raw),
+      model: 'free-model',
+      provider: 'openrouter',
+    });
+    const gen = (voice?: 'natural') =>
+      generate({ sourceId: SRC, kind: 'ARTICLE', options: { length: 'short', voice } });
+
+    it('rewrites a natural article that comes back as a run of tiny sentences, once, before saving', async () => {
+      const prompts: string[] = [];
+      aiMock.generateJson
+        .mockImplementationOnce(reply(draft(choppy)))
+        .mockImplementationOnce(async (c: any, o: any) => {
+          prompts.push(o.prompt);
+          return reply({ sections: [{ section: 1, body: joined }] })(c, o);
+        });
+      const res = await gen('natural').expect(201);
+      expect(aiMock.generateJson).toHaveBeenCalledTimes(2);
+      expect(prompts[0]).toContain('14 to 20 words');
+      expect(res.body.piece.content.sections[0].body).toBe(joined);
+    });
+
+    it('keeps the first draft when the rewrite fails', async () => {
+      aiMock.generateJson
+        .mockImplementationOnce(reply(draft(choppy)))
+        .mockRejectedValueOnce(new Error('model down'));
+      const res = await gen('natural').expect(201);
+      expect(res.body.piece.content.sections[0].body).toBe(choppy);
+    });
+
+    it('leaves the other styles alone', async () => {
+      aiMock.generateJson.mockImplementationOnce(reply(draft(choppy)));
+      await gen().expect(201);
+      expect(aiMock.generateJson).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('article length', () => {
     const words = (n: number) => Array.from({ length: n }, () => 'word').join(' ');
     // A "short" article targets 350 words; a first draft under 80% of that (280) is asked for again once.
@@ -948,7 +1013,8 @@ describe('content studio API', () => {
 
     it('grows a short natural article by adding new sections instead of rewriting it', async () => {
       const prompts: string[] = [];
-      const extra = (heading: string) => ({ sections: [{ heading, body: words(400) }] });
+      const para = Array.from({ length: 8 }, () => words(50)).join('\n\n');
+      const extra = (heading: string) => ({ sections: [{ heading, body: para }] });
       for (const raw of [draftOf(100), extra('Morning rush'), extra('Common mistakes')])
         aiMock.generateJson.mockImplementationOnce(async (c: any, o: any) => {
           prompts.push(o.prompt);
