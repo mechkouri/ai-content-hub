@@ -9,6 +9,7 @@ import { ImageSegment, joinBody, Segment, SegmentData, splitBody } from '@/lib/a
 import { useI18n } from '@/lib/i18n';
 import { Field, flagsIn, ListEditor, TextBox } from './fields';
 import { PickedPicture, PicturePicker } from './picture-picker';
+import { SectionRewrite } from './section-rewrite';
 
 type Section = ArticleContent['sections'][number];
 type Faq = ArticleContent['faq'][number];
@@ -501,11 +502,14 @@ export function ArticleDocument({
   onChange,
   warnings,
   disabled,
+  rewriteBase,
 }: {
   value: ArticleContent;
   onChange: (v: ArticleContent) => void;
   warnings: ClaimWarning[];
   disabled?: boolean;
+  /** The article's API address: when given, each section offers a rewrite button. */
+  rewriteBase?: string;
 }) {
   const { t } = useI18n();
   const { currentOrgId } = useApp();
@@ -601,6 +605,9 @@ export function ArticleDocument({
               className="text-base leading-relaxed"
               onPicture={addPicture}
             />
+            {rewriteBase && !disabled && (
+              <SectionRewrite base={rewriteBase} article={a} index={i} onChange={onChange} />
+            )}
             {(s.subsections ?? []).map((sub, k) => (
               <div key={k} className="group relative ms-4 border-s-2 border-slate-100 ps-3 pt-2">
                 <BlockTools

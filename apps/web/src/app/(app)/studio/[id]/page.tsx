@@ -581,7 +581,12 @@ function ContentEditor() {
         )}
         <div className="min-w-0 space-y-4">
           {piece.kind === 'ARTICLE' && (
-            <ArticleDocument value={draft as ArticleContent} onChange={setDraft} {...props} />
+            <ArticleDocument
+              value={draft as ArticleContent}
+              onChange={setDraft}
+              rewriteBase={base}
+              {...props}
+            />
           )}
           {piece.kind === 'INSTAGRAM' && (
             <InstagramEditor value={draft as InstagramContent} onChange={setDraft} {...props} />
