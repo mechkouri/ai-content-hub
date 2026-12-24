@@ -28,7 +28,7 @@ import {
 } from '@/lib/seo-plan';
 
 // The plan comes first; the searches from Google or Bing are an optional extra that makes it better.
-const TABS = ['plan', 'calendar', 'searches'] as const;
+const TABS = ['plan', 'blogs', 'calendar', 'searches'] as const;
 
 export default function SeoPlanPage() {
   const { currentOrgId, currentRole } = useApp();
@@ -297,61 +297,6 @@ export default function SeoPlanPage() {
       </div>
 
       <div className="space-y-5" hidden={tab !== 'plan'}>
-        {plan && (
-          <section className="card border-brand/40 p-6">
-            <h2 className="font-display text-lg font-semibold">{t('nextBlog.title')}</h2>
-            {next ? (
-              <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div className="min-w-0">
-                  <h3 className="text-base font-semibold" dir="auto">
-                    {next.title}
-                  </h3>
-                  <p className="text-xs text-muted" dir="auto">
-                    {t('strat.keyword')} <strong>{next.keyword}</strong>
-                  </p>
-                  {next.why && (
-                    <p className="mt-1 text-sm text-slate-600" dir="auto">
-                      {next.why}
-                    </p>
-                  )}
-                </div>
-                {canWrite && (
-                  <div className="flex flex-wrap gap-2">
-                    <Link href={briefLink(next.keyword)} className="btn-ghost btn-sm">
-                      <ListChecks size={14} aria-hidden /> {t('brief.prepare')}
-                    </Link>
-                    <Link
-                      href={writeArticleLink(next.title, next.keyword, { sourceId, language })}
-                      className="btn-primary btn-sm"
-                    >
-                      <PenLine size={14} aria-hidden /> {t('strat.write')}
-                    </Link>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <p className="mt-2 text-sm text-slate-600">{t('next.allDone')}</p>
-            )}
-            {canWrite && (
-              <div className="mt-3 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  className="btn-ghost btn-sm"
-                  disabled={ideasBusy}
-                  onClick={moreIdeas}
-                >
-                  <Sparkles size={14} aria-hidden />{' '}
-                  {ideasBusy ? t('common.loading') : t('ideas.more')}
-                </button>
-                {ideasNote && (
-                  <p role="status" className="text-xs text-slate-700">
-                    {ideasNote}
-                  </p>
-                )}
-              </div>
-            )}
-          </section>
-        )}
         <details open={!plan} className="space-y-3">
           {plan && (
             <summary className="cursor-pointer text-sm font-semibold text-brand">
@@ -564,115 +509,6 @@ export default function SeoPlanPage() {
             <Strategies plan={plan} canWrite={canWrite} from={{ sourceId, language }} />
 
             <section className="card p-6">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 className="font-display text-lg font-semibold">{t('strat.articles')}</h2>
-                  <p className="text-xs text-muted">{t('strat.articlesHint')}</p>
-                </div>
-                {canWrite && (
-                  <button
-                    type="button"
-                    className="btn-ghost btn-sm"
-                    disabled={ideasBusy}
-                    onClick={moreIdeas}
-                  >
-                    <Sparkles size={14} aria-hidden />{' '}
-                    {ideasBusy ? t('common.loading') : t('ideas.more')}
-                  </button>
-                )}
-              </div>
-              {doneCount > 0 && (
-                <div className="mt-3">
-                  <p className="text-sm font-semibold">
-                    {t('strat.progress', { done: doneCount, total: planned.length })}
-                  </p>
-                  <div
-                    className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-200"
-                    role="progressbar"
-                    aria-valuenow={doneCount}
-                    aria-valuemin={0}
-                    aria-valuemax={planned.length}
-                    aria-label={t('strat.progress', { done: doneCount, total: planned.length })}
-                  >
-                    <div
-                      className="h-full rounded-full bg-brand"
-                      style={{ width: `${(doneCount / planned.length) * 100}%` }}
-                    />
-                  </div>
-                </div>
-              )}
-              <ol className="mt-3 divide-y divide-line">
-                {planned.map((a) => (
-                  <li
-                    key={a.title}
-                    className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
-                        <span className="rounded-full bg-brand-soft px-2 py-0.5 text-brand-dark">
-                          {t(`strat.priority.${a.priority}` as MessageKey)}
-                        </span>
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">
-                          {intent(a.intent)}
-                        </span>
-                        {a.done && <StatusBadge status={a.done.status} />}
-                        {a.covered && !a.done && (
-                          <span className="rounded-full bg-green-100 px-2 py-0.5 text-green-800">
-                            <Check size={11} className="inline" aria-hidden /> {t('strat.covered')}
-                          </span>
-                        )}
-                      </p>
-                      <h3 className="mt-1 font-semibold" dir="auto">
-                        {a.title}
-                      </h3>
-                      <p className="text-xs text-muted" dir="auto">
-                        {t('strat.keyword')} <strong>{a.keyword}</strong>
-                      </p>
-                      {a.why && (
-                        <p className="mt-1 text-sm text-slate-600" dir="auto">
-                          {a.why}
-                        </p>
-                      )}
-                      {a.outline.length > 0 && (
-                        <details className="mt-1 text-sm">
-                          <summary className="cursor-pointer text-xs font-semibold text-brand">
-                            {t('strat.outline')}
-                          </summary>
-                          <ul className="mt-1 list-disc ps-5 text-slate-600">
-                            {a.outline.map((o) => (
-                              <li key={o} dir="auto">
-                                {o}
-                              </li>
-                            ))}
-                          </ul>
-                        </details>
-                      )}
-                    </div>
-                    {a.done ? (
-                      <Link href={`/studio/${a.done.id}`} className="btn-ghost btn-sm">
-                        <Check size={14} aria-hidden /> {t('strat.open')}
-                      </Link>
-                    ) : (
-                      canWrite && (
-                        <div className="flex flex-wrap gap-2">
-                          <Link href={briefLink(a.keyword)} className="btn-ghost btn-sm">
-                            <ListChecks size={14} aria-hidden /> {t('brief.prepare')}
-                          </Link>
-                          <Link
-                            href={writeArticleLink(a.title, a.keyword, { sourceId, language })}
-                            className="btn-primary btn-sm"
-                          >
-                            <PenLine size={14} aria-hidden /> {t('strat.write')}
-                          </Link>
-                        </div>
-                      )
-                    )}
-                  </li>
-                ))}
-              </ol>
-            </section>
-
-            <section className="card p-6">
               <h2 className="font-display text-lg font-semibold">{t('strat.keywords')}</h2>
               <p className="text-xs text-muted">{t('strat.keywordsHint')}</p>
               <div className="mt-3 grid gap-4 md:grid-cols-2">
@@ -714,6 +550,133 @@ export default function SeoPlanPage() {
               </section>
             )}
           </>
+        )}
+      </div>
+
+      <div className="space-y-5" hidden={tab !== 'blogs'}>
+        {plan ? (
+          <section className="card p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="font-display text-lg font-semibold">{t('blogPlan.title')}</h2>
+                <p className="text-xs text-muted">{t('strat.articlesHint')}</p>
+              </div>
+              {canWrite && (
+                <button
+                  type="button"
+                  className="btn-ghost btn-sm"
+                  disabled={ideasBusy}
+                  onClick={moreIdeas}
+                >
+                  <Sparkles size={14} aria-hidden />{' '}
+                  {ideasBusy ? t('common.loading') : t('ideas.more')}
+                </button>
+              )}
+            </div>
+            {doneCount > 0 && (
+              <div className="mt-3">
+                <p className="text-sm font-semibold">
+                  {t('strat.progress', { done: doneCount, total: planned.length })}
+                </p>
+                <div
+                  className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-200"
+                  role="progressbar"
+                  aria-valuenow={doneCount}
+                  aria-valuemin={0}
+                  aria-valuemax={planned.length}
+                  aria-label={t('strat.progress', { done: doneCount, total: planned.length })}
+                >
+                  <div
+                    className="h-full rounded-full bg-brand"
+                    style={{ width: `${(doneCount / planned.length) * 100}%` }}
+                  />
+                </div>
+              </div>
+            )}
+            {ideasNote && (
+              <p role="status" className="mt-2 text-xs text-slate-700">
+                {ideasNote}
+              </p>
+            )}
+            <ol className="mt-3 divide-y divide-line">
+              {planned.map((a) => (
+                <li
+                  key={a.title}
+                  className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                      <span className="rounded-full bg-brand-soft px-2 py-0.5 text-brand-dark">
+                        {t(`strat.priority.${a.priority}` as MessageKey)}
+                      </span>
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">
+                        {intent(a.intent)}
+                      </span>
+                      {next && a.title === next.title && (
+                        <span className="rounded-full bg-brand px-2 py-0.5 text-white">
+                          {t('blogPlan.next')}
+                        </span>
+                      )}
+                      {a.done && <StatusBadge status={a.done.status} />}
+                      {a.covered && !a.done && (
+                        <span className="rounded-full bg-green-100 px-2 py-0.5 text-green-800">
+                          <Check size={11} className="inline" aria-hidden /> {t('strat.covered')}
+                        </span>
+                      )}
+                    </p>
+                    <h3 className="mt-1 font-semibold" dir="auto">
+                      {a.title}
+                    </h3>
+                    <p className="text-xs text-muted" dir="auto">
+                      {t('strat.keyword')} <strong>{a.keyword}</strong>
+                    </p>
+                    {a.why && (
+                      <p className="mt-1 text-sm text-slate-600" dir="auto">
+                        {a.why}
+                      </p>
+                    )}
+                    {a.outline.length > 0 && (
+                      <details className="mt-1 text-sm">
+                        <summary className="cursor-pointer text-xs font-semibold text-brand">
+                          {t('strat.outline')}
+                        </summary>
+                        <ul className="mt-1 list-disc ps-5 text-slate-600">
+                          {a.outline.map((o) => (
+                            <li key={o} dir="auto">
+                              {o}
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
+                  </div>
+                  {a.done ? (
+                    <Link href={`/studio/${a.done.id}`} className="btn-ghost btn-sm">
+                      <Check size={14} aria-hidden /> {t('strat.open')}
+                    </Link>
+                  ) : (
+                    canWrite && (
+                      <div className="flex flex-wrap gap-2">
+                        <Link href={briefLink(a.keyword)} className="btn-ghost btn-sm">
+                          <ListChecks size={14} aria-hidden /> {t('brief.prepare')}
+                        </Link>
+                        <Link
+                          href={writeArticleLink(a.title, a.keyword, { sourceId, language })}
+                          className="btn-primary btn-sm"
+                        >
+                          <PenLine size={14} aria-hidden /> {t('strat.write')}
+                        </Link>
+                      </div>
+                    )
+                  )}
+                </li>
+              ))}
+            </ol>
+          </section>
+        ) : (
+          <p className="rounded-lg bg-slate-100 p-3 text-sm text-slate-600">
+            {t('blogPlan.empty')}
+          </p>
         )}
       </div>
 
