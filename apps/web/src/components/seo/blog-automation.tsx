@@ -57,6 +57,7 @@ export function BlogAutomation({
   const [everyDays, setEveryDays] = useState<number>(1);
   const [chosenDoc, setChosenDoc] = useState('');
   const [autoApprove, setAutoApprove] = useState(true);
+  const [cover, setCover] = useState(true);
   const [publish, setPublish] = useState(false);
   const [channelId, setChannelId] = useState('');
   const [busy, setBusy] = useState(false);
@@ -90,8 +91,8 @@ export function BlogAutomation({
 
   const start = tomorrow(new Date());
   const rows = useMemo(
-    () => planRows(plan.articles, { start, everyDays, autoApprove, written }),
-    [plan.articles, start, everyDays, autoApprove, written],
+    () => planRows(plan.articles, { start, everyDays, autoApprove, cover, written }),
+    [plan.articles, start, everyDays, autoApprove, cover, written],
   );
   const pending = saved?.items.filter((i) => i.status === 'pending').length ?? 0;
   const counts = {
@@ -211,6 +212,20 @@ export function BlogAutomation({
         <span>
           <span className="font-semibold">{t('bauto.check')}</span>
           <span className="block text-xs text-muted">{t('bauto.checkHint')}</span>
+        </span>
+      </label>
+
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={cover}
+          onChange={(e) => setCover(e.target.checked)}
+          disabled={busy}
+        />
+        <span>
+          <span className="font-semibold">{t('bauto.cover')}</span>
+          <span className="block text-xs text-muted">{t('bauto.coverHint')}</span>
         </span>
       </label>
 

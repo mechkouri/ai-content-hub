@@ -33,6 +33,7 @@ type Row = CalendarRow & {
   posts?: { kind: Social; id: string }[];
   postsFailed?: Social[];
   autoApprove?: boolean;
+  cover?: boolean;
   approval?: 'approved' | 'held';
 };
 
@@ -217,6 +218,7 @@ export function ContentCalendar({
             social: social.length ? social : undefined,
             // Set by the blog plan automation: saving the table must not turn it off.
             autoApprove: r.autoApprove || undefined,
+            cover: r.cover || undefined,
           })),
         }),
       });

@@ -1125,6 +1125,9 @@ export const en = {
   'bauto.document': 'Facts to write from',
   'bauto.chooseDocument': 'Choose a document',
   'bauto.check': 'Check each article and approve it if it passes',
+  'bauto.cover': 'Add a cover picture to each article',
+  'bauto.coverHint':
+    'Drawn by AI from the article. If the daily picture limit is reached, the article is still written without one.',
   'bauto.checkHint':
     'An article with a claim to review, a low SEO score or too few words stays a draft for you to read.',
   'bauto.publish': 'Publish approved articles to my website',
@@ -3178,6 +3181,9 @@ export const fr: Messages = {
   'bauto.document': 'Faits pour écrire',
   'bauto.chooseDocument': 'Choisir un document',
   'bauto.check': 'Vérifier chaque article et l’approuver s’il est bon',
+  'bauto.cover': 'Ajouter une image de couverture à chaque article',
+  'bauto.coverHint':
+    'Dessinée par l’IA à partir de l’article. Si la limite quotidienne d’images est atteinte, l’article est écrit sans image.',
   'bauto.checkHint':
     'Un article avec une affirmation à revoir, un score SEO faible ou trop court reste un brouillon à relire.',
   'bauto.publish': 'Publier les articles approuvés sur mon site',
@@ -5195,6 +5201,9 @@ export const ar: Messages = {
   'bauto.document': 'الوقائع التي يُكتب منها',
   'bauto.chooseDocument': 'اختر مستندًا',
   'bauto.check': 'افحص كل مقال ووافق عليه إذا نجح',
+  'bauto.cover': 'أضف صورة غلاف لكل مقال',
+  'bauto.coverHint':
+    'ترسمها الذكاء الاصطناعي من المقال. إذا بلغ الحد اليومي للصور يُكتب المقال بدونها.',
   'bauto.checkHint':
     'المقال الذي فيه ادعاء يحتاج مراجعة أو درجة SEO ضعيفة أو قصير جدًا يبقى مسودة لتقرأها.',
   'bauto.publish': 'انشر المقالات المعتمدة على موقعي',
