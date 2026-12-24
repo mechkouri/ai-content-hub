@@ -19,6 +19,7 @@ import { ArticleDocument } from '@/components/studio/article-document';
 import { ArticlePictures } from '@/components/studio/article-pictures';
 import { SharePost } from '@/components/studio/share-post';
 import { SeoSidebar } from '@/components/studio/seo-sidebar';
+import { goBack, remember } from '@/lib/draft-history';
 import { ArticleImprover } from '@/components/studio/article-improver';
 import { LinkChecker } from '@/components/studio/link-checker';
 import { PipelineSteps } from '@/components/studio/pipeline-steps';
@@ -90,6 +91,8 @@ function ContentEditor() {
     removed: number;
   } | null>(null);
   const [draft, setDraft] = useState<AnyContent | null>(null);
+  // Versions of the text before each AI change, so one click brings the earlier text back.
+  const [history, setHistory] = useState<AnyContent[]>([]);
   const [saved, setSaved] = useState<AnyContent | null>(null);
   const [related, setRelated] = useState<ContentSummary[]>([]);
   const [articles, setArticles] = useState<ContentSummary[]>([]);
@@ -369,6 +372,16 @@ function ContentEditor() {
           (p.id === piece.translatedFromId || p.translatedFromId === piece.translatedFromId))),
   );
   const languagesLeft = Object.keys(LANG_LABELS).filter((l) => l !== piece.language);
+  const changeByAi = (next: AnyContent) => {
+    if (draft) setHistory((h) => remember(h, draft));
+    setDraft(next);
+  };
+  const undoAi = () => {
+    const back = goBack(history);
+    if (!back) return;
+    setHistory(back.history);
+    setDraft(back.draft);
+  };
   const props = { warnings, disabled: !canWrite };
   const removable = removeFlagged(
     draft,
@@ -556,8 +569,13 @@ function ContentEditor() {
                 <ArticleImprover
                   base={base}
                   article={draft as ArticleContent}
-                  onChange={setDraft}
+                  onChange={changeByAi}
                 />
+                {history.length > 0 && (
+                  <button type="button" className="btn-ghost btn-sm mt-2" onClick={undoAi}>
+                    {t('undoAi.button')}
+                  </button>
+                )}
               </div>
             )}
             <div className="mt-4">
@@ -585,6 +603,7 @@ function ContentEditor() {
               value={draft as ArticleContent}
               onChange={setDraft}
               rewriteBase={base}
+              onRewrite={(v) => changeByAi(v)}
               {...props}
             />
           )}
