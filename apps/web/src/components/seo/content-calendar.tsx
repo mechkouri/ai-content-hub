@@ -32,6 +32,8 @@ type Row = CalendarRow & {
   social?: Social[];
   posts?: { kind: Social; id: string }[];
   postsFailed?: Social[];
+  autoApprove?: boolean;
+  approval?: 'approved' | 'held';
 };
 
 interface Saved {
@@ -213,6 +215,8 @@ export function ContentCalendar({
             // A document deleted since then falls back to the calendar's one.
             sourceId: documents.find((d) => d.id === r.sourceId)?.id,
             social: social.length ? social : undefined,
+            // Set by the blog plan automation: saving the table must not turn it off.
+            autoApprove: r.autoApprove || undefined,
           })),
         }),
       });

@@ -34,9 +34,19 @@ function make() {
       deleteMany: async () => ((row = null), { count: 1 }),
     },
   };
-  const studio = { generate: jest.fn().mockResolvedValue({ piece: { id: 'c1' } }) };
-  const service = new ArticlePlanService(prisma as any, studio as any, {} as any);
-  return { service, studio, prisma, row: () => row };
+  const studio = {
+    generate: jest.fn().mockResolvedValue({
+      piece: { id: 'c1', status: 'READY', warnings: [] },
+      seoScore: 92,
+      seoChecks: [{ id: 'word-count', ok: true }],
+    }),
+  };
+  const approvals = {
+    submit: jest.fn().mockResolvedValue({}),
+    approve: jest.fn().mockResolvedValue({}),
+  };
+  const service = new ArticlePlanService(prisma as any, studio as any, {} as any, approvals as any);
+  return { service, studio, prisma, approvals, row: () => row };
 }
 
 const input = {
@@ -266,5 +276,72 @@ describe('posts announcing each article', () => {
     expect(() =>
       planInput.parse({ ...ok, items: [{ title: 'Guide', social: ['ARTICLE'] }] }),
     ).toThrow();
+  });
+});
+
+describe('checking and approving the article on its own', () => {
+  const auto = {
+    sourceId: 's1',
+    language: 'fr' as const,
+    items: [
+      { title: 'Premier guide', instructions: '', date: '2026-12-10', autoApprove: true },
+      { title: 'Second guide', instructions: '', date: '2026-12-11' },
+    ],
+  };
+  const at = (day: string) => new Date(`${day}T06:00:00Z`);
+
+  it('accepts the setting in the plan the controller reads', () => {
+    expect(
+      planInput.parse({
+        ...auto,
+        sourceId: '123e4567-e89b-12d3-a456-426614174000',
+      }).items[0].autoApprove,
+    ).toBe(true);
+  });
+
+  it('submits and approves, as the person who made the plan, when the article passes the check', async () => {
+    const { service, approvals, row } = make();
+    await service.save('org1', 'u1', auto, NOW);
+    await service.runDue(at('2026-12-10'));
+    expect(approvals.submit).toHaveBeenCalledWith('org1', 'c1', 'u1', expect.any(String));
+    expect(approvals.approve).toHaveBeenCalledWith('org1', 'c1', 'u1', expect.any(String));
+    expect(row().items[0]).toMatchObject({ status: 'done', approval: 'approved' });
+  });
+
+  it('keeps the draft for a person when the article does not pass', async () => {
+    const { service, studio, approvals, row } = make();
+    studio.generate.mockResolvedValue({
+      piece: { id: 'c1', status: 'READY', warnings: [] },
+      seoScore: 40,
+      seoChecks: [{ id: 'word-count', ok: true }],
+    });
+    await service.save('org1', 'u1', auto, NOW);
+    await service.runDue(at('2026-12-10'));
+    expect(approvals.submit).not.toHaveBeenCalled();
+    expect(row().items[0]).toMatchObject({ status: 'done', approval: 'held' });
+  });
+
+  it('keeps the written article when the approval itself fails', async () => {
+    const { service, approvals, row } = make();
+    approvals.approve.mockRejectedValue(new Error('nope'));
+    await service.save('org1', 'u1', auto, NOW);
+    await service.runDue(at('2026-12-10'));
+    expect(row().items[0]).toMatchObject({ status: 'done', contentId: 'c1', approval: 'held' });
+  });
+
+  it('never approves a row that did not ask for it', async () => {
+    const { service, approvals } = make();
+    await service.save('org1', 'u1', auto, NOW);
+    await service.runDue(at('2026-12-10'));
+    await service.runDue(at('2026-12-11'));
+    expect(approvals.submit).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the setting when the table is saved again', async () => {
+    const { service, row } = make();
+    await service.save('org1', 'u1', auto, NOW);
+    await service.runDue(at('2026-12-10'));
+    await service.save('org1', 'u1', auto, at('2026-12-10'));
+    expect(row().items[0]).toMatchObject({ status: 'done', approval: 'approved' });
   });
 });

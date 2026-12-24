@@ -4,6 +4,8 @@ import { AiService } from '../ai/ai.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { cleanMetaIdeas, metaIdeasPrompt, metaIdeasSchema } from './meta-ideas';
 import { Language, optionsSchema } from './content-schemas';
+import { ApprovalsService } from './approvals.service';
+import { approvalGate } from './auto-approve';
 import { StudioService } from './studio.service';
 
 export const EVERY_DAYS = 7;
@@ -24,6 +26,8 @@ export interface PlanRow {
   sourceId?: string;
   /** Posts announcing the article, written right after it. */
   social?: SocialKind[];
+  /** Check the article when it is written and approve it if it passes, so the workflow rules can publish it. */
+  autoApprove?: boolean;
 }
 
 export const SOCIAL_KINDS = ['INSTAGRAM', 'FACEBOOK', 'LINKEDIN'] as const;
@@ -35,6 +39,8 @@ export interface PlanItem extends PlanRow {
   contentId?: string;
   posts?: { kind: SocialKind; id: string }[];
   postsFailed?: SocialKind[];
+  /** What the automatic check did: approved, or held for a person to read. */
+  approval?: 'approved' | 'held';
 }
 
 export interface ArticlePlanInput {
@@ -59,6 +65,7 @@ export class ArticlePlanService {
     private readonly prisma: PrismaService,
     private readonly studio: StudioService,
     private readonly ai: AiService,
+    private readonly approvals: ApprovalsService,
   ) {}
 
   get(orgId: string) {
@@ -86,6 +93,7 @@ export class ArticlePlanService {
             contentId: done.contentId,
             posts: done.posts,
             postsFailed: done.postsFailed,
+            approval: done.approval,
           }
         : { ...row, status: 'pending' };
     });
@@ -195,6 +203,7 @@ export class ArticlePlanService {
       });
       item.status = 'done';
       item.contentId = made.piece.id;
+      if (item.autoApprove) item.approval = await this.checkAndApprove(plan, made);
       lastError = await this.writePosts(plan, item, noFigures);
     } catch (e) {
       lastError = e instanceof Error ? e.message : 'The article could not be written.';
@@ -214,6 +223,35 @@ export class ArticlePlanService {
           ? { nextRunAt: later(dayOf(next.date), tomorrow) }
           : { nextRunAt: new Date(now.getTime() + EVERY_DAYS * DAY) }),
     });
+  }
+
+  /**
+   * Checks a written article and approves it when it passes, so the workflow rules publish it. An article that
+   * does not pass, or whose approval fails, stays a draft for a person: the article itself is never lost.
+   */
+  private async checkAndApprove(
+    plan: { organizationId: string; createdById: string },
+    made: Parameters<typeof approvalGate>[0] & { piece: { id: string } },
+  ): Promise<'approved' | 'held'> {
+    if (!approvalGate(made).ok) return 'held';
+    try {
+      await this.approvals.submit(
+        plan.organizationId,
+        made.piece.id,
+        plan.createdById,
+        'Checked automatically by the blog plan.',
+      );
+      await this.approvals.approve(
+        plan.organizationId,
+        made.piece.id,
+        plan.createdById,
+        'Approved automatically: it passed the quality check.',
+      );
+      return 'approved';
+    } catch (e) {
+      this.log.warn(`Automatic approval failed: ${e instanceof Error ? e.message : e}`);
+      return 'held';
+    }
   }
 
   /**
