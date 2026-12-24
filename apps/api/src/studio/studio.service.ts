@@ -234,6 +234,23 @@ export class StudioService {
     }
   }
 
+  /** Asks once for a clearer version of the choppy sections. Best effort: the first draft stays if it fails. */
+  private async clearerSections(
+    orgId: string,
+    userId: string,
+    article: ArticleContent,
+    language: Language,
+  ) {
+    const wanted = sectionsToClear(article);
+    if (!wanted.length) return { article, changed: 0 };
+    const { system, prompt, maxTokens } = clearerPrompt(article, wanted, language);
+    const out = await this.ai.generateJson(
+      { orgId, userId },
+      { step: 'write', system, prompt, maxTokens, temperature: 0.5, schema: clearerSchema },
+    );
+    return applyClearer(article, wanted, out.data.sections as { section: number; body: string }[]);
+  }
+
   private async loadSource(orgId: string, sourceId: string) {
     // Scoped by organization: another tenant's source is simply "not found".
     const source = await this.prisma.source.findFirst({
@@ -452,6 +469,15 @@ export class StudioService {
     if (dto.kind === 'ARTICLE') content = removeRepeats(content as ArticleContent).article;
     // Contact details and coordinates belong in the closing call to action and the FAQ, not in the running text.
     if (dto.kind === 'ARTICLE') content = removeContactNoise(content as ArticleContent).article;
+    // The natural voice is meant to read clearly: a draft that still comes back as tiny sentences is rewritten once.
+    if (dto.kind === 'ARTICLE' && options.voice === 'natural') {
+      try {
+        content = (await this.clearerSections(orgId, userId, content as ArticleContent, language))
+          .article;
+      } catch {
+        // keep the first draft
+      }
+    }
     const allowed = this.corpus(verified, org, brand, options, [...sourceUrls, ...internalUrls]);
     const warnings = this.assess(dto.kind, content, allowed);
     const usedFactIds = [
@@ -812,18 +838,7 @@ export class StudioService {
     const parsed = schemaFor('ARTICLE').safeParse(rawContent);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     const article = parsed.data as ArticleContent;
-    const wanted = sectionsToClear(article);
-    if (!wanted.length) return { content: article, added: 0 };
-    const { system, prompt, maxTokens } = clearerPrompt(article, wanted, piece.language);
-    const out = await this.ai.generateJson(
-      { orgId, userId },
-      { step: 'write', system, prompt, maxTokens, temperature: 0.5, schema: clearerSchema },
-    );
-    const result = applyClearer(
-      article,
-      wanted,
-      out.data.sections as { section: number; body: string }[],
-    );
+    const result = await this.clearerSections(orgId, userId, article, piece.language as Language);
     return { content: result.article, added: result.changed };
   }
 
