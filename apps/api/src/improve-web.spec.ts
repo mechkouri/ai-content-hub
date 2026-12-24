@@ -8,14 +8,14 @@ const lib = require('../../web/src/lib/improve') as {
 };
 
 describe('improving an article in one click', () => {
-  it('runs links, table then boxes, each on the result of the one before', async () => {
+  it('runs clearer text, links, table then boxes, each on the result of the one before', async () => {
     const out = await lib.improveAll(['start'], async (step, a) => ({
       content: [...a, step],
       added: 1,
     }));
-    expect(out.article).toEqual(['start', 'sitelinks', 'table', 'boxes']);
+    expect(out.article).toEqual(['start', 'clearer', 'sitelinks', 'table', 'boxes']);
     expect(out.changed).toBe(true);
-    expect(out.results.map((r) => r.step)).toEqual(['sitelinks', 'table', 'boxes']);
+    expect(out.results.map((r) => r.step)).toEqual(['clearer', 'sitelinks', 'table', 'boxes']);
   });
 
   it('keeps going when one step fails, and ignores a step that added nothing', async () => {
@@ -26,6 +26,7 @@ describe('improving an article in one click', () => {
     });
     expect(out.article).toEqual(['start', 'boxes']);
     expect(out.results).toEqual([
+      { step: 'clearer', added: 0 },
       { step: 'sitelinks', added: 0, error: failure },
       { step: 'table', added: 0 },
       { step: 'boxes', added: 2 },

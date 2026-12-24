@@ -1,3 +1,4 @@
+import { applyClearer, clearerPrompt, clearerSchema, sectionsToClear } from './clearer-rewrite';
 import { removeContactNoise } from './contact-noise';
 import { removeRepeats } from './remove-repeats';
 import { z } from 'zod';
@@ -801,6 +802,29 @@ export class StudioService {
         findUnsupportedClaims({ text }, [...known, article.sections[i].body]).length === 0,
     );
     return { content: result.article, added: result.added };
+  }
+
+  /** Rewrites choppy sections of the text being edited so they read clearly. Saves nothing: the person checks and saves. */
+  async clearer(orgId: string, userId: string, id: string, rawContent: unknown) {
+    const piece = await this.find(orgId, id);
+    if (piece.kind !== ContentKind.ARTICLE)
+      throw new BadRequestException('Clearer text is for articles.');
+    const parsed = schemaFor('ARTICLE').safeParse(rawContent);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    const article = parsed.data as ArticleContent;
+    const wanted = sectionsToClear(article);
+    if (!wanted.length) return { content: article, added: 0 };
+    const { system, prompt, maxTokens } = clearerPrompt(article, wanted, piece.language);
+    const out = await this.ai.generateJson(
+      { orgId, userId },
+      { step: 'write', system, prompt, maxTokens, temperature: 0.5, schema: clearerSchema },
+    );
+    const result = applyClearer(
+      article,
+      wanted,
+      out.data.sections as { section: number; body: string }[],
+    );
+    return { content: result.article, added: result.changed };
   }
 
   /** One table summing up the text being edited, if it has none. Saves nothing. */
