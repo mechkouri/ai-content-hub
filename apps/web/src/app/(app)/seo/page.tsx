@@ -1,8 +1,8 @@
 'use client';
 
-import { Check, Download, FileText, ListChecks, PenLine, Search } from 'lucide-react';
+import { Check, Download, FileText, ListChecks, PenLine, Search, Sparkles } from 'lucide-react';
 import Link from 'next/link';
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import { apiFetch, canWriteContent, ContentSummary, LANG_LABELS, Lang } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
 import { describeError } from '@/lib/errors';
@@ -16,6 +16,7 @@ import { SiteReport } from '@/components/seo/site-report';
 import { Strategies } from '@/components/seo/strategies';
 import { ContentCalendar } from '@/components/seo/content-calendar';
 import { briefLink } from '@/lib/seo-brief';
+import { addIdeas, nextBlog } from '@/lib/next-blog';
 import { StatusBadge } from '@/components/studio/status-badge';
 import {
   fullAddress,
@@ -26,7 +27,8 @@ import {
   writtenArticle,
 } from '@/lib/seo-plan';
 
-const TABS = ['searches', 'plan', 'calendar'] as const;
+// The plan comes first; the searches from Google or Bing are an optional extra that makes it better.
+const TABS = ['plan', 'calendar', 'searches'] as const;
 
 export default function SeoPlanPage() {
   const { currentOrgId, currentRole } = useApp();
@@ -54,7 +56,10 @@ export default function SeoPlanPage() {
       stale = true;
     };
   }, [currentOrgId]);
-  const [tab, setTab] = useState<(typeof TABS)[number]>('searches');
+  const [tab, setTab] = useState<(typeof TABS)[number]>('plan');
+  const savedInput = useRef<Record<string, unknown> | null>(null);
+  const [ideasBusy, setIdeasBusy] = useState(false);
+  const [ideasNote, setIdeasNote] = useState('');
   const [plan, setPlan] = useState<SeoPlan | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -97,6 +102,7 @@ export default function SeoPlanPage() {
       const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
       if (saved?.plan?.articles) {
         setPlan(saved.plan);
+        savedInput.current = saved.input ?? null;
         setBusiness(saved.input.business ?? '');
         setLocation(saved.input.location ?? '');
         setAudience(saved.input.audience ?? '');
@@ -144,11 +150,46 @@ export default function SeoPlanPage() {
         body: JSON.stringify(input),
       });
       setPlan(result);
+      savedInput.current = input;
       void keepSeo(currentOrgId ?? '', 'seoPlan', { input, plan: result });
     } catch (err) {
       setError(describeError(err));
     }
     setBusy(false);
+  }
+
+  /** Asks for more blog ideas, new topics only, and adds them to the plan that is kept. */
+  async function moreIdeas() {
+    if (!plan || !currentOrgId) return;
+    setIdeasBusy(true);
+    setIdeasNote('');
+    try {
+      const r = await apiFetch<{ articles: SeoPlan['articles'] }>(
+        `/organizations/${currentOrgId}/seo/more-ideas`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            business: business.trim(),
+            language,
+            ...(location.trim() ? { location: location.trim() } : {}),
+            ...(audience.trim() ? { audience: audience.trim() } : {}),
+            knownTitles: plan.articles.map((a) => a.title).slice(0, 60),
+            knownKeywords: plan.articles.map((a) => a.keyword).slice(0, 60),
+          }),
+        },
+      );
+      const merged = addIdeas(plan.articles, r.articles);
+      if (!merged.added) setIdeasNote(t('ideas.none'));
+      else {
+        const next = { ...plan, articles: merged.articles };
+        setPlan(next);
+        void keepSeo(currentOrgId, 'seoPlan', { input: savedInput.current, plan: next });
+        setIdeasNote(t('ideas.added', { n: merged.added }));
+      }
+    } catch (err) {
+      setIdeasNote(describeError(err));
+    }
+    setIdeasBusy(false);
   }
 
   async function checkSite() {
@@ -206,6 +247,7 @@ export default function SeoPlanPage() {
   const intent = (i: string) => t(`strat.intent.${i}` as MessageKey);
   const planned = (plan?.articles ?? []).map((a) => ({ ...a, done: writtenArticle(a, articles) }));
   const doneCount = planned.filter((a) => a.done).length;
+  const next = nextBlog(planned, (a) => a.done);
 
   return (
     <div className="space-y-5">
@@ -255,139 +297,201 @@ export default function SeoPlanPage() {
       </div>
 
       <div className="space-y-5" hidden={tab !== 'plan'}>
-        {canWrite ? (
-          <form onSubmit={create} className="card space-y-4 p-6">
-            <label className="block text-sm">
-              <span className="font-semibold">{t('strat.business')}</span>
-              <textarea
-                className="input mt-1"
-                rows={3}
-                required
-                minLength={10}
-                maxLength={600}
-                dir="auto"
-                placeholder={t('strat.businessPh')}
-                value={business}
-                onChange={(e) => setBusiness(e.target.value)}
-                disabled={busy}
-              />
-            </label>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="block text-sm">
-                <span className="font-semibold">{t('strat.website')}</span>
-                <input
-                  className="input mt-1"
-                  dir="ltr"
-                  maxLength={2000}
-                  placeholder="www.example.com"
-                  value={website}
-                  onChange={(e) => setWebsite(e.target.value)}
-                  disabled={busy}
-                />
-              </label>
-              <label className="block text-sm">
-                <span className="font-semibold">{t('strat.location')}</span>
-                <input
-                  className="input mt-1"
-                  dir="auto"
-                  maxLength={100}
-                  placeholder={t('strat.locationPh')}
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                  disabled={busy}
-                />
-              </label>
-              <label className="block text-sm">
-                <span className="font-semibold">{t('studio.audience')}</span>
-                <input
-                  className="input mt-1"
-                  dir="auto"
-                  maxLength={150}
-                  value={audience}
-                  onChange={(e) => setAudience(e.target.value)}
-                  disabled={busy}
-                />
-              </label>
-              <label className="block text-sm">
-                <span className="font-semibold">{t('studio.language')}</span>
-                <select
-                  className="input mt-1"
-                  value={language}
-                  onChange={(e) => setLanguage(e.target.value as Lang)}
-                  disabled={busy}
+        {plan && (
+          <section className="card border-brand/40 p-6">
+            <h2 className="font-display text-lg font-semibold">{t('nextBlog.title')}</h2>
+            {next ? (
+              <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0">
+                  <h3 className="text-base font-semibold" dir="auto">
+                    {next.title}
+                  </h3>
+                  <p className="text-xs text-muted" dir="auto">
+                    {t('strat.keyword')} <strong>{next.keyword}</strong>
+                  </p>
+                  {next.why && (
+                    <p className="mt-1 text-sm text-slate-600" dir="auto">
+                      {next.why}
+                    </p>
+                  )}
+                </div>
+                {canWrite && (
+                  <div className="flex flex-wrap gap-2">
+                    <Link href={briefLink(next.keyword)} className="btn-ghost btn-sm">
+                      <ListChecks size={14} aria-hidden /> {t('brief.prepare')}
+                    </Link>
+                    <Link
+                      href={writeArticleLink(next.title, next.keyword, { sourceId, language })}
+                      className="btn-primary btn-sm"
+                    >
+                      <PenLine size={14} aria-hidden /> {t('strat.write')}
+                    </Link>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="mt-2 text-sm text-slate-600">{t('next.allDone')}</p>
+            )}
+            {canWrite && (
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  className="btn-ghost btn-sm"
+                  disabled={ideasBusy}
+                  onClick={moreIdeas}
                 >
-                  {Object.entries(LANG_LABELS).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+                  <Sparkles size={14} aria-hidden />{' '}
+                  {ideasBusy ? t('common.loading') : t('ideas.more')}
+                </button>
+                {ideasNote && (
+                  <p role="status" className="text-xs text-slate-700">
+                    {ideasNote}
+                  </p>
+                )}
+              </div>
+            )}
+          </section>
+        )}
+        <details open={!plan} className="space-y-3">
+          {plan && (
+            <summary className="cursor-pointer text-sm font-semibold text-brand">
+              {t('plan.settings')}
+            </summary>
+          )}
+          {canWrite ? (
+            <form onSubmit={create} className="card space-y-4 p-6">
               <label className="block text-sm">
-                <span className="font-semibold">{t('play.document')}</span>
-                <select
-                  className="input mt-1"
-                  value={sourceId}
-                  onChange={(e) => setSourceId(e.target.value)}
-                  disabled={busy}
-                >
-                  <option value="">{t('play.noDocument')}</option>
-                  {sources.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.title}
-                    </option>
-                  ))}
-                </select>
-                <Link href="/sources" className="mt-1 inline-block text-xs text-brand underline">
-                  {t('play.addDocument')}
-                </Link>
-              </label>
-              <label className="block text-sm">
-                <span className="font-semibold">{t('play.competitors')}</span>
+                <span className="font-semibold">{t('strat.business')}</span>
                 <textarea
                   className="input mt-1"
                   rows={3}
-                  dir="ltr"
-                  maxLength={2000}
-                  placeholder="www.competitor.com"
-                  value={competitors}
-                  onChange={(e) => setCompetitors(e.target.value)}
+                  required
+                  minLength={10}
+                  maxLength={600}
+                  dir="auto"
+                  placeholder={t('strat.businessPh')}
+                  value={business}
+                  onChange={(e) => setBusiness(e.target.value)}
                   disabled={busy}
                 />
               </label>
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <button className="btn-primary" disabled={busy || business.trim().length < 10}>
-                <Search size={15} aria-hidden /> {busy ? t('strat.working') : t('strat.go')}
-              </button>
-              <button
-                type="button"
-                className="btn-ghost"
-                disabled={checking || !website.trim()}
-                onClick={checkSite}
-              >
-                {checking ? t('strat.checkingSite') : t('strat.checkSite')}
-              </button>
-              <p className="text-xs text-muted">{t('strat.cost')}</p>
-            </div>
-            {checkError && (
-              <p className="rounded-lg border border-red-200 bg-danger-soft p-3 text-sm text-danger-ink">
-                {checkError}
-              </p>
-            )}
-            {error && (
-              <p className="rounded-lg border border-red-200 bg-danger-soft p-3 text-sm text-danger-ink">
-                {error}
-              </p>
-            )}
-          </form>
-        ) : (
-          <p className="rounded-lg bg-slate-100 p-3 text-sm text-slate-600">
-            {t('studio.readOnly')}
-          </p>
-        )}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block text-sm">
+                  <span className="font-semibold">{t('strat.website')}</span>
+                  <input
+                    className="input mt-1"
+                    dir="ltr"
+                    maxLength={2000}
+                    placeholder="www.example.com"
+                    value={website}
+                    onChange={(e) => setWebsite(e.target.value)}
+                    disabled={busy}
+                  />
+                </label>
+                <label className="block text-sm">
+                  <span className="font-semibold">{t('strat.location')}</span>
+                  <input
+                    className="input mt-1"
+                    dir="auto"
+                    maxLength={100}
+                    placeholder={t('strat.locationPh')}
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                    disabled={busy}
+                  />
+                </label>
+                <label className="block text-sm">
+                  <span className="font-semibold">{t('studio.audience')}</span>
+                  <input
+                    className="input mt-1"
+                    dir="auto"
+                    maxLength={150}
+                    value={audience}
+                    onChange={(e) => setAudience(e.target.value)}
+                    disabled={busy}
+                  />
+                </label>
+                <label className="block text-sm">
+                  <span className="font-semibold">{t('studio.language')}</span>
+                  <select
+                    className="input mt-1"
+                    value={language}
+                    onChange={(e) => setLanguage(e.target.value as Lang)}
+                    disabled={busy}
+                  >
+                    {Object.entries(LANG_LABELS).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block text-sm">
+                  <span className="font-semibold">{t('play.document')}</span>
+                  <select
+                    className="input mt-1"
+                    value={sourceId}
+                    onChange={(e) => setSourceId(e.target.value)}
+                    disabled={busy}
+                  >
+                    <option value="">{t('play.noDocument')}</option>
+                    {sources.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.title}
+                      </option>
+                    ))}
+                  </select>
+                  <Link href="/sources" className="mt-1 inline-block text-xs text-brand underline">
+                    {t('play.addDocument')}
+                  </Link>
+                </label>
+                <label className="block text-sm">
+                  <span className="font-semibold">{t('play.competitors')}</span>
+                  <textarea
+                    className="input mt-1"
+                    rows={3}
+                    dir="ltr"
+                    maxLength={2000}
+                    placeholder="www.competitor.com"
+                    value={competitors}
+                    onChange={(e) => setCompetitors(e.target.value)}
+                    disabled={busy}
+                  />
+                </label>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <button className="btn-primary" disabled={busy || business.trim().length < 10}>
+                  <Search size={15} aria-hidden /> {busy ? t('strat.working') : t('strat.go')}
+                </button>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  disabled={checking || !website.trim()}
+                  onClick={checkSite}
+                >
+                  {checking ? t('strat.checkingSite') : t('strat.checkSite')}
+                </button>
+                <p className="text-xs text-muted">{t('strat.cost')}</p>
+              </div>
+              {checkError && (
+                <p className="rounded-lg border border-red-200 bg-danger-soft p-3 text-sm text-danger-ink">
+                  {checkError}
+                </p>
+              )}
+              {error && (
+                <p className="rounded-lg border border-red-200 bg-danger-soft p-3 text-sm text-danger-ink">
+                  {error}
+                </p>
+              )}
+            </form>
+          ) : (
+            <p className="rounded-lg bg-slate-100 p-3 text-sm text-slate-600">
+              {t('studio.readOnly')}
+            </p>
+          )}
+        </details>
 
         {report && currentOrgId && (
           <SiteReport report={report} orgId={currentOrgId} changes={changes} />
@@ -460,8 +564,23 @@ export default function SeoPlanPage() {
             <Strategies plan={plan} canWrite={canWrite} from={{ sourceId, language }} />
 
             <section className="card p-6">
-              <h2 className="font-display text-lg font-semibold">{t('strat.articles')}</h2>
-              <p className="text-xs text-muted">{t('strat.articlesHint')}</p>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-lg font-semibold">{t('strat.articles')}</h2>
+                  <p className="text-xs text-muted">{t('strat.articlesHint')}</p>
+                </div>
+                {canWrite && (
+                  <button
+                    type="button"
+                    className="btn-ghost btn-sm"
+                    disabled={ideasBusy}
+                    onClick={moreIdeas}
+                  >
+                    <Sparkles size={14} aria-hidden />{' '}
+                    {ideasBusy ? t('common.loading') : t('ideas.more')}
+                  </button>
+                )}
+              </div>
               {doneCount > 0 && (
                 <div className="mt-3">
                   <p className="text-sm font-semibold">

@@ -33,6 +33,7 @@ import { fitMeta } from '../studio/fit-meta';
 import { buildStrategiesPrompt, cleanStrategies, strategiesSchema } from './strategies';
 import { LANGUAGE_NAME } from '../studio/content-prompts';
 import { buildPlanPrompt, cleanPlan, PlanInput, planLanguageOk, planSchema } from './plan';
+import { buildIdeasPrompt, cleanIdeas, ideasSchema } from './more-ideas';
 import sharp from 'sharp';
 import { FREE_ROUTER } from '../ai/openrouter.provider';
 import { safeFetchImage } from '../sources/safe-fetch';
@@ -405,6 +406,44 @@ export class StrategyService {
       facts: source.facts.map((f) => f.value),
       excerpt: source.originalText.slice(0, 3000),
     };
+  }
+
+  /** More blog ideas for a plan that exists: new topics only. Uses one AI generation. */
+  async moreIdeas(
+    orgId: string,
+    userId: string,
+    input: {
+      business: string;
+      location?: string;
+      audience?: string;
+      language: Language;
+      knownTitles: string[];
+      knownKeywords: string[];
+      searches?: string[];
+    },
+  ) {
+    const written = await this.prisma.contentPiece.findMany({
+      where: { organizationId: orgId, kind: ContentKind.ARTICLE },
+      select: { title: true },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+    });
+    const writtenTitles = written.map((w) => w.title);
+    const { system, prompt, maxTokens } = buildIdeasPrompt({
+      ...input,
+      knownTitles: [...input.knownTitles, ...writtenTitles].slice(0, 60),
+    });
+    const out = await this.ai.generateJson(
+      { orgId, userId },
+      { step: 'write', system, prompt, maxTokens, temperature: 0.6, schema: ideasSchema },
+    );
+    const articles = cleanIdeas(
+      out.data,
+      { titles: input.knownTitles, keywords: input.knownKeywords },
+      writtenTitles,
+      input.language,
+    );
+    return { articles, model: out.model };
   }
 
   /** A keyword and blog plan. The website check is optional: if it fails, the plan is still made. */

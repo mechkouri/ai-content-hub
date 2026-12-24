@@ -18,6 +18,15 @@ const planInput = z.object({
   searches: z.array(z.string().trim().min(1).max(200)).max(20).optional(),
   language: z.enum(LANGUAGES),
 });
+const ideasInput = z.object({
+  business: z.string().trim().min(10).max(600),
+  location: z.string().trim().max(100).optional(),
+  audience: z.string().trim().max(150).optional(),
+  language: z.enum(LANGUAGES),
+  knownTitles: z.array(z.string().trim().max(200)).max(60),
+  knownKeywords: z.array(z.string().trim().max(100)).max(60),
+  searches: z.array(z.string().trim().min(1).max(200)).max(20).optional(),
+});
 const auditInput = z.object({ website });
 const briefInput = z.object({
   keyword: z.string().trim().min(2).max(80),
@@ -46,6 +55,17 @@ export class StrategyController {
   @RequirePermission('content:write')
   plan(@Param('orgId') orgId: string, @Req() req: AuthenticatedRequest, @Body() body: unknown) {
     return this.strategy.plan(orgId, req.user.id, parseBody(planInput, body));
+  }
+
+  /** More blog ideas for an existing plan. Uses one AI generation. */
+  @Post('more-ideas')
+  @RequirePermission('content:write')
+  moreIdeas(
+    @Param('orgId') orgId: string,
+    @Req() req: AuthenticatedRequest,
+    @Body() body: unknown,
+  ) {
+    return this.strategy.moreIdeas(orgId, req.user.id, parseBody(ideasInput, body));
   }
 
   /** Title, description, related keywords and an outline for one article. Uses one or two AI generations. */

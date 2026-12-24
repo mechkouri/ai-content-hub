@@ -137,6 +137,27 @@ describe('StrategyService', () => {
   });
 });
 
+describe('more blog ideas', () => {
+  it('asks for new topics only, scoped to this organization, and returns cleaned ideas', async () => {
+    const { service, prisma, ai } = make(async () => {
+      throw new Error('no fetch');
+    });
+    prisma.contentPiece.findMany.mockResolvedValue([{ title: 'Best bakery in town' }]);
+    const out = await service.moreIdeas('org1', 'u1', {
+      business: 'A bakery in Casablanca',
+      language: 'en',
+      knownTitles: ['Planned already'],
+      knownKeywords: [],
+    });
+    expect(prisma.contentPiece.findMany.mock.calls[0][0].where.organizationId).toBe('org1');
+    const asked = ai.generateJson.mock.calls[0][1];
+    expect(asked.prompt).toContain('Planned already');
+    expect(out.articles).toHaveLength(1);
+    expect(out.articles[0].title).toBe('Best bakery');
+    expect(out.articles[0].covered).toBe(true);
+  });
+});
+
 describe('a plan in the wrong language', () => {
   const fr = { business: 'Une boulangerie à Casablanca', language: 'fr' as const };
   const english = {
