@@ -57,6 +57,11 @@ const listSchema = z.object({
   scheduledFrom: z.coerce.date().optional(),
   scheduledTo: z.coerce.date().optional(),
 });
+const rewriteSectionSchema = z.object({
+  content: z.record(z.unknown()),
+  section: z.number().int().min(0).max(30),
+  instruction: z.string().trim().max(200).optional(),
+});
 const altSchema = z.object({ altText: z.string().max(500) });
 const attachSchema = z.object({ assetId: z.string().uuid() });
 const drawSchema = z.object({ prompt: z.string().trim().min(3).max(500).optional() });
@@ -102,6 +107,18 @@ export class StudioController {
   ) {
     const { content } = parseBody(updateSchema, body);
     return this.studio.clearer(orgId, req.user.id, uuid(id), content);
+  }
+
+  @Post(':id/rewrite-section')
+  @RequirePermission('ai:use')
+  rewriteSection(
+    @Param('orgId') orgId: string,
+    @Param('id') id: string,
+    @Req() req: AuthenticatedRequest,
+    @Body() body: unknown,
+  ) {
+    const { content, section, instruction } = parseBody(rewriteSectionSchema, body);
+    return this.studio.rewriteSection(orgId, req.user.id, uuid(id), content, section, instruction);
   }
 
   @Post(':id/summary-table')

@@ -37,6 +37,12 @@ const ENTRIES: readonly Entry[] = [
     'La réécriture plus claire est réservée aux articles.',
     'إعادة الكتابة الأوضح للمقالات فقط.',
   ],
+  [
+    'Section rewriting is for articles.',
+    'La réécriture d’une section est réservée aux articles.',
+    'إعادة كتابة القسم للمقالات فقط.',
+  ],
+  ['That section does not exist.', 'Cette section n’existe pas.', 'هذا القسم غير موجود.'],
   ['Tables are for articles.', 'Les tableaux sont réservés aux articles.', 'الجداول للمقالات فقط.'],
   ['That is not a web link.', 'Ce n’est pas un lien web.', 'هذا ليس رابط ويب.'],
   ['Document not found', 'Document introuvable', 'المستند غير موجود'],

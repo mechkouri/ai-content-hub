@@ -1,4 +1,5 @@
 import { applyClearer, clearerPrompt, clearerSchema, sectionsToClear } from './clearer-rewrite';
+import { applySection, sectionPrompt, sectionSchema } from './section-rewrite';
 import { removeContactNoise } from './contact-noise';
 import { removeRepeats } from './remove-repeats';
 import { z } from 'zod';
@@ -840,6 +841,44 @@ export class StudioService {
     const article = parsed.data as ArticleContent;
     const result = await this.clearerSections(orgId, userId, article, piece.language as Language);
     return { content: result.article, added: result.changed };
+  }
+
+  /** Rewrites one section of the text being edited as asked. Saves nothing: the person checks and saves. */
+  async rewriteSection(
+    orgId: string,
+    userId: string,
+    id: string,
+    rawContent: unknown,
+    index: number,
+    instruction?: string,
+  ) {
+    const piece = await this.find(orgId, id);
+    if (piece.kind !== ContentKind.ARTICLE)
+      throw new BadRequestException('Section rewriting is for articles.');
+    const parsed = schemaFor('ARTICLE').safeParse(rawContent);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    const article = parsed.data as ArticleContent;
+    if (!article.sections[index]) throw new BadRequestException('That section does not exist.');
+    const { org, brand, verified } = await this.context(orgId, piece.sourceId);
+    const { system, prompt, maxTokens } = sectionPrompt(
+      article,
+      index,
+      instruction,
+      piece.language,
+      verified.map((f) => f.value),
+    );
+    const out = await this.ai.generateJson(
+      { orgId, userId },
+      { step: 'write', system, prompt, maxTokens, temperature: 0.6, schema: sectionSchema },
+    );
+    const known = [...this.corpus(verified, org, brand, {}), article.sections[index].body];
+    const result = applySection(
+      article,
+      index,
+      out.data.body,
+      (text) => findUnsupportedClaims({ text }, known).length === 0,
+    );
+    return { content: result.article, added: result.changed ? 1 : 0 };
   }
 
   /** One table summing up the text being edited, if it has none. Saves nothing. */

@@ -555,6 +555,42 @@ describe('content studio API', () => {
     });
   });
 
+  describe('rewriting one section', () => {
+    it('rewrites the chosen section of the text being edited, without saving', async () => {
+      const made = await generate({ sourceId: SRC, kind: 'ARTICLE' }).expect(201);
+      const old =
+        'Visit the campus on the open day and meet the teachers who will answer your questions about the school.';
+      const fresh =
+        'Come to the campus on the open day. You can meet the teachers there and ask them your questions about the school.';
+      nextRaw = { body: fresh };
+      const content = article({
+        sections: [
+          { heading: 'A', body: old },
+          { heading: 'B', body: 'Another part.' },
+        ],
+      });
+      const url = `${base}/${made.body.piece.id}/rewrite-section`;
+      const res = await request(app.getHttpServer())
+        .post(url)
+        .set('Authorization', as(U_EDITOR))
+        .send({ content, section: 0, instruction: 'friendlier' })
+        .expect(201);
+      expect(res.body.added).toBe(1);
+      expect(res.body.content.sections[0].body).toBe(fresh);
+      expect(res.body.content.sections[1].body).toBe('Another part.');
+      await request(app.getHttpServer())
+        .post(url)
+        .set('Authorization', as(U_EDITOR))
+        .send({ content, section: 9 })
+        .expect(400);
+      await request(app.getHttpServer())
+        .post(url)
+        .set('Authorization', as(U_VIEWER))
+        .send({ content, section: 0 })
+        .expect(403);
+    });
+  });
+
   describe('summary table', () => {
     it('adds a table to the text being edited, without saving', async () => {
       const made = await generate({ sourceId: SRC, kind: 'ARTICLE' }).expect(201);
