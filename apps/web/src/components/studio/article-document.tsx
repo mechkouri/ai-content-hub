@@ -503,6 +503,7 @@ export function ArticleDocument({
   warnings,
   disabled,
   rewriteBase,
+  onRewrite,
 }: {
   value: ArticleContent;
   onChange: (v: ArticleContent) => void;
@@ -510,6 +511,8 @@ export function ArticleDocument({
   disabled?: boolean;
   /** The article's API address: when given, each section offers a rewrite button. */
   rewriteBase?: string;
+  /** Called with the article after a section was rewritten, so the page can offer to undo it. */
+  onRewrite?: (v: ArticleContent) => void;
 }) {
   const { t } = useI18n();
   const { currentOrgId } = useApp();
@@ -606,7 +609,12 @@ export function ArticleDocument({
               onPicture={addPicture}
             />
             {rewriteBase && !disabled && (
-              <SectionRewrite base={rewriteBase} article={a} index={i} onChange={onChange} />
+              <SectionRewrite
+                base={rewriteBase}
+                article={a}
+                index={i}
+                onChange={onRewrite ?? onChange}
+              />
             )}
             {(s.subsections ?? []).map((sub, k) => (
               <div key={k} className="group relative ms-4 border-s-2 border-slate-100 ps-3 pt-2">
