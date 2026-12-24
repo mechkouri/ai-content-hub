@@ -19,6 +19,7 @@ export interface PlanRow {
   keyword: string;
   date: string;
   autoApprove?: boolean;
+  cover?: boolean;
 }
 
 /** Tomorrow's date (YYYY-MM-DD) by the clock in UTC, the day the first article is written. */
@@ -33,6 +34,7 @@ export function planRows<T extends Idea>(
     start: string;
     everyDays: number;
     autoApprove: boolean;
+    cover?: boolean;
     written: (idea: T) => unknown;
     max?: number;
   },
@@ -51,5 +53,6 @@ export function planRows<T extends Idea>(
       .slice(0, 500),
     date: addDays(opts.start, i * opts.everyDays),
     ...(opts.autoApprove ? { autoApprove: true } : {}),
+    ...(opts.cover ? { cover: true } : {}),
   }));
 }

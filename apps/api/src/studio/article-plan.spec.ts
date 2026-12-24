@@ -45,8 +45,15 @@ function make() {
     submit: jest.fn().mockResolvedValue({}),
     approve: jest.fn().mockResolvedValue({}),
   };
-  const service = new ArticlePlanService(prisma as any, studio as any, {} as any, approvals as any);
-  return { service, studio, prisma, approvals, row: () => row };
+  const images = { generate: jest.fn().mockResolvedValue({ assetId: 'a1' }) };
+  const service = new ArticlePlanService(
+    prisma as any,
+    studio as any,
+    {} as any,
+    approvals as any,
+    images as any,
+  );
+  return { service, studio, prisma, approvals, images, row: () => row };
 }
 
 const input = {
@@ -343,5 +350,63 @@ describe('checking and approving the article on its own', () => {
     await service.runDue(at('2026-12-10'));
     await service.save('org1', 'u1', auto, at('2026-12-10'));
     expect(row().items[0]).toMatchObject({ status: 'done', approval: 'approved' });
+  });
+});
+
+describe('a cover picture for each written article', () => {
+  const at = (day: string) => new Date(`${day}T06:00:00Z`);
+  const withCover = {
+    sourceId: 's1',
+    language: 'fr' as const,
+    items: [
+      { title: 'Premier guide', instructions: '', date: '2026-12-10', cover: true },
+      { title: 'Second guide', instructions: '', date: '2026-12-11' },
+    ],
+  };
+
+  it('accepts the setting in the plan the controller reads', () => {
+    expect(
+      planInput.parse({ ...withCover, sourceId: '123e4567-e89b-12d3-a456-426614174000' }).items[0]
+        .cover,
+    ).toBe(true);
+  });
+
+  it('draws the cover from the article’s own image idea, as the person who made the plan', async () => {
+    const { service, images, row } = make();
+    await service.save('org1', 'u1', withCover, NOW);
+    await service.runDue(at('2026-12-10'));
+    expect(images.generate).toHaveBeenCalledWith('org1', 'c1', 'u1');
+    expect(row().items[0]).toMatchObject({ status: 'done', cover: true, coverAdded: true });
+  });
+
+  it('keeps the article when the picture fails, and says so', async () => {
+    const { service, images, row } = make();
+    images.generate.mockRejectedValue(new Error('Daily image limit reached'));
+    await service.save('org1', 'u1', withCover, NOW);
+    await service.runDue(at('2026-12-10'));
+    expect(row().items[0]).toMatchObject({ status: 'done', contentId: 'c1', coverAdded: false });
+  });
+
+  it('never draws a picture for a row that did not ask for one', async () => {
+    const { service, images } = make();
+    await service.save('org1', 'u1', withCover, NOW);
+    await service.runDue(at('2026-12-10'));
+    await service.runDue(at('2026-12-11'));
+    expect(images.generate).toHaveBeenCalledTimes(1);
+  });
+
+  it('draws the picture before the approval, so what is published has it', async () => {
+    const { service, images, approvals } = make();
+    const order: string[] = [];
+    images.generate.mockImplementation(async () => (order.push('image'), {}));
+    approvals.approve.mockImplementation(async () => (order.push('approve'), {}));
+    await service.save(
+      'org1',
+      'u1',
+      { ...withCover, items: [{ ...withCover.items[0], autoApprove: true }] },
+      NOW,
+    );
+    await service.runDue(at('2026-12-10'));
+    expect(order).toEqual(['image', 'approve']);
   });
 });

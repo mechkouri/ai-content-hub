@@ -5,6 +5,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { cleanMetaIdeas, metaIdeasPrompt, metaIdeasSchema } from './meta-ideas';
 import { Language, optionsSchema } from './content-schemas';
 import { ApprovalsService } from './approvals.service';
+import { ImagesService } from './images.service';
 import { approvalGate } from './auto-approve';
 import { StudioService } from './studio.service';
 
@@ -28,6 +29,8 @@ export interface PlanRow {
   social?: SocialKind[];
   /** Check the article when it is written and approve it if it passes, so the workflow rules can publish it. */
   autoApprove?: boolean;
+  /** Draw a cover picture from the article's own image idea. */
+  cover?: boolean;
 }
 
 export const SOCIAL_KINDS = ['INSTAGRAM', 'FACEBOOK', 'LINKEDIN'] as const;
@@ -41,6 +44,8 @@ export interface PlanItem extends PlanRow {
   postsFailed?: SocialKind[];
   /** What the automatic check did: approved, or held for a person to read. */
   approval?: 'approved' | 'held';
+  /** Whether the cover picture was drawn (it is best effort: the article is kept either way). */
+  coverAdded?: boolean;
 }
 
 export interface ArticlePlanInput {
@@ -66,6 +71,7 @@ export class ArticlePlanService {
     private readonly studio: StudioService,
     private readonly ai: AiService,
     private readonly approvals: ApprovalsService,
+    private readonly images: ImagesService,
   ) {}
 
   get(orgId: string) {
@@ -94,6 +100,7 @@ export class ArticlePlanService {
             posts: done.posts,
             postsFailed: done.postsFailed,
             approval: done.approval,
+            coverAdded: done.coverAdded,
           }
         : { ...row, status: 'pending' };
     });
@@ -203,6 +210,8 @@ export class ArticlePlanService {
       });
       item.status = 'done';
       item.contentId = made.piece.id;
+      // The picture comes first, so the approval (and the publishing it triggers) sees the finished article.
+      if (item.cover) item.coverAdded = await this.addCover(plan, made.piece.id);
       if (item.autoApprove) item.approval = await this.checkAndApprove(plan, made);
       lastError = await this.writePosts(plan, item, noFigures);
     } catch (e) {
@@ -223,6 +232,20 @@ export class ArticlePlanService {
           ? { nextRunAt: later(dayOf(next.date), tomorrow) }
           : { nextRunAt: new Date(now.getTime() + EVERY_DAYS * DAY) }),
     });
+  }
+
+  /** Best effort: a picture that cannot be drawn (daily limit, provider down) never costs the article. */
+  private async addCover(
+    plan: { organizationId: string; createdById: string },
+    contentId: string,
+  ): Promise<boolean> {
+    try {
+      await this.images.generate(plan.organizationId, contentId, plan.createdById);
+      return true;
+    } catch (e) {
+      this.log.warn(`Cover picture failed: ${e instanceof Error ? e.message : e}`);
+      return false;
+    }
   }
 
   /**

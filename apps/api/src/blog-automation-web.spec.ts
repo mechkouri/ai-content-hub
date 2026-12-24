@@ -15,6 +15,7 @@ const lib = require('../../web/src/lib/blog-automation') as {
       start: string;
       everyDays: number;
       autoApprove: boolean;
+      cover?: boolean;
       written: (i: Idea) => unknown;
       max?: number;
     },
@@ -24,6 +25,7 @@ const lib = require('../../web/src/lib/blog-automation') as {
     keyword: string;
     date: string;
     autoApprove?: boolean;
+    cover?: boolean;
   }[];
   tomorrow: (now: Date) => string;
 };
@@ -83,6 +85,11 @@ describe('turning the blog plan into a schedule', () => {
     expect(row.instructions).toContain('Premier'.slice(0, 0) + 'Un long point');
     expect(row.autoApprove).toBe(true);
     expect(lib.planRows([idea('A')], opts)[0].autoApprove).toBeUndefined();
+  });
+
+  it('asks for a cover picture only when chosen', () => {
+    expect(lib.planRows([idea('A')], { ...opts, cover: true })[0].cover).toBe(true);
+    expect(lib.planRows([idea('A')], opts)[0].cover).toBeUndefined();
   });
 
   it('never makes more rows than a plan can hold', () => {
