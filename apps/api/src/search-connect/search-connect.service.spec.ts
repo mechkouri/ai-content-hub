@@ -112,3 +112,47 @@ describe('connecting Bing with one button', () => {
     );
   });
 });
+
+describe('the pages Google shows', () => {
+  const env = { ...process.env };
+  beforeAll(() => {
+    Object.assign(process.env, {
+      GOOGLE_CLIENT_ID: 'google-client-id',
+      GOOGLE_CLIENT_SECRET: 'google-client-secret',
+      WEB_ORIGIN: 'https://app.example',
+    });
+  });
+  afterAll(() => {
+    process.env = env;
+  });
+
+  const connected = (answers: Record<string, unknown>) => {
+    const made = make(answers);
+    const locked = Buffer.from(JSON.stringify({ refreshToken: 'long' })).toString('base64');
+    made.rows.push({
+      organizationId: 'o',
+      provider: 'google',
+      siteUrl: 'sc-domain:atlas.example',
+      createdById: 'u',
+      credentials: 'locked:' + locked,
+    });
+    return made;
+  };
+  const page = { keys: ['https://atlas.example/blog/a'], clicks: 2, impressions: 50, position: 4 };
+
+  it('asks for the last 28 days and the 28 before, and answers with both', async () => {
+    const { service } = connected({
+      'oauth2.googleapis.com': { access_token: 'short' },
+      searchAnalytics: { rows: [page] },
+    });
+    const out = await service.pages('o');
+    expect(out.siteUrl).toBe('sc-domain:atlas.example');
+    expect(out.now).toEqual([{ page: page.keys[0], clicks: 2, impressions: 50, position: 4 }]);
+    expect(out.before).toHaveLength(1);
+  });
+
+  it('works only for a connected organization', async () => {
+    const { service } = connected({ 'oauth2.googleapis.com': { access_token: 's' } });
+    await expect(service.pages('other')).rejects.toThrow('not connected');
+  });
+});

@@ -1,0 +1,131 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { apiFetch, ContentSummary, PublishJob } from '@/lib/api';
+import { describeError } from '@/lib/errors';
+import { useI18n } from '@/lib/i18n';
+import { PageLine, rankRows, RankRow, rankSummary } from '@/lib/rank-tracking';
+
+interface Pages {
+  siteUrl: string;
+  now: PageLine[];
+  before: PageLine[];
+}
+
+const GROUPS = ['top3', 'page1', 'page2', 'far', 'none'] as const;
+const TONE: Record<(typeof GROUPS)[number], string> = {
+  top3: 'bg-emerald-100 text-emerald-800',
+  page1: 'bg-sky-100 text-sky-800',
+  page2: 'bg-amber-100 text-amber-800',
+  far: 'bg-slate-100 text-slate-700',
+  none: 'bg-slate-100 text-slate-500',
+};
+
+/** Where each published article ranks on Google, with the move since the 28 days before. */
+export function RankTracking({ orgId, articles }: { orgId: string; articles: ContentSummary[] }) {
+  const { t } = useI18n();
+  const [state, setState] = useState<'loading' | 'not-connected' | 'error' | 'ready'>('loading');
+  const [message, setMessage] = useState('');
+  const [rows, setRows] = useState<RankRow[]>([]);
+
+  useEffect(() => {
+    if (!orgId) return;
+    let stale = false;
+    const base = `/organizations/${orgId}`;
+    (async () => {
+      setState('loading');
+      const status = await apiFetch<{ connected: { provider: string }[] }>(
+        `${base}/search-connections`,
+      );
+      if (!status.connected.some((c) => c.provider === 'google')) {
+        if (!stale) setState('not-connected');
+        return;
+      }
+      const [pages, jobs] = await Promise.all([
+        apiFetch<Pages>(`${base}/search-connections/google/pages`),
+        apiFetch<PublishJob[]>(`${base}/publishing/jobs`),
+      ]);
+      if (stale) return;
+      setRows(rankRows(jobs, articles, pages.now, pages.before));
+      setState('ready');
+    })().catch((e) => {
+      if (stale) return;
+      setMessage(describeError(e));
+      setState('error');
+    });
+    return () => {
+      stale = true;
+    };
+  }, [orgId, articles]);
+
+  if (state === 'loading') return <p className="text-sm text-muted">{t('rank.loading')}</p>;
+  if (state === 'not-connected') {
+    return <p className="card p-5 text-sm text-muted">{t('rank.connect')}</p>;
+  }
+  if (state === 'error') {
+    return (
+      <p role="alert" className="text-sm text-red-600">
+        {message}
+      </p>
+    );
+  }
+  if (!rows.length) return <p className="card p-5 text-sm text-muted">{t('rank.empty')}</p>;
+
+  const summary = rankSummary(rows);
+  return (
+    <section className="space-y-4">
+      <p className="text-sm text-muted">{t('rank.intro')}</p>
+      <div className="flex flex-wrap gap-2">
+        {GROUPS.map((g) => (
+          <span key={g} className={`rounded-full px-3 py-1 text-xs font-semibold ${TONE[g]}`}>
+            {t(`rank.group.${g}`)}: {summary[g]}
+          </span>
+        ))}
+      </div>
+      <ul className="card divide-y divide-line">
+        {rows.map((r) => (
+          <li key={r.id} className="flex flex-wrap items-center gap-3 p-4 text-sm">
+            <div className="min-w-0 flex-1">
+              <a
+                href={r.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold hover:underline"
+                dir="auto"
+              >
+                {r.title}
+              </a>
+              <p className="text-xs text-muted">
+                {r.position == null
+                  ? t('rank.waiting')
+                  : t('rank.stats', { clicks: r.clicks, views: r.impressions })}
+              </p>
+            </div>
+            <span className={`rounded-full px-3 py-1 text-xs font-semibold ${TONE[r.group]}`}>
+              {r.position == null ? t('rank.group.none') : `#${r.position}`}
+            </span>
+            <span
+              className={`w-24 text-end text-xs font-semibold ${
+                r.move == null || r.move === 0
+                  ? 'text-muted'
+                  : r.move > 0
+                    ? 'text-emerald-700'
+                    : 'text-red-600'
+              }`}
+            >
+              {r.move == null
+                ? r.position == null
+                  ? ''
+                  : t('rank.new')
+                : r.move === 0
+                  ? t('rank.same')
+                  : r.move > 0
+                    ? t('rank.up', { n: r.move })
+                    : t('rank.down', { n: Math.abs(r.move) })}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

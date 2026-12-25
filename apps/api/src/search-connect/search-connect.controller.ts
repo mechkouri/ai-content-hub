@@ -88,6 +88,12 @@ export class SearchConnectController {
     return this.connections.searches(orgId, provider(name));
   }
 
+  @Get('google/pages')
+  @RequirePermission('content:read')
+  pages(@Param('orgId') orgId: string) {
+    return this.connections.pages(orgId);
+  }
+
   @Delete(':provider')
   @RequirePermission('channel:write')
   disconnect(@Param('orgId') orgId: string, @Param('provider') name: string) {

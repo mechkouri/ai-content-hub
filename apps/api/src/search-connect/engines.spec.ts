@@ -1,4 +1,4 @@
-import { bingRows, googleRows, pickSite } from './engines';
+import { bingRows, googlePages, googleRows, pickSite } from './engines';
 
 describe('reading what the search engines answer', () => {
   it('adds up Bing’s weekly lines, weighting the place by how often it was seen', () => {
@@ -31,5 +31,18 @@ describe('reading what the search engines answer', () => {
     expect(pickSite(sites, 'https://bread.example/about')).toBe('http://bread.example/');
     expect(pickSite(sites, 'nothing.example')).toBeNull();
     expect(pickSite(['https://only.example/'])).toBe('https://only.example/');
+  });
+});
+
+describe('reading the pages Google shows', () => {
+  it('reads one line per page, rounding the place', () => {
+    const rows = [
+      { keys: ['https://a.example/blog/x'], clicks: 4, impressions: 80, position: 7.26 },
+      { keys: [''], clicks: 1, impressions: 1, position: 1 },
+    ];
+    expect(googlePages({ rows })).toEqual([
+      { page: 'https://a.example/blog/x', clicks: 4, impressions: 80, position: 7.3 },
+    ]);
+    expect(googlePages(null)).toEqual([]);
   });
 });
