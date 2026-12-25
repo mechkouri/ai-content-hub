@@ -1,0 +1,18 @@
+name: Keep the API awake
+
+# The API runs on a free server that sleeps when nobody calls it, and the timers that write, approve and publish
+# on schedule sleep with it. A call every 10 minutes keeps them running on time.
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Call the health check
+        run: curl --silent --show-error --fail --max-time 90 --retry 3 --retry-delay 20 https://ai-content-hub-api.onrender.com/api/health
