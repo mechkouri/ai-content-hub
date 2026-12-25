@@ -21,6 +21,7 @@ import {
 } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
+import { AutopilotPlan, autopilotAlerts } from '@/lib/autopilot-alerts';
 import { publishProblems } from '@/lib/publish-problems';
 import { SeoNext } from './seo-next';
 import { KindBadge, StatCard, StatusDot, StepItem } from './widgets';
@@ -33,6 +34,8 @@ export interface OverviewData {
   /** Where posts are published, and what happened to them. Empty for roles that cannot see them. */
   channels: Channel[];
   jobs: PublishJob[];
+  /** The blog autopilot's schedule, if there is one. */
+  autopilot?: AutopilotPlan | null;
 }
 
 const KIND = Object.fromEntries(CONTENT_KINDS.map((k) => [k.id, k]));
@@ -72,7 +75,7 @@ export function Overview({
   guest?: boolean;
 }) {
   const t = useT();
-  const { sources, content, ai, hasBrandKit, channels, jobs } = data;
+  const { sources, content, ai, hasBrandKit, channels, jobs, autopilot } = data;
   const ready = sources.filter((s) => s.status === 'EXTRACTED');
   const needExtraction = sources.filter((s) => s.status !== 'EXTRACTED');
   const review = content.filter((c) => c.status === 'NEEDS_REVIEW');
@@ -92,6 +95,21 @@ export function Overview({
         </span>
       ),
       icon: <AlertTriangle size={18} className="text-danger" aria-hidden />,
+    })),
+    ...autopilotAlerts(autopilot ?? null, content, new Date()).map((a) => ({
+      key: a.key,
+      href: a.contentId ? `/studio/${a.contentId}` : '/seo',
+      title: a.title,
+      detail:
+        a.kind === 'held'
+          ? t('dash.ap.held')
+          : a.kind === 'failed'
+            ? t('dash.ap.failed')
+            : a.kind === 'late'
+              ? t('dash.ap.late', { date: a.detail ?? '' })
+              : (a.detail ?? t('dash.ap.error')),
+      chip: <span className="chip-warn">{t('dash.ap.chip')}</span>,
+      icon: <AlertTriangle size={18} className="text-warn" aria-hidden />,
     })),
     ...review.map((c) => ({
       key: `c-${c.id}`,
