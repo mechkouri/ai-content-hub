@@ -13,6 +13,7 @@ import {
   SourceSummary,
 } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
+import type { AutopilotPlan } from '@/lib/autopilot-alerts';
 import { useT } from '@/lib/i18n';
 
 const EMPTY: OverviewData = {
@@ -44,7 +45,8 @@ export default function Dashboard() {
       apiFetch<BrandKit>(`${base}/brand-kits/active`),
       apiFetch<Channel[]>(`${base}/channels`),
       apiFetch<PublishJob[]>(`${base}/publishing/jobs`),
-    ]).then(([sources, content, ai, brand, channels, jobs]) => {
+      apiFetch<{ plan: AutopilotPlan | null }>(`${base}/article-plan`),
+    ]).then(([sources, content, ai, brand, channels, jobs, autopilot]) => {
       if (!live) return;
       setData({
         sources: sources.status === 'fulfilled' ? sources.value : [],
@@ -53,6 +55,7 @@ export default function Dashboard() {
         hasBrandKit: brand.status === 'fulfilled',
         channels: channels.status === 'fulfilled' ? channels.value : [],
         jobs: jobs.status === 'fulfilled' ? jobs.value : [],
+        autopilot: autopilot.status === 'fulfilled' ? autopilot.value.plan : null,
       });
     });
     return () => {
