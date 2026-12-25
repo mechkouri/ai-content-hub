@@ -10,6 +10,7 @@ import { useI18n } from '@/lib/i18n';
 import { keepSeo, useSeoSync } from '@/lib/use-seo-sync';
 import type { MessageKey } from '@/lib/i18n/messages';
 import { SearchData } from '@/components/seo/search-data';
+import { RankTracking } from '@/components/seo/rank-tracking';
 import { planSearches } from '@/lib/search-data';
 import { nextSite, readSavedSite, siteChanges, siteKey } from '@/lib/seo-report';
 import { SiteReport } from '@/components/seo/site-report';
@@ -29,7 +30,7 @@ import {
 } from '@/lib/seo-plan';
 
 // The plan comes first; the searches from Google or Bing are an optional extra that makes it better.
-const TABS = ['plan', 'blogs', 'calendar', 'searches'] as const;
+const TABS = ['plan', 'blogs', 'calendar', 'ranks', 'searches'] as const;
 
 export default function SeoPlanPage() {
   const { currentOrgId, currentRole } = useApp();
@@ -284,6 +285,8 @@ export default function SeoPlanPage() {
       </div>
 
       {/* Every part stays in the page, so changing tab loses nothing that was typed or loaded. */}
+      {tab === 'ranks' && <RankTracking orgId={currentOrgId ?? ''} articles={articles} />}
+
       <div hidden={tab !== 'searches'}>
         <SearchData
           key={synced}

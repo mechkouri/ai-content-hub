@@ -47,6 +47,26 @@ export function googleRows(body: unknown): SearchRow[] {
   }));
 }
 
+export interface PageRow {
+  page: string;
+  clicks: number;
+  impressions: number;
+  position: number;
+}
+
+/** Google's answer when asked by page: one line per address. */
+export function googlePages(body: unknown): PageRow[] {
+  const rows = (body as { rows?: Record<string, unknown>[] } | null)?.rows;
+  return (Array.isArray(rows) ? rows : [])
+    .map((r) => ({
+      page: String((r.keys as unknown[])?.[0] ?? ''),
+      clicks: count(r.clicks),
+      impressions: count(r.impressions),
+      position: round(count(r.position)),
+    }))
+    .filter((r) => r.page);
+}
+
 const host = (site: string) => {
   const s = site.trim().replace(/^sc-domain:/, '');
   try {

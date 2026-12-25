@@ -8,7 +8,7 @@ import {
 import { SecretsService } from '../channels/secrets.service';
 import { loadEnv } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
-import { bingRows, googleRows, pickSite, SearchRow } from './engines';
+import { bingRows, googlePages, googleRows, pickSite, PageRow, SearchRow } from './engines';
 
 export const SEARCH_FETCH = Symbol('SEARCH_FETCH');
 export type SearchProvider = 'google' | 'bing';
@@ -38,6 +38,8 @@ const SIGN_IN: Record<
 /** How long a person has to finish signing in at Google. */
 const SIGN_IN_MS = 15 * 60 * 1000;
 const DAYS = 90;
+/** Rank tracking compares two stretches of this many days. */
+const WINDOW = 28;
 
 @Injectable()
 export class SearchConnectService {
@@ -231,7 +233,8 @@ export class SearchConnectService {
     return row;
   }
 
-  async searches(orgId: string, provider: SearchProvider) {
+  /** The saved connection and the headers to call its engine with. */
+  private async access(orgId: string, provider: SearchProvider) {
     const row = await this.find(orgId, provider);
     const secret = this.secrets.decrypt(row.credentials);
     const refused = 'The connection stopped working. Disconnect and connect again.';
@@ -249,7 +252,11 @@ export class SearchConnectService {
         });
       }
     }
-    const headers = { Authorization: `Bearer ${access}` };
+    return { row, secret, refused, headers: { Authorization: `Bearer ${access}` } };
+  }
+
+  async searches(orgId: string, provider: SearchProvider) {
+    const { row, secret, refused, headers } = await this.access(orgId, provider);
     let rows: SearchRow[];
     if (provider === 'bing') {
       const site = `siteUrl=${encodeURIComponent(row.siteUrl)}`;
@@ -280,6 +287,33 @@ export class SearchConnectService {
       rows = googleRows(body);
     }
     return { siteUrl: row.siteUrl, rows };
+  }
+
+  /** Where each page of the site stood on Google in the last 28 days, and in the 28 days before. */
+  async pages(orgId: string) {
+    const { row, refused, headers } = await this.access(orgId, 'google');
+    const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
+    const ask = async (from: number, to: number): Promise<PageRow[]> => {
+      const body = await this.json(
+        `${GOOGLE_API}/sites/${encodeURIComponent(row.siteUrl)}/searchAnalytics/query`,
+        {
+          method: 'POST',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            startDate: day(from),
+            endDate: day(to),
+            dimensions: ['page'],
+            rowLimit: 1000,
+          }),
+        },
+      );
+      if (!body) throw new UnprocessableEntityException(refused);
+      return googlePages(body);
+    };
+    // Google's newest days are still incomplete, so each stretch ends a couple of days ago.
+    const now = await ask(WINDOW + 2, 2);
+    const before = await ask(WINDOW * 2 + 2, WINDOW + 3);
+    return { siteUrl: row.siteUrl, now, before };
   }
 
   async disconnect(orgId: string, provider: SearchProvider) {
