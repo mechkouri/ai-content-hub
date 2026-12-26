@@ -215,7 +215,7 @@ export function ContentCalendar({
             date: r.date || undefined,
             // A document deleted since then falls back to the calendar's one.
             sourceId: documents.find((d) => d.id === r.sourceId)?.id,
-            social: social.length ? social : undefined,
+            social: r.social?.length ? r.social : social.length ? social : undefined,
             // Set by the blog plan automation: saving the table must not turn it off.
             autoApprove: r.autoApprove || undefined,
             cover: r.cover || undefined,

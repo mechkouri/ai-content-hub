@@ -1,4 +1,4 @@
-import { approvalGate, MIN_AUTO_SCORE } from './auto-approve';
+import { approvalGate, MIN_AUTO_SCORE, postGate } from './auto-approve';
 
 const good = {
   piece: { status: 'READY', warnings: [] as unknown[] },
@@ -33,5 +33,18 @@ describe('the automatic quality check before approval', () => {
   it('holds anything it cannot read, instead of approving it', () => {
     expect(approvalGate({} as any).ok).toBe(false);
     expect(approvalGate(null as any).ok).toBe(false);
+  });
+});
+
+describe('the automatic check before a post is approved', () => {
+  it('passes a post with no flagged claim', () => {
+    expect(postGate({ piece: { status: 'READY', warnings: [] } }).ok).toBe(true);
+    expect(postGate({ piece: {} }).ok).toBe(true);
+  });
+  it('holds a post that needs review or has warnings, and anything unreadable', () => {
+    expect(postGate({ piece: { status: 'NEEDS_REVIEW', warnings: [] } }).ok).toBe(false);
+    expect(postGate({ piece: { status: 'READY', warnings: [{ id: 1 }] } }).ok).toBe(false);
+    expect(postGate(null).ok).toBe(false);
+    expect(postGate({}).ok).toBe(false);
   });
 });

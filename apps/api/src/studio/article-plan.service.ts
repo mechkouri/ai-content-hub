@@ -6,7 +6,7 @@ import { cleanMetaIdeas, metaIdeasPrompt, metaIdeasSchema } from './meta-ideas';
 import { Language, optionsSchema } from './content-schemas';
 import { ApprovalsService } from './approvals.service';
 import { ImagesService } from './images.service';
-import { approvalGate } from './auto-approve';
+import { approvalGate, postGate } from './auto-approve';
 import { StudioService } from './studio.service';
 
 export const EVERY_DAYS = 7;
@@ -40,7 +40,7 @@ export interface PlanItem extends PlanRow {
   status: 'pending' | 'done' | 'failed';
   tries?: number;
   contentId?: string;
-  posts?: { kind: SocialKind; id: string }[];
+  posts?: { kind: SocialKind; id: string; approval?: 'approved' | 'held' }[];
   postsFailed?: SocialKind[];
   /** What the automatic check did: approved, or held for a person to read. */
   approval?: 'approved' | 'held';
@@ -213,7 +213,7 @@ export class ArticlePlanService {
       // The picture comes first, so the approval (and the publishing it triggers) sees the finished article.
       if (item.cover) item.coverAdded = await this.addCover(plan, made.piece.id);
       if (item.autoApprove) item.approval = await this.checkAndApprove(plan, made);
-      lastError = await this.writePosts(plan, item, noFigures);
+      lastError = await this.writePosts(plan, item, noFigures, item.approval === 'approved');
     } catch (e) {
       lastError = e instanceof Error ? e.message : 'The article could not be written.';
       item.tries = (item.tries ?? 0) + 1;
@@ -257,16 +257,23 @@ export class ArticlePlanService {
     made: Parameters<typeof approvalGate>[0] & { piece: { id: string } },
   ): Promise<'approved' | 'held'> {
     if (!approvalGate(made).ok) return 'held';
+    return this.approve(plan, made.piece.id);
+  }
+
+  private async approve(
+    plan: { organizationId: string; createdById: string },
+    id: string,
+  ): Promise<'approved' | 'held'> {
     try {
       await this.approvals.submit(
         plan.organizationId,
-        made.piece.id,
+        id,
         plan.createdById,
         'Checked automatically by the blog plan.',
       );
       await this.approvals.approve(
         plan.organizationId,
-        made.piece.id,
+        id,
         plan.createdById,
         'Approved automatically: it passed the quality check.',
       );
@@ -285,6 +292,7 @@ export class ArticlePlanService {
     plan: { organizationId: string; createdById: string; sourceId: string; language: string },
     item: PlanItem,
     noFigures: (s: string) => string,
+    approveToo = false,
   ): Promise<string | null> {
     let error: string | null = null;
     item.posts = [];
@@ -304,7 +312,12 @@ export class ArticlePlanService {
             ).slice(0, 500),
           }),
         });
-        item.posts.push({ kind, id: made.piece.id });
+        const post: NonNullable<PlanItem['posts']>[number] = { kind, id: made.piece.id };
+        // Posts follow their article: once it is approved by itself, so are the posts that pass the check.
+        if (approveToo) {
+          post.approval = postGate(made).ok ? await this.approve(plan, made.piece.id) : 'held';
+        }
+        item.posts.push(post);
       } catch (e) {
         item.postsFailed.push(kind);
         error ??= e instanceof Error ? e.message : 'A post could not be written.';

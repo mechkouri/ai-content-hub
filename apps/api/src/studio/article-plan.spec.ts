@@ -410,3 +410,75 @@ describe('a cover picture for each written article', () => {
     expect(order).toEqual(['image', 'approve']);
   });
 });
+
+describe('approving the posts of an approved article', () => {
+  const run = async (autoApprove: boolean, over: (s: any) => void = () => {}) => {
+    const made = make();
+    made.studio.generate.mockImplementation(async (_o: string, _u: string, dto: any) => ({
+      piece: { id: `id-${dto.kind}`, status: 'READY', warnings: [] },
+      seoScore: 95,
+      seoChecks: [{ id: 'word-count', ok: true }],
+    }));
+    over(made);
+    await made.service.save(
+      'org1',
+      'u1',
+      {
+        ...input,
+        items: [
+          {
+            title: 'Premier guide',
+            instructions: '',
+            autoApprove,
+            social: ['FACEBOOK' as const, 'LINKEDIN' as const],
+          },
+        ],
+      },
+      NOW,
+    );
+    await made.service.runDue(NOW);
+    return made;
+  };
+
+  it('approves each post once the article is approved, so the rules publish them', async () => {
+    const { approvals, row } = await run(true);
+    const ids = approvals.approve.mock.calls.map((c: any[]) => c[1]);
+    expect(ids).toEqual(['id-ARTICLE', 'id-FACEBOOK', 'id-LINKEDIN']);
+    expect(row().items[0].posts).toEqual([
+      { kind: 'FACEBOOK', id: 'id-FACEBOOK', approval: 'approved' },
+      { kind: 'LINKEDIN', id: 'id-LINKEDIN', approval: 'approved' },
+    ]);
+  });
+
+  it('leaves the posts for a person when the article was not approved by itself', async () => {
+    const { approvals } = await run(false);
+    expect(approvals.approve).not.toHaveBeenCalled();
+  });
+
+  it('holds a post with a flagged claim, and keeps the others', async () => {
+    const { approvals, row } = await run(true, ({ studio }) => {
+      const base = studio.generate.getMockImplementation();
+      studio.generate.mockImplementation(async (o: string, u: string, dto: any) => {
+        const out = await base!(o, u, dto);
+        if (dto.kind === 'FACEBOOK') out.piece.status = 'NEEDS_REVIEW';
+        return out;
+      });
+    });
+    expect(approvals.approve.mock.calls.map((c: any[]) => c[1])).toEqual([
+      'id-ARTICLE',
+      'id-LINKEDIN',
+    ]);
+    expect(row().items[0].posts.map((p: any) => p.approval)).toEqual(['held', 'approved']);
+  });
+
+  it('holds a post whose approval fails, without losing the article', async () => {
+    const { row } = await run(true, ({ approvals }) => {
+      approvals.approve.mockImplementation(async (_o: string, id: string) => {
+        if (id === 'id-FACEBOOK') throw new Error('nope');
+        return {};
+      });
+    });
+    expect(row().items[0].status).toBe('done');
+    expect(row().items[0].posts[0].approval).toBe('held');
+  });
+});

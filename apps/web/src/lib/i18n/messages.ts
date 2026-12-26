@@ -1150,6 +1150,10 @@ export const en = {
   'bauto.status':
     '{pending} waiting, {done} written, {approved} approved automatically, {held} kept for your review.',
   'bauto.ruleName': 'Blog plan: publish approved articles',
+  'bauto.social': 'Also write a post for each article',
+  'bauto.socialHint':
+    'Each post announces the new article. With automatic approval on, posts that pass the check are published on that network too.',
+  'bauto.socialRuleName': 'Blog plan: publish approved posts',
   'blogPlan.empty': 'Make your plan first (Plan tab). Your blog ideas will appear here.',
   'seoTab.calendar': 'Calendar',
   'seoTab.ranks': 'Google rank',
@@ -3229,6 +3233,10 @@ export const fr: Messages = {
   'bauto.status':
     '{pending} en attente, {done} écrits, {approved} approuvés automatiquement, {held} gardés pour votre relecture.',
   'bauto.ruleName': 'Plan de blog : publier les articles approuvés',
+  'bauto.social': 'Écrire aussi un post pour chaque article',
+  'bauto.socialHint':
+    'Chaque post annonce le nouvel article. Avec l’approbation automatique, les posts qui passent la vérification sont aussi publiés sur ce réseau.',
+  'bauto.socialRuleName': 'Plan de blog : publier les posts approuvés',
   'blogPlan.empty':
     'Faites d’abord votre plan (onglet Plan). Vos idées d’articles apparaîtront ici.',
   'seoTab.calendar': 'Calendrier',
@@ -5274,6 +5282,10 @@ export const ar: Messages = {
   'bauto.status':
     '{pending} في الانتظار، {done} مكتوبة، {approved} اعتُمدت تلقائيًا، {held} محفوظة لمراجعتك.',
   'bauto.ruleName': 'خطة المدونة: نشر المقالات المعتمدة',
+  'bauto.social': 'اكتب أيضًا منشورًا لكل مقال',
+  'bauto.socialHint':
+    'كل منشور يعلن عن المقال الجديد. مع الاعتماد التلقائي، تُنشر المنشورات التي تجتاز الفحص على تلك الشبكة أيضًا.',
+  'bauto.socialRuleName': 'خطة المدونة: نشر المنشورات المعتمدة',
   'blogPlan.empty': 'أنشئ خطتك أولًا (تبويب الخطة). ستظهر أفكار مقالاتك هنا.',
   'seoTab.calendar': 'التقويم',
   'seoTab.ranks': 'ترتيب جوجل',
