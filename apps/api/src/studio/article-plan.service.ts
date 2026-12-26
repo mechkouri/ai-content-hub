@@ -23,6 +23,8 @@ export interface PlanRow {
   metaDescription?: string;
   /** YYYY-MM-DD. Rows without one are written a week apart. */
   date?: string;
+  /** UTC time of day (HH:MM) the article is written; without one, 06:00. */
+  time?: string;
   /** This row's own facts; without it, the plan's document. */
   sourceId?: string;
   /** Posts announcing the article, written right after it. */
@@ -55,7 +57,7 @@ export interface ArticlePlanInput {
 }
 
 /** The morning of the planned day. */
-const dayOf = (date: string) => new Date(`${date}T06:00:00Z`);
+const dayOf = (date: string, time = '06:00') => new Date(`${date}T${time}:00Z`);
 const later = (a: Date, b: Date) => (a > b ? a : b);
 
 /**
@@ -111,7 +113,7 @@ export class ArticlePlanService {
       language: input.language,
       items: items as unknown as Prisma.InputJsonValue,
       enabled: !!first,
-      nextRunAt: first?.date ? later(dayOf(first.date), now) : now,
+      nextRunAt: first?.date ? later(dayOf(first.date, first.time), now) : now,
       lastError: null,
       createdById: userId,
     };
@@ -221,7 +223,8 @@ export class ArticlePlanService {
     }
     // A dated row waits for its day, never two on the same one.
     const next = items.find((i) => i.status === 'pending');
-    const tomorrow = dayOf(new Date(now.getTime() + DAY).toISOString().slice(0, 10));
+    const nextDay = new Date(now.getTime() + DAY).toISOString().slice(0, 10);
+    const tomorrow = dayOf(nextDay, next?.time);
     return stop({
       items: items as unknown as Prisma.InputJsonValue,
       lastError,
@@ -229,7 +232,7 @@ export class ArticlePlanService {
       ...(lastError && item.status !== 'done'
         ? { nextRunAt: new Date(now.getTime() + DAY) }
         : next?.date
-          ? { nextRunAt: later(dayOf(next.date), tomorrow) }
+          ? { nextRunAt: later(dayOf(next.date, next.time), tomorrow) }
           : { nextRunAt: new Date(now.getTime() + EVERY_DAYS * DAY) }),
     });
   }

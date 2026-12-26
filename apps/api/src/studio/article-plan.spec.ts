@@ -482,3 +482,51 @@ describe('approving the posts of an approved article', () => {
     expect(row().items[0].posts[0].approval).toBe('held');
   });
 });
+
+describe('a time of day for each article', () => {
+  const timed = {
+    sourceId: 's1',
+    language: 'fr' as const,
+    items: [
+      { title: 'Premier guide', instructions: '', date: '2026-12-10', time: '09:30' },
+      { title: 'Second guide', instructions: '', date: '2026-12-11', time: '18:00' },
+      { title: 'Troisième guide', instructions: '', date: '2026-12-12' },
+    ],
+  };
+  const utc = (s: string) => new Date(`${s}:00Z`);
+
+  it('waits for the chosen time of the day, and the 06:00 default without one', async () => {
+    const { service, studio, row } = make();
+    await service.save('org1', 'u1', timed, NOW);
+    expect(row().nextRunAt).toEqual(utc('2026-12-10T09:30'));
+    await service.runDue(utc('2026-12-10T09:29'));
+    expect(studio.generate).not.toHaveBeenCalled();
+    await service.runDue(utc('2026-12-10T09:30'));
+    expect(studio.generate).toHaveBeenCalledTimes(1);
+    expect(row().nextRunAt).toEqual(utc('2026-12-11T18:00'));
+    await service.runDue(utc('2026-12-11T18:00'));
+    expect(row().nextRunAt).toEqual(utc('2026-12-12T06:00'));
+  });
+
+  it('still writes only one a day when the time is early', async () => {
+    const { service, row } = make();
+    const early = {
+      ...timed,
+      items: [
+        { title: 'A', instructions: '', date: '2026-12-10', time: '22:00' },
+        { title: 'B', instructions: '', date: '2026-12-10', time: '23:00' },
+      ],
+    };
+    await service.save('org1', 'u1', early, NOW);
+    await service.runDue(utc('2026-12-10T22:00'));
+    expect(row().nextRunAt.getTime()).toBeGreaterThanOrEqual(utc('2026-12-11T00:00').getTime());
+  });
+
+  it('accepts only a real time of day', () => {
+    const base = { sourceId: '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b', language: 'fr' };
+    const row = { title: 'Guide', date: '2026-12-10' };
+    const parse = (time: string) => planInput.parse({ ...base, items: [{ ...row, time }] });
+    expect(parse('09:30').items[0].time).toBe('09:30');
+    for (const bad of ['25:00', '9:30', '09:60', 'noon']) expect(() => parse(bad)).toThrow();
+  });
+});
