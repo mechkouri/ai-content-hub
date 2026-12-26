@@ -1,10 +1,11 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { apiFetch, ContentSummary, PublishJob } from '@/lib/api';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
-import { PageLine, rankRows, RankRow, rankSummary } from '@/lib/rank-tracking';
+import { boostList, PageLine, rankRows, RankRow, rankSummary } from '@/lib/rank-tracking';
 
 interface Pages {
   siteUrl: string;
@@ -72,6 +73,7 @@ export function RankTracking({ orgId, articles }: { orgId: string; articles: Con
   if (!rows.length) return <p className="card p-5 text-sm text-muted">{t('rank.empty')}</p>;
 
   const summary = rankSummary(rows);
+  const boost = boostList(rows);
   return (
     <section className="space-y-4">
       <p className="text-sm text-muted">{t('rank.intro')}</p>
@@ -82,6 +84,29 @@ export function RankTracking({ orgId, articles }: { orgId: string; articles: Con
           </span>
         ))}
       </div>
+      {boost.length > 0 && (
+        <div className="card space-y-2 p-4">
+          <h3 className="font-display text-base font-semibold">{t('rank.boost')}</h3>
+          <p className="text-xs text-muted">{t('rank.boostHint')}</p>
+          <ul className="divide-y divide-line">
+            {boost.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
+                <span className="min-w-0 flex-1" dir="auto">
+                  {r.title}
+                  <span className="block text-xs text-muted">
+                    {r.reason === 'dropped'
+                      ? t('rank.boostDropped', { n: Math.abs(r.move!), place: r.position! })
+                      : t('rank.boostAlmost', { place: r.position! })}
+                  </span>
+                </span>
+                <Link href={`/studio/${r.id}`} className="btn-ghost btn-sm">
+                  {t('rank.improve')}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <ul className="card divide-y divide-line">
         {rows.map((r) => (
           <li key={r.id} className="flex flex-wrap items-center gap-3 p-4 text-sm">
