@@ -15,6 +15,7 @@ import {
 import { useApp } from '@/lib/app-context';
 import type { AutopilotPlan } from '@/lib/autopilot-alerts';
 import { useT } from '@/lib/i18n';
+import { PageLine, rankDrops, rankRows } from '@/lib/rank-tracking';
 
 const EMPTY: OverviewData = {
   sources: [],
@@ -62,6 +63,40 @@ export default function Dashboard() {
       live = false;
     };
   }, [currentOrgId]);
+
+  // Google is asked after the page is shown, and only when it is connected: a slow or missing answer costs nothing.
+  const dataReady = !!data;
+  useEffect(() => {
+    if (!currentOrgId || !dataReady) return;
+    let live = true;
+    const base = `/organizations/${currentOrgId}`;
+    (async () => {
+      const status = await apiFetch<{ connected: { provider: string }[] }>(
+        `${base}/search-connections`,
+      );
+      if (!status.connected.some((c) => c.provider === 'google')) return;
+      const pages = await apiFetch<{ now: PageLine[]; before: PageLine[] }>(
+        `${base}/search-connections/google/pages`,
+      );
+      if (!live) return;
+      setData((d) => {
+        if (!d) return d;
+        const rows = rankRows(d.jobs, d.content, pages.now, pages.before);
+        const drops = rankDrops(rows).map((r) => ({
+          id: r.id,
+          title: r.title,
+          move: Math.abs(r.move ?? 0),
+          position: r.position ?? 0,
+        }));
+        return { ...d, drops };
+      });
+    })().catch(() => {
+      /* the dashboard works without Google */
+    });
+    return () => {
+      live = false;
+    };
+  }, [currentOrgId, dataReady]);
 
   if (!user) {
     return (
