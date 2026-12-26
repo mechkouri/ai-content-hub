@@ -117,3 +117,85 @@ describe('turning the blog plan into a schedule', () => {
     expect(lib.tomorrow(new Date('2026-12-31T10:00:00Z'))).toBe('2027-01-01');
   });
 });
+
+describe('blog plan timing', () => {
+  const timing = require('../../web/src/lib/blog-automation') as {
+    planRows: (ideas: any[], opts: any) => any[];
+    utcSlot: (
+      date: string,
+      localTime: string,
+      offsetMinutes: number,
+    ) => { date: string; time: string };
+  };
+  const ideas = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      title: `Sujet ${i}`,
+      keyword: 'k',
+      why: 'w',
+      outline: [],
+      priority: 2,
+      covered: false,
+    }));
+  const base = { start: '2026-12-25', everyDays: 1, autoApprove: true, written: () => false };
+
+  it('turns a local time into the UTC date and time the server uses', () => {
+    // Morocco in winter is UTC+1: the browser reports an offset of -60 minutes.
+    expect(timing.utcSlot('2026-12-25', '09:30', -60)).toEqual({
+      date: '2026-12-25',
+      time: '08:30',
+    });
+    expect(timing.utcSlot('2026-12-25', '09:30', 0)).toEqual({ date: '2026-12-25', time: '09:30' });
+    // A far-east clock reaches back to the day before.
+    expect(timing.utcSlot('2026-12-25', '06:00', -480)).toEqual({
+      date: '2026-12-24',
+      time: '22:00',
+    });
+    // A western clock reaches forward.
+    expect(timing.utcSlot('2026-12-25', '20:00', 300)).toEqual({
+      date: '2026-12-26',
+      time: '01:00',
+    });
+    expect(timing.utcSlot('2026-12-25', '10:15', -330)).toEqual({
+      date: '2026-12-25',
+      time: '04:45',
+    });
+  });
+
+  it('gives each row the chosen time', () => {
+    const rows = timing.planRows(ideas(2), { ...base, time: '09:30', offsetMinutes: 0 });
+    expect(rows.map((r) => [r.date, r.time])).toEqual([
+      ['2026-12-25', '09:30'],
+      ['2026-12-26', '09:30'],
+    ]);
+    expect(timing.planRows(ideas(1), base)[0]).not.toHaveProperty('time');
+  });
+
+  it('skips Saturdays and Sundays when asked', () => {
+    // 2026-12-25 is a Friday.
+    const rows = timing.planRows(ideas(4), { ...base, skipWeekends: true });
+    expect(rows.map((r) => r.date)).toEqual([
+      '2026-12-25',
+      '2026-12-28',
+      '2026-12-29',
+      '2026-12-30',
+    ]);
+  });
+
+  it('moves a start that falls on a weekend to Monday, and keeps the interval', () => {
+    const rows = timing.planRows(ideas(3), {
+      ...base,
+      start: '2026-12-26',
+      everyDays: 2,
+      skipWeekends: true,
+    });
+    expect(rows.map((r) => r.date)).toEqual(['2026-12-28', '2026-12-30', '2027-01-01']);
+  });
+
+  it('keeps every day when weekends are not skipped', () => {
+    expect(timing.planRows(ideas(3), { ...base, start: '2026-12-26' }).map((r) => r.date)).toEqual([
+      '2026-12-26',
+      '2026-12-27',
+      '2026-12-28',
+    ]);
+  });
+});

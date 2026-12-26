@@ -22,6 +22,7 @@ interface Rule {
 }
 
 const EVERY = [1, 2, 3, 7] as const;
+const HOURS = Array.from({ length: 17 }, (_, i) => `${String(i + 6).padStart(2, '0')}:00`);
 const NETWORKS: Record<SocialKind, string> = {
   FACEBOOK: 'Facebook',
   LINKEDIN: 'LinkedIn',
@@ -65,6 +66,8 @@ export function BlogAutomation({
   const [cover, setCover] = useState(true);
   const [publish, setPublish] = useState(false);
   const [channelId, setChannelId] = useState('');
+  const [time, setTime] = useState('');
+  const [skipWeekends, setSkipWeekends] = useState(false);
   const [social, setSocial] = useState<SocialKind[]>([]);
   const [networks, setNetworks] = useState<Channel[]>([]);
   const [busy, setBusy] = useState(false);
@@ -102,8 +105,19 @@ export function BlogAutomation({
 
   const start = tomorrow(new Date());
   const rows = useMemo(
-    () => planRows(plan.articles, { start, everyDays, autoApprove, cover, social, written }),
-    [plan.articles, start, everyDays, autoApprove, cover, social, written],
+    () =>
+      planRows(plan.articles, {
+        start,
+        everyDays,
+        autoApprove,
+        cover,
+        social,
+        time: time || undefined,
+        offsetMinutes: new Date().getTimezoneOffset(),
+        skipWeekends,
+        written,
+      }),
+    [plan.articles, start, everyDays, autoApprove, cover, social, time, skipWeekends, written],
   );
   const pending = saved?.items.filter((i) => i.status === 'pending').length ?? 0;
   const counts = {
@@ -239,6 +253,36 @@ export function BlogAutomation({
               </option>
             ))}
           </select>
+        </label>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block text-sm">
+          <span className="font-semibold">{t('bauto.time')}</span>
+          <select
+            className="input mt-1"
+            value={time}
+            onChange={(e) => setTime(e.target.value)}
+            disabled={busy}
+          >
+            <option value="">{t('bauto.timeMorning')}</option>
+            {HOURS.map((h) => (
+              <option key={h} value={h}>
+                {h}
+              </option>
+            ))}
+          </select>
+          <span className="block text-xs text-muted">{t('bauto.timeHint')}</span>
+        </label>
+        <label className="flex items-start gap-2 self-end pb-5 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={skipWeekends}
+            onChange={(e) => setSkipWeekends(e.target.checked)}
+            disabled={busy}
+          />
+          <span className="font-semibold">{t('bauto.weekends')}</span>
         </label>
       </div>
 

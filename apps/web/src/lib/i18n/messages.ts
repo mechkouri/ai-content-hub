@@ -1150,6 +1150,10 @@ export const en = {
   'bauto.status':
     '{pending} waiting, {done} written, {approved} approved automatically, {held} kept for your review.',
   'bauto.ruleName': 'Blog plan: publish approved articles',
+  'bauto.time': 'Time of day',
+  'bauto.timeMorning': 'In the morning (default)',
+  'bauto.timeHint': 'Your local time. The article is written and published at about this time.',
+  'bauto.weekends': 'Skip Saturdays and Sundays',
   'bauto.social': 'Also write a post for each article',
   'bauto.socialHint':
     'Each post announces the new article. With automatic approval on, posts that pass the check are published on that network too.',
@@ -3233,6 +3237,10 @@ export const fr: Messages = {
   'bauto.status':
     '{pending} en attente, {done} écrits, {approved} approuvés automatiquement, {held} gardés pour votre relecture.',
   'bauto.ruleName': 'Plan de blog : publier les articles approuvés',
+  'bauto.time': 'Heure de la journée',
+  'bauto.timeMorning': 'Le matin (par défaut)',
+  'bauto.timeHint': 'Votre heure locale. L’article est écrit et publié vers cette heure.',
+  'bauto.weekends': 'Ne pas publier le samedi et le dimanche',
   'bauto.social': 'Écrire aussi un post pour chaque article',
   'bauto.socialHint':
     'Chaque post annonce le nouvel article. Avec l’approbation automatique, les posts qui passent la vérification sont aussi publiés sur ce réseau.',
@@ -5282,6 +5290,10 @@ export const ar: Messages = {
   'bauto.status':
     '{pending} في الانتظار، {done} مكتوبة، {approved} اعتُمدت تلقائيًا، {held} محفوظة لمراجعتك.',
   'bauto.ruleName': 'خطة المدونة: نشر المقالات المعتمدة',
+  'bauto.time': 'وقت اليوم',
+  'bauto.timeMorning': 'في الصباح (افتراضي)',
+  'bauto.timeHint': 'بتوقيتك المحلي. يُكتب المقال وينشر في هذا الوقت تقريبًا.',
+  'bauto.weekends': 'تخطّي السبت والأحد',
   'bauto.social': 'اكتب أيضًا منشورًا لكل مقال',
   'bauto.socialHint':
     'كل منشور يعلن عن المقال الجديد. مع الاعتماد التلقائي، تُنشر المنشورات التي تجتاز الفحص على تلك الشبكة أيضًا.',

@@ -34,6 +34,8 @@ type Row = CalendarRow & {
   postsFailed?: Social[];
   autoApprove?: boolean;
   cover?: boolean;
+  /** UTC time of day set by the blog plan automation. */
+  time?: string;
   approval?: 'approved' | 'held';
 };
 
@@ -219,6 +221,7 @@ export function ContentCalendar({
             // Set by the blog plan automation: saving the table must not turn it off.
             autoApprove: r.autoApprove || undefined,
             cover: r.cover || undefined,
+            time: r.time || undefined,
           })),
         }),
       });
