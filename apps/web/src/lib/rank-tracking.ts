@@ -98,3 +98,26 @@ export function rankSummary(rows: RankRow[]): Record<RankGroup, number> {
   for (const r of rows) out[r.group]++;
   return out;
 }
+
+export interface BoostRow extends RankRow {
+  reason: 'dropped' | 'almost';
+}
+
+/** A fall of this many places, or more, is worth a look. */
+const DROP = 3;
+
+/**
+ * Articles worth improving first: the ones that lost places, then the ones on page 2, which a better article can
+ * lift onto page 1. Articles not shown yet, and far ones, need time or a new topic, not an edit.
+ */
+export function boostList(rows: RankRow[]): BoostRow[] {
+  const dropped = rows
+    .filter((r) => r.position != null && r.move != null && r.move <= -DROP)
+    .sort((a, b) => a.move! - b.move!)
+    .map((r) => ({ ...r, reason: 'dropped' as const }));
+  const almost = rows
+    .filter((r) => r.group === 'page2' && !dropped.some((d) => d.id === r.id))
+    .sort((a, b) => a.position! - b.position!)
+    .map((r) => ({ ...r, reason: 'almost' as const }));
+  return [...dropped, ...almost];
+}

@@ -87,3 +87,43 @@ describe('rank tracking: where each article stands', () => {
     expect(rank.rankSummary(rows)).toEqual({ top3: 1, page1: 0, page2: 1, far: 0, none: 1 });
   });
 });
+
+describe('rank tracking: articles worth improving', () => {
+  const row = (id: string, position: number | null, move: number | null) => ({
+    id,
+    title: id,
+    url: `https://site.com/${id}`,
+    position,
+    move,
+    clicks: 0,
+    impressions: 0,
+    group: rank.groupOf(position),
+  });
+
+  it('lists page-2 articles, the nearest to page 1 first', () => {
+    const list = rank.boostList([row('a', 18, null), row('b', 11.5, null), row('c', 5, 0)]);
+    expect(list.map((r: any) => [r.id, r.reason])).toEqual([
+      ['b', 'almost'],
+      ['a', 'almost'],
+    ]);
+  });
+
+  it('lists an article that lost 3 places or more, even on page 1, the biggest fall first', () => {
+    const list = rank.boostList([row('a', 6, -3), row('b', 9, -6.5), row('c', 4, -2.9)]);
+    expect(list.map((r: any) => [r.id, r.reason])).toEqual([
+      ['b', 'dropped'],
+      ['a', 'dropped'],
+    ]);
+  });
+
+  it('puts a falling page-2 article under "dropped", once', () => {
+    const list = rank.boostList([row('a', 15, -4)]);
+    expect(list).toHaveLength(1);
+    expect(list[0].reason).toBe('dropped');
+  });
+
+  it('ignores articles Google has not shown, far ones, and good ones', () => {
+    const list = rank.boostList([row('a', null, null), row('b', 40, null), row('c', 2, 1)]);
+    expect(list).toEqual([]);
+  });
+});
