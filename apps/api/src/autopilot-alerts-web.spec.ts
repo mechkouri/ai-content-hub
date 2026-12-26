@@ -84,3 +84,68 @@ describe('what the autopilot needs from the person', () => {
     expect(new Set(keys).size).toBe(2);
   });
 });
+
+describe('the autopilot summary for the dashboard', () => {
+  const { autopilotSummary } = require('../../web/src/lib/autopilot-alerts') as {
+    autopilotSummary: (plan: any, now: Date) => any;
+  };
+  const now = new Date('2026-12-26T10:00:00Z');
+  const item = (title: string, date: string, over: object = {}) => ({
+    title,
+    date,
+    status: 'pending',
+    ...over,
+  });
+
+  it('is empty without a plan, or a plan with nothing in it', () => {
+    expect(autopilotSummary(null, now)).toBeNull();
+    expect(autopilotSummary({ enabled: false, lastError: null, items: [] }, now)).toBeNull();
+  });
+
+  it('names the next article and counts what was written, approved and held', () => {
+    const out = autopilotSummary(
+      {
+        enabled: true,
+        lastError: null,
+        items: [
+          item('A', '2026-12-24', { status: 'done', approval: 'approved' }),
+          item('B', '2026-12-25', { status: 'done', approval: 'held' }),
+          item('C', '2026-12-27'),
+          item('D', '2026-12-26'),
+        ],
+      },
+      now,
+    );
+    expect(out).toMatchObject({
+      running: true,
+      next: { title: 'D', date: '2026-12-26' },
+      written: 2,
+      approved: 1,
+      held: 1,
+      waiting: 2,
+      lastTitle: 'B',
+    });
+  });
+
+  it('says paused when stopped, and finished when nothing is left', () => {
+    const done = [item('A', '2026-12-24', { status: 'done' })];
+    expect(autopilotSummary({ enabled: false, lastError: null, items: done }, now)).toMatchObject({
+      running: false,
+      next: null,
+      waiting: 0,
+    });
+    const stopped = [...done, item('B', '2026-12-30')];
+    expect(autopilotSummary({ enabled: false, lastError: null, items: stopped }, now).running).toBe(
+      false,
+    );
+  });
+
+  it('does not count a failed article as waiting', () => {
+    const out = autopilotSummary(
+      { enabled: true, lastError: null, items: [item('A', '2026-12-24', { status: 'failed' })] },
+      now,
+    );
+    expect(out.waiting).toBe(0);
+    expect(out.failed).toBe(1);
+  });
+});
