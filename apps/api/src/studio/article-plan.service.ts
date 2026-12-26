@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AiService } from '../ai/ai.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -67,6 +67,9 @@ const later = (a: Date, b: Date) => (a > b ? a : b);
 @Injectable()
 export class ArticlePlanService {
   private readonly log = new Logger(ArticlePlanService.name);
+
+  /** Plans being written by a click, so a second click cannot start the same article. */
+  private readonly writing = new Set<string>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -149,6 +152,45 @@ export class ArticlePlanService {
   async remove(orgId: string) {
     await this.prisma.articlePlan.deleteMany({ where: { organizationId: orgId } });
     return { ok: true };
+  }
+
+  /**
+   * Writes the next waiting article now, without waiting for its day. It answers as soon as the work has begun,
+   * because writing takes a while; `finished` is for tests. The same claim as the timer is used, so the timer and
+   * a click can never write the same article twice, and the next article still waits for tomorrow.
+   */
+  async runNow(orgId: string, now = new Date()) {
+    const plan = await this.prisma.articlePlan.findUnique({ where: { organizationId: orgId } });
+    if (!plan) throw new NotFoundException('Not found');
+    if (!plan.enabled) throw new ConflictException('The autopilot is stopped. Start it first.');
+    if (!(plan.items as unknown as PlanItem[]).some((i) => i.status === 'pending')) {
+      throw new ConflictException('No article is waiting.');
+    }
+    // A second click while one is being written finds it taken.
+    if (this.writing.has(plan.id))
+      throw new ConflictException('An article is already being written.');
+    this.writing.add(plan.id);
+    let claim: { count: number };
+    try {
+      claim = await this.prisma.articlePlan.updateMany({
+        where: { id: plan.id, enabled: true, nextRunAt: { lte: plan.nextRunAt } },
+        data: { nextRunAt: new Date(now.getTime() + HOLD_MS) },
+      });
+    } catch (e) {
+      this.writing.delete(plan.id);
+      throw e;
+    }
+    if (!claim.count) {
+      this.writing.delete(plan.id);
+      throw new ConflictException('An article is already being written.');
+    }
+    const finished = this.write(plan, now)
+      .then(() => undefined)
+      .catch((e) =>
+        this.log.error(`Article plan ${plan.id} failed: ${e instanceof Error ? e.message : e}`),
+      )
+      .finally(() => this.writing.delete(plan.id));
+    return { started: true as const, finished };
   }
 
   async runDue(now = new Date()) {

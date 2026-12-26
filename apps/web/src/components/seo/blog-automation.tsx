@@ -203,6 +203,21 @@ export function BlogAutomation({
     setBusy(false);
   }
 
+  /** Starts the next article now. It takes a minute or two, so the status is read again a few times. */
+  async function writeNow() {
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      await apiFetch(`${url}/run-now`, { method: 'POST' });
+      setMessage(t('bauto.writingNow'));
+      for (let i = 1; i <= 8; i++) setTimeout(load, i * 20_000);
+    } catch (e) {
+      setError(describeError(e));
+    }
+    setBusy(false);
+  }
+
   async function stopIt() {
     setBusy(true);
     setError('');
@@ -378,6 +393,11 @@ export function BlogAutomation({
         <button type="button" className="btn-primary" disabled={!ready} onClick={startIt}>
           {busy ? t('common.loading') : t('bauto.start')}
         </button>
+        {saved?.enabled && pending > 0 && (
+          <button type="button" className="btn-ghost" disabled={busy} onClick={writeNow}>
+            {t('bauto.writeNow')}
+          </button>
+        )}
         {saved?.enabled && (
           <button type="button" className="btn-ghost" disabled={busy} onClick={stopIt}>
             {t('bauto.stop')}

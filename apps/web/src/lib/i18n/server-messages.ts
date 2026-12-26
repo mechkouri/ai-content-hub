@@ -894,6 +894,17 @@ const ENTRIES: readonly Entry[] = [
     'يمكن اعتماد أو إعادة المحتوى قيد المراجعة فقط',
   ],
   ['This image is already attached', 'Cette image est déjà jointe', 'هذه الصورة مرفقة بالفعل'],
+  [
+    'The autopilot is stopped. Start it first.',
+    'Le pilote automatique est arrêté. Démarrez-le d’abord.',
+    'الطيار الآلي متوقف. شغّله أولًا.',
+  ],
+  ['No article is waiting.', 'Aucun article en attente.', 'لا يوجد مقال في الانتظار.'],
+  [
+    'An article is already being written.',
+    'Un article est déjà en cours d’écriture.',
+    'يجري كتابة مقال بالفعل.',
+  ],
   ['That image is not attached', 'Cette image n’est pas jointe', 'هذه الصورة غير مرفقة'],
   [
     'Pictures inside the text are only for articles.',
