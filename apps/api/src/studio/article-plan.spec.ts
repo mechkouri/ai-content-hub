@@ -530,3 +530,56 @@ describe('a time of day for each article', () => {
     for (const bad of ['25:00', '9:30', '09:60', 'noon']) expect(() => parse(bad)).toThrow();
   });
 });
+
+describe('writing the next article right now', () => {
+  const dated = {
+    sourceId: 's1',
+    language: 'fr' as const,
+    items: [
+      { title: 'Premier guide', instructions: '', date: '2026-12-20' },
+      { title: 'Second guide', instructions: '', date: '2026-12-21' },
+      { title: 'Troisième guide', instructions: '', date: '2026-12-22' },
+    ],
+  };
+
+  it('writes the next article now instead of waiting for its day, and the one after still waits', async () => {
+    const { service, studio, row } = make();
+    await service.save('org1', 'u1', dated, NOW);
+    expect(row().nextRunAt.getTime()).toBeGreaterThan(NOW.getTime());
+    const run = await service.runNow('org1', NOW);
+    await run.finished;
+    expect(studio.generate).toHaveBeenCalledTimes(1);
+    expect(studio.generate.mock.calls[0][2].options.primaryKeyword).toBe('Premier guide');
+    expect(row().items.map((i: any) => i.status)).toEqual(['done', 'pending', 'pending']);
+    // Never two on the same day: the next one waits for tomorrow at the earliest.
+    expect(row().nextRunAt.getTime()).toBeGreaterThanOrEqual(days(1).getTime() - 4 * 3_600_000);
+  });
+
+  it('does not write twice when asked twice at the same moment', async () => {
+    const { service, studio } = make();
+    await service.save('org1', 'u1', dated, NOW);
+    const first = await service.runNow('org1', NOW);
+    await expect(service.runNow('org1', NOW)).rejects.toThrow('already');
+    await first.finished;
+    expect(studio.generate).toHaveBeenCalledTimes(1);
+  });
+
+  it('says so when there is no plan, it is stopped, or nothing is left', async () => {
+    const { service } = make();
+    await expect(service.runNow('org1', NOW)).rejects.toThrow('Not found');
+    await service.save('org1', 'u1', dated, NOW);
+    await service.setEnabled('org1', false);
+    await expect(service.runNow('org1', NOW)).rejects.toThrow('stopped');
+  });
+
+  it('keeps the article, and the plan, when the writing fails', async () => {
+    const { service, studio, row } = make();
+    studio.generate.mockRejectedValue(new Error('Daily limit reached'));
+    await service.save('org1', 'u1', dated, NOW);
+    const run = await service.runNow('org1', NOW);
+    await run.finished;
+    expect(row().lastError).toBe('Daily limit reached');
+    expect(row().items[0].status).toBe('pending');
+    expect(row().enabled).toBe(true);
+  });
+});

@@ -100,6 +100,13 @@ export class ArticlePlanController {
     return { plan: await this.plans.setEnabled(orgId, enabled) };
   }
 
+  @Post('run-now')
+  @RequirePermission('ai:use')
+  async runNow(@Param('orgId') orgId: string) {
+    const { started } = await this.plans.runNow(orgId);
+    return { started };
+  }
+
   @Delete()
   @RequirePermission('content:write')
   remove(@Param('orgId') orgId: string) {

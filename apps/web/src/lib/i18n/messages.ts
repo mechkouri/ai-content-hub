@@ -1158,6 +1158,9 @@ export const en = {
   'bauto.status':
     '{pending} waiting, {done} written, {approved} approved automatically, {held} kept for your review.',
   'bauto.ruleName': 'Blog plan: publish approved articles',
+  'bauto.writeNow': 'Write the next article now',
+  'bauto.writingNow':
+    'Writing the next article. It takes a minute or two; this page updates by itself.',
   'bauto.time': 'Time of day',
   'bauto.timeMorning': 'In the morning (default)',
   'bauto.timeHint': 'Your local time. The article is written and published at about this time.',
@@ -3266,6 +3269,9 @@ export const fr: Messages = {
   'bauto.status':
     '{pending} en attente, {done} écrits, {approved} approuvés automatiquement, {held} gardés pour votre relecture.',
   'bauto.ruleName': 'Plan de blog : publier les articles approuvés',
+  'bauto.writeNow': 'Écrire le prochain article maintenant',
+  'bauto.writingNow':
+    'Écriture du prochain article en cours. Cela prend une ou deux minutes ; la page se met à jour toute seule.',
   'bauto.time': 'Heure de la journée',
   'bauto.timeMorning': 'Le matin (par défaut)',
   'bauto.timeHint': 'Votre heure locale. L’article est écrit et publié vers cette heure.',
@@ -5340,6 +5346,9 @@ export const ar: Messages = {
   'bauto.status':
     '{pending} في الانتظار، {done} مكتوبة، {approved} اعتُمدت تلقائيًا، {held} محفوظة لمراجعتك.',
   'bauto.ruleName': 'خطة المدونة: نشر المقالات المعتمدة',
+  'bauto.writeNow': 'اكتب المقال التالي الآن',
+  'bauto.writingNow':
+    'جارٍ كتابة المقال التالي. يستغرق دقيقة أو دقيقتين؛ تتحدث هذه الصفحة تلقائيًا.',
   'bauto.time': 'وقت اليوم',
   'bauto.timeMorning': 'في الصباح (افتراضي)',
   'bauto.timeHint': 'بتوقيتك المحلي. يُكتب المقال وينشر في هذا الوقت تقريبًا.',
