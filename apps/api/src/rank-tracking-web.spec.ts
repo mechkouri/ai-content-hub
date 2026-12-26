@@ -170,3 +170,34 @@ describe('rank tracking: the spreadsheet', () => {
     expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
   });
 });
+
+describe('rank tracking: drops for the dashboard', () => {
+  const r = (id: string, position: number | null, move: number | null) => ({
+    id,
+    title: id,
+    url: `https://site.com/${id}`,
+    position,
+    move,
+    clicks: 0,
+    impressions: 0,
+    group: rank.groupOf(position),
+  });
+
+  it('keeps only articles that lost places, the biggest fall first, at most five', () => {
+    const rows = [
+      r('a', 12, -3),
+      r('b', 15, null),
+      r('c', 4, 2),
+      r('d', 9, -8),
+      ...[1, 2, 3, 4, 5].map((n) => r(`x${n}`, 8, -4)),
+    ];
+    const drops = rank.rankDrops(rows);
+    expect(drops).toHaveLength(5);
+    expect(drops[0].id).toBe('d');
+    expect(drops.every((d: any) => d.move <= -3)).toBe(true);
+  });
+
+  it('is empty when nothing fell', () => {
+    expect(rank.rankDrops([r('a', 3, 1), r('b', null, null)])).toEqual([]);
+  });
+});

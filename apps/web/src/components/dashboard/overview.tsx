@@ -36,6 +36,8 @@ export interface OverviewData {
   jobs: PublishJob[];
   /** The blog autopilot's schedule, if there is one. */
   autopilot?: AutopilotPlan | null;
+  /** Published articles that lost places on Google, when Google is connected. */
+  drops?: { id: string; title: string; move: number; position: number }[];
 }
 
 const KIND = Object.fromEntries(CONTENT_KINDS.map((k) => [k.id, k]));
@@ -75,7 +77,7 @@ export function Overview({
   guest?: boolean;
 }) {
   const t = useT();
-  const { sources, content, ai, hasBrandKit, channels, jobs, autopilot } = data;
+  const { sources, content, ai, hasBrandKit, channels, jobs, autopilot, drops } = data;
   const ready = sources.filter((s) => s.status === 'EXTRACTED');
   const needExtraction = sources.filter((s) => s.status !== 'EXTRACTED');
   const review = content.filter((c) => c.status === 'NEEDS_REVIEW');
@@ -110,6 +112,14 @@ export function Overview({
               ? t('dash.ap.late', { date: a.detail ?? '' })
               : (a.detail ?? t('dash.ap.error')),
       chip: <span className="chip-warn">{t('dash.ap.chip')}</span>,
+      icon: <AlertTriangle size={18} className="text-warn" aria-hidden />,
+    })),
+    ...(drops ?? []).map((d) => ({
+      key: `rank-${d.id}`,
+      href: `/studio/${d.id}`,
+      title: d.title,
+      detail: t('dash.rank.dropped', { n: d.move, place: d.position }),
+      chip: <span className="chip-warn">{t('dash.rank.chip')}</span>,
       icon: <AlertTriangle size={18} className="text-warn" aria-hidden />,
     })),
     ...review.map((c) => ({

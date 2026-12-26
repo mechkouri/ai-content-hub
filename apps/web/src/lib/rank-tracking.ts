@@ -131,3 +131,10 @@ export function ranksToCsv(rows: RankRow[], header: string[]): string {
     ...rows.map((r) => [r.title, r.url, r.position ?? '', r.move ?? '', r.clicks, r.impressions]),
   ]);
 }
+
+/** The articles that lost the most places, for the dashboard's "needs attention" list. */
+export function rankDrops(rows: RankRow[], max = 5): BoostRow[] {
+  return boostList(rows)
+    .filter((r) => r.reason === 'dropped')
+    .slice(0, max);
+}

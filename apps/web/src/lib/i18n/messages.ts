@@ -130,6 +130,8 @@ export const en = {
   'dash.apc.counts':
     '{written} written · {approved} approved by itself · {held} waiting for you · {waiting} still to write',
   'dash.apc.open': 'Open the blog plan',
+  'dash.rank.dropped': 'Lost {n} places on Google, now at #{place}',
+  'dash.rank.chip': 'Google rank',
   'dash.attention': 'Needs your attention',
   'dash.allClear': 'All clear',
   'dash.nothingWaiting': 'Nothing is waiting for you.',
@@ -2208,6 +2210,8 @@ export const fr: Messages = {
   'dash.apc.counts':
     '{written} écrits · {approved} approuvés seuls · {held} à relire · {waiting} à écrire',
   'dash.apc.open': 'Ouvrir le plan de blog',
+  'dash.rank.dropped': 'A perdu {n} places sur Google, maintenant #{place}',
+  'dash.rank.chip': 'Classement Google',
   'dash.attention': 'Demande votre attention',
   'dash.allClear': 'Tout est en ordre',
   'dash.nothingWaiting': 'Rien ne vous attend.',
@@ -4340,6 +4344,8 @@ export const ar: Messages = {
   'dash.apc.counts':
     '{written} مكتوب · {approved} معتمد تلقائيًا · {held} بانتظارك · {waiting} لم يُكتب بعد',
   'dash.apc.open': 'افتح خطة المدونة',
+  'dash.rank.dropped': 'فقد {n} مراتب في جوجل، وهو الآن في المرتبة #{place}',
+  'dash.rank.chip': 'ترتيب جوجل',
   'dash.attention': 'يحتاج إلى انتباهك',
   'dash.allClear': 'كل شيء على ما يرام',
   'dash.nothingWaiting': 'لا شيء في انتظارك.',
