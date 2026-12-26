@@ -21,7 +21,7 @@ import {
 } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
-import { AutopilotPlan, autopilotAlerts } from '@/lib/autopilot-alerts';
+import { AutopilotPlan, autopilotAlerts, autopilotSummary } from '@/lib/autopilot-alerts';
 import { publishProblems } from '@/lib/publish-problems';
 import { SeoNext } from './seo-next';
 import { KindBadge, StatCard, StatusDot, StepItem } from './widgets';
@@ -82,6 +82,7 @@ export function Overview({
   const recent = content.slice(0, 5);
 
   const titles = new Map(content.map((c) => [c.id, c.title]));
+  const autoSummary = autopilotSummary(autopilot ?? null, new Date());
   const attention = [
     // Publishing problems come first: a post that did not go out is the most urgent thing here.
     ...publishProblems(channels, jobs, (id) => titles.get(id)).map((p) => ({
@@ -246,6 +247,36 @@ export function Overview({
       <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
         <div className="min-w-0 space-y-6">
           {!guest && <SeoNext content={content} />}
+
+          {!guest && autoSummary && (
+            <section className="card space-y-2 p-6" aria-label={t('dash.apc.title')}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-display text-lg font-semibold">{t('dash.apc.title')}</h2>
+                <span className={autoSummary.running ? 'chip-ok' : 'chip-draft'}>
+                  {autoSummary.running ? t('dash.apc.running') : t('dash.apc.paused')}
+                </span>
+              </div>
+              <p className="text-sm">
+                {autoSummary.next
+                  ? t('dash.apc.next', {
+                      title: autoSummary.next.title,
+                      date: autoSummary.next.date ?? '',
+                    })
+                  : t('dash.apc.none')}
+              </p>
+              <p className="text-xs text-muted">
+                {t('dash.apc.counts', {
+                  written: autoSummary.written,
+                  approved: autoSummary.approved,
+                  held: autoSummary.held,
+                  waiting: autoSummary.waiting,
+                })}
+              </p>
+              <Link href="/seo" className="btn-ghost btn-sm inline-flex">
+                {t('dash.apc.open')}
+              </Link>
+            </section>
+          )}
 
           {/* Needs attention */}
           <section className="card p-6">

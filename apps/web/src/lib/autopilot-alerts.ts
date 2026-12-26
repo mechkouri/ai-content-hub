@@ -61,3 +61,36 @@ export function autopilotAlerts(
   }
   return out;
 }
+
+export interface AutopilotSummary {
+  running: boolean;
+  /** The next article to be written, by date. */
+  next: { title: string; date?: string } | null;
+  written: number;
+  approved: number;
+  held: number;
+  failed: number;
+  waiting: number;
+  /** The article written last. */
+  lastTitle: string | null;
+}
+
+/** The blog autopilot at a glance, for the dashboard. Nothing without a plan. */
+export function autopilotSummary(plan: AutopilotPlan | null, _now: Date): AutopilotSummary | null {
+  if (!plan || plan.items.length === 0) return null;
+  const done = plan.items.filter((i) => i.status === 'done');
+  const pending = plan.items
+    .filter((i) => i.status === 'pending')
+    .sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999'));
+  const lastDone = [...done].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))[0];
+  return {
+    running: plan.enabled && pending.length > 0,
+    next: plan.enabled && pending[0] ? { title: pending[0].title, date: pending[0].date } : null,
+    written: done.length,
+    approved: done.filter((i) => i.approval === 'approved').length,
+    held: done.filter((i) => i.approval === 'held').length,
+    failed: plan.items.filter((i) => i.status === 'failed').length,
+    waiting: pending.length,
+    lastTitle: lastDone?.title ?? null,
+  };
+}
