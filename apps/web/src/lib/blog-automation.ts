@@ -20,7 +20,11 @@ export interface PlanRow {
   date: string;
   autoApprove?: boolean;
   cover?: boolean;
+  /** Posts announcing the article. */
+  social?: SocialKind[];
 }
+
+export type SocialKind = 'FACEBOOK' | 'LINKEDIN' | 'INSTAGRAM';
 
 /** Tomorrow's date (YYYY-MM-DD) by the clock in UTC, the day the first article is written. */
 export const tomorrow = (now: Date) => new Date(now.getTime() + DAY).toISOString().slice(0, 10);
@@ -35,6 +39,7 @@ export function planRows<T extends Idea>(
     everyDays: number;
     autoApprove: boolean;
     cover?: boolean;
+    social?: SocialKind[];
     written: (idea: T) => unknown;
     max?: number;
   },
@@ -54,5 +59,6 @@ export function planRows<T extends Idea>(
     date: addDays(opts.start, i * opts.everyDays),
     ...(opts.autoApprove ? { autoApprove: true } : {}),
     ...(opts.cover ? { cover: true } : {}),
+    ...(opts.social?.length ? { social: opts.social } : {}),
   }));
 }

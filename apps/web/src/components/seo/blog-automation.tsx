@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiFetch, Channel, canManageChannels, Lang } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
-import { planRows, tomorrow } from '@/lib/blog-automation';
+import { planRows, SocialKind, tomorrow } from '@/lib/blog-automation';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
 import type { SeoPlan } from '@/lib/seo-plan';
@@ -22,6 +22,11 @@ interface Rule {
 }
 
 const EVERY = [1, 2, 3, 7] as const;
+const NETWORKS: Record<SocialKind, string> = {
+  FACEBOOK: 'Facebook',
+  LINKEDIN: 'LinkedIn',
+  INSTAGRAM: 'Instagram',
+};
 const browserZone = () => {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -60,6 +65,8 @@ export function BlogAutomation({
   const [cover, setCover] = useState(true);
   const [publish, setPublish] = useState(false);
   const [channelId, setChannelId] = useState('');
+  const [social, setSocial] = useState<SocialKind[]>([]);
+  const [networks, setNetworks] = useState<Channel[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -75,15 +82,19 @@ export function BlogAutomation({
   useEffect(() => {
     if (!orgId || !canRules) return;
     apiFetch<Channel[]>(`/organizations/${orgId}/channels`)
-      .then((all) =>
+      .then((all) => {
+        setNetworks(all.filter((c) => c.status === 'CONNECTED' && c.provider in NETWORKS));
         setChannels(
           all.filter(
             (c) =>
               c.status === 'CONNECTED' && (c.provider === 'WEBSITE' || c.provider === 'WORDPRESS'),
           ),
-        ),
-      )
-      .catch(() => setChannels([]));
+        );
+      })
+      .catch(() => {
+        setChannels([]);
+        setNetworks([]);
+      });
   }, [orgId, canRules]);
   useEffect(() => {
     if (!channelId && channels[0]) setChannelId(channels[0].id);
@@ -91,8 +102,8 @@ export function BlogAutomation({
 
   const start = tomorrow(new Date());
   const rows = useMemo(
-    () => planRows(plan.articles, { start, everyDays, autoApprove, cover, written }),
-    [plan.articles, start, everyDays, autoApprove, cover, written],
+    () => planRows(plan.articles, { start, everyDays, autoApprove, cover, social, written }),
+    [plan.articles, start, everyDays, autoApprove, cover, social, written],
   );
   const pending = saved?.items.filter((i) => i.status === 'pending').length ?? 0;
   const counts = {
@@ -130,12 +141,42 @@ export function BlogAutomation({
     });
   }
 
+  /** One rule publishes the approved posts of the chosen networks, each to its own connected account. */
+  async function ensureSocialRule() {
+    const wanted = networks.filter((c) => social.includes(c.provider as SocialKind));
+    if (!wanted.length) return;
+    const rules = await apiFetch<Rule[]>(`/organizations/${orgId}/automation-rules`);
+    const covered = (c: Channel) =>
+      rules.some(
+        (r) =>
+          r.enabled &&
+          r.mode === 'now' &&
+          (r.kinds.length === 0 || r.kinds.includes(c.provider)) &&
+          r.channelIds.includes(c.id),
+      );
+    const missing = wanted.filter((c) => !covered(c));
+    if (!missing.length) return;
+    await apiFetch(`/organizations/${orgId}/automation-rules`, {
+      method: 'POST',
+      body: JSON.stringify({
+        name: t('bauto.socialRuleName'),
+        enabled: true,
+        kinds: [...new Set(missing.map((c) => c.provider))],
+        mode: 'now',
+        slot: null,
+        timezone: browserZone(),
+        channelIds: missing.map((c) => c.id),
+      }),
+    });
+  }
+
   async function startIt() {
     setBusy(true);
     setError('');
     setMessage('');
     try {
       if (publish && autoApprove && channelId) await ensureRule();
+      if (autoApprove && social.length) await ensureSocialRule();
       await apiFetch(url, {
         method: 'PUT',
         body: JSON.stringify({ sourceId, language, items: rows }),
@@ -228,6 +269,27 @@ export function BlogAutomation({
           <span className="block text-xs text-muted">{t('bauto.coverHint')}</span>
         </span>
       </label>
+
+      {networks.length > 0 && (
+        <fieldset className="space-y-1 text-sm" disabled={busy}>
+          <legend className="font-semibold">{t('bauto.social')}</legend>
+          <span className="block text-xs text-muted">{t('bauto.socialHint')}</span>
+          <div className="flex flex-wrap gap-4 pt-1">
+            {[...new Set(networks.map((c) => c.provider as SocialKind))].map((k) => (
+              <label key={k} className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={social.includes(k)}
+                  onChange={(e) =>
+                    setSocial((s) => (e.target.checked ? [...s, k] : s.filter((x) => x !== k)))
+                  }
+                />
+                {NETWORKS[k]}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
 
       {canRules && (
         <label className="flex items-start gap-2 text-sm">

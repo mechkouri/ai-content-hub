@@ -16,6 +16,7 @@ const lib = require('../../web/src/lib/blog-automation') as {
       everyDays: number;
       autoApprove: boolean;
       cover?: boolean;
+      social?: string[];
       written: (i: Idea) => unknown;
       max?: number;
     },
@@ -90,6 +91,19 @@ describe('turning the blog plan into a schedule', () => {
   it('asks for a cover picture only when chosen', () => {
     expect(lib.planRows([idea('A')], { ...opts, cover: true })[0].cover).toBe(true);
     expect(lib.planRows([idea('A')], opts)[0].cover).toBeUndefined();
+  });
+
+  it('adds the chosen social posts to every row, and nothing when none is chosen', () => {
+    const rows = lib.planRows([idea('A'), idea('B')], {
+      ...opts,
+      social: ['FACEBOOK', 'LINKEDIN'],
+    });
+    expect(rows.map((r: any) => r.social)).toEqual([
+      ['FACEBOOK', 'LINKEDIN'],
+      ['FACEBOOK', 'LINKEDIN'],
+    ]);
+    expect(lib.planRows([idea('A')], opts)[0]).not.toHaveProperty('social');
+    expect(lib.planRows([idea('A')], { ...opts, social: [] })[0]).not.toHaveProperty('social');
   });
 
   it('never makes more rows than a plan can hold', () => {

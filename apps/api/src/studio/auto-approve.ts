@@ -20,3 +20,15 @@ export function approvalGate(written: Written | null | undefined): { ok: boolean
   const tooShort = written.seoChecks.some((c) => c.id === 'word-count' && !c.ok);
   return { ok: !flagged && !tooShort && written.seoScore >= MIN_AUTO_SCORE };
 }
+
+/**
+ * The check before a social post is approved without a person reading it. A post has no SEO score or word
+ * count: it passes only when the facts check flagged nothing, and anything unreadable is held.
+ */
+export function postGate(written: Pick<Written, 'piece'> | null | undefined): { ok: boolean } {
+  if (!written?.piece) return { ok: false };
+  const flagged =
+    written.piece.status === 'NEEDS_REVIEW' ||
+    (Array.isArray(written.piece.warnings) && written.piece.warnings.length > 0);
+  return { ok: !flagged };
+}
