@@ -1,5 +1,7 @@
 /** Where each published article stands on Google. Pure code: the page only shows it. */
 
+import { csvText } from './seo-plan';
+
 export type RankGroup = 'top3' | 'page1' | 'page2' | 'far' | 'none';
 
 export interface PageLine {
@@ -120,4 +122,12 @@ export function boostList(rows: RankRow[]): BoostRow[] {
     .sort((a, b) => a.position! - b.position!)
     .map((r) => ({ ...r, reason: 'almost' as const }));
   return [...dropped, ...almost];
+}
+
+/** The rows as a spreadsheet that opens in Excel or Google Sheets. */
+export function ranksToCsv(rows: RankRow[], header: string[]): string {
+  return csvText([
+    header,
+    ...rows.map((r) => [r.title, r.url, r.position ?? '', r.move ?? '', r.clicks, r.impressions]),
+  ]);
 }

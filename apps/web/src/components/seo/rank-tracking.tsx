@@ -5,7 +5,14 @@ import { useEffect, useState } from 'react';
 import { apiFetch, ContentSummary, PublishJob } from '@/lib/api';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
-import { boostList, PageLine, rankRows, RankRow, rankSummary } from '@/lib/rank-tracking';
+import {
+  boostList,
+  PageLine,
+  rankRows,
+  RankRow,
+  ranksToCsv,
+  rankSummary,
+} from '@/lib/rank-tracking';
 
 interface Pages {
   siteUrl: string;
@@ -74,9 +81,30 @@ export function RankTracking({ orgId, articles }: { orgId: string; articles: Con
 
   const summary = rankSummary(rows);
   const boost = boostList(rows);
+  function download() {
+    const csv = ranksToCsv(rows, [
+      t('rank.csv.article'),
+      t('rank.csv.address'),
+      t('rank.csv.place'),
+      t('rank.csv.move'),
+      t('rank.csv.clicks'),
+      t('rank.csv.views'),
+    ]);
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'google-rank.csv';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   return (
     <section className="space-y-4">
-      <p className="text-sm text-muted">{t('rank.intro')}</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-muted">{t('rank.intro')}</p>
+        <button type="button" className="btn-ghost btn-sm" onClick={download}>
+          {t('rank.download')}
+        </button>
+      </div>
       <div className="flex flex-wrap gap-2">
         {GROUPS.map((g) => (
           <span key={g} className={`rounded-full px-3 py-1 text-xs font-semibold ${TONE[g]}`}>

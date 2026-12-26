@@ -51,7 +51,7 @@ function cell(value: string | number): string {
 }
 
 /** Rows as CSV text (the BOM keeps Arabic and accents readable in Excel). */
-const csvText = (rows: (string | number)[][]) =>
+export const csvText = (rows: (string | number)[][]) =>
   `\uFEFF${rows.map((r) => r.map(cell).join(',')).join('\r\n')}`;
 
 /** The plan as a CSV file that opens in Excel or Google Sheets (the BOM keeps Arabic and accents readable). */
