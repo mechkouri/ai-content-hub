@@ -127,3 +127,46 @@ describe('rank tracking: articles worth improving', () => {
     expect(list).toEqual([]);
   });
 });
+
+describe('rank tracking: the spreadsheet', () => {
+  const rows = [
+    {
+      id: 'a',
+      title: 'Prix d’un site',
+      url: 'https://site.com/a',
+      position: 3.2,
+      move: 2,
+      clicks: 9,
+      impressions: 100,
+      group: 'top3',
+    },
+    {
+      id: 'b',
+      title: '=HYPERLINK("x")',
+      url: 'https://site.com/b',
+      position: null,
+      move: null,
+      clicks: 0,
+      impressions: 0,
+      group: 'none',
+    },
+  ];
+  const head = ['Article', 'Address', 'Place', 'Move', 'Clicks', 'Views'];
+
+  it('has a header and one line per article, with empty cells where Google has no number', () => {
+    const lines = rank
+      .ranksToCsv(rows, head)
+      .replace(/^\uFEFF/, '')
+      .split('\r\n');
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toBe('"Article","Address","Place","Move","Clicks","Views"');
+    expect(lines[1]).toBe('"Prix d’un site","https://site.com/a","3.2","2","9","100"');
+    expect(lines[2]).toContain('"","","0","0"');
+  });
+
+  it('never lets a title run as a formula, and keeps accents readable in Excel', () => {
+    const csv = rank.ranksToCsv(rows, head);
+    expect(csv.startsWith('\uFEFF')).toBe(true);
+    expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
+  });
+});
