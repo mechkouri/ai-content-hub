@@ -31,7 +31,7 @@ export interface PlanRow {
   social?: SocialKind[];
   /** Check the article when it is written and approve it if it passes, so the workflow rules can publish it. */
   autoApprove?: boolean;
-  /** Draw a cover picture from the article's own image idea. */
+  /** Draw a cover picture from the article's own image idea. On unless a row says `false`. */
   cover?: boolean;
 }
 
@@ -48,6 +48,8 @@ export interface PlanItem extends PlanRow {
   approval?: 'approved' | 'held';
   /** Whether the cover picture was drawn (it is best effort: the article is kept either way). */
   coverAdded?: boolean;
+  /** Why the picture could not be drawn, so the person sees it instead of an article with no picture. */
+  coverError?: string;
 }
 
 export interface ArticlePlanInput {
@@ -106,6 +108,7 @@ export class ArticlePlanService {
             postsFailed: done.postsFailed,
             approval: done.approval,
             coverAdded: done.coverAdded,
+            coverError: done.coverError,
           }
         : { ...row, status: 'pending' };
     });
@@ -230,8 +233,22 @@ export class ArticlePlanService {
     });
     if (!member) return stop({ enabled: false });
     const items = (plan.items as PlanItem[]).map((i) => ({ ...i }));
+    // Articles still waiting for a person that lost their picture get another try first.
+    for (const old of items) {
+      if (
+        old.status === 'done' &&
+        old.contentId &&
+        old.cover !== false &&
+        old.coverAdded === false &&
+        old.approval !== 'approved'
+      ) {
+        const cover = await this.addCover(plan, old.contentId);
+        old.coverAdded = cover.ok;
+        old.coverError = cover.error;
+      }
+    }
     const item = items.find((i) => i.status === 'pending');
-    if (!item) return stop({ enabled: false });
+    if (!item) return stop({ items: items as unknown as Prisma.InputJsonValue, enabled: false });
 
     let lastError: string | null = null;
     try {
@@ -255,9 +272,19 @@ export class ArticlePlanService {
       item.status = 'done';
       item.contentId = made.piece.id;
       // The picture comes first, so the approval (and the publishing it triggers) sees the finished article.
-      if (item.cover) item.coverAdded = await this.addCover(plan, made.piece.id);
-      if (item.autoApprove) item.approval = await this.checkAndApprove(plan, made);
+      let coverFailed = false;
+      if (item.cover !== false) {
+        const cover = await this.addCover(plan, made.piece.id);
+        item.coverAdded = cover.ok;
+        item.coverError = cover.error;
+        coverFailed = !cover.ok;
+      }
+      // An article whose picture is missing is not sent out on its own: a person decides.
+      if (item.autoApprove) {
+        item.approval = coverFailed ? 'held' : await this.checkAndApprove(plan, made);
+      }
       lastError = await this.writePosts(plan, item, noFigures, item.approval === 'approved');
+      if (coverFailed) lastError ??= `The picture could not be drawn: ${item.coverError}`;
     } catch (e) {
       lastError = e instanceof Error ? e.message : 'The article could not be written.';
       item.tries = (item.tries ?? 0) + 1;
@@ -279,18 +306,25 @@ export class ArticlePlanService {
     });
   }
 
-  /** Best effort: a picture that cannot be drawn (daily limit, provider down) never costs the article. */
+  /**
+   * Best effort: a picture that cannot be drawn (daily limit, provider down) never costs the article. It is tried
+   * twice, and the reason is kept so it can be shown.
+   */
   private async addCover(
     plan: { organizationId: string; createdById: string },
     contentId: string,
-  ): Promise<boolean> {
-    try {
-      await this.images.generate(plan.organizationId, contentId, plan.createdById);
-      return true;
-    } catch (e) {
-      this.log.warn(`Cover picture failed: ${e instanceof Error ? e.message : e}`);
-      return false;
+  ): Promise<{ ok: boolean; error?: string }> {
+    let error = '';
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        await this.images.generate(plan.organizationId, contentId, plan.createdById);
+        return { ok: true };
+      } catch (e) {
+        error = (e instanceof Error ? e.message : String(e)).slice(0, 200);
+        this.log.warn(`Cover picture failed: ${error}`);
+      }
     }
+    return { ok: false, error };
   }
 
   /**

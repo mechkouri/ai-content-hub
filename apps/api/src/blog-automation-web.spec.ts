@@ -88,8 +88,9 @@ describe('turning the blog plan into a schedule', () => {
     expect(lib.planRows([idea('A')], opts)[0].autoApprove).toBeUndefined();
   });
 
-  it('asks for a cover picture only when chosen', () => {
+  it('says clearly whether a cover picture is wanted, and leaves it to the server default when not told', () => {
     expect(lib.planRows([idea('A')], { ...opts, cover: true })[0].cover).toBe(true);
+    expect(lib.planRows([idea('A')], { ...opts, cover: false })[0].cover).toBe(false);
     expect(lib.planRows([idea('A')], opts)[0].cover).toBeUndefined();
   });
 

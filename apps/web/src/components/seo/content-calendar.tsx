@@ -220,7 +220,7 @@ export function ContentCalendar({
             social: r.social?.length ? r.social : social.length ? social : undefined,
             // Set by the blog plan automation: saving the table must not turn it off.
             autoApprove: r.autoApprove || undefined,
-            cover: r.cover || undefined,
+            cover: r.cover,
             time: r.time || undefined,
           })),
         }),

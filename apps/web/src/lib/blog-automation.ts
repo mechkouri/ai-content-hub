@@ -93,7 +93,7 @@ export function planRows<T extends Idea>(
       date: slot ? slot.date : day,
       ...(slot ? { time: slot.time } : {}),
       ...(opts.autoApprove ? { autoApprove: true } : {}),
-      ...(opts.cover ? { cover: true } : {}),
+      ...(opts.cover === undefined ? {} : { cover: opts.cover }),
       ...(opts.social?.length ? { social: opts.social } : {}),
     };
   });

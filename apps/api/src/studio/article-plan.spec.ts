@@ -379,20 +379,67 @@ describe('a cover picture for each written article', () => {
     expect(row().items[0]).toMatchObject({ status: 'done', cover: true, coverAdded: true });
   });
 
-  it('keeps the article when the picture fails, and says so', async () => {
+  it('keeps the article when the picture fails, tries twice, and says why', async () => {
     const { service, images, row } = make();
     images.generate.mockRejectedValue(new Error('Daily image limit reached'));
     await service.save('org1', 'u1', withCover, NOW);
     await service.runDue(at('2026-12-10'));
-    expect(row().items[0]).toMatchObject({ status: 'done', contentId: 'c1', coverAdded: false });
+    expect(images.generate).toHaveBeenCalledTimes(2);
+    expect(row().items[0]).toMatchObject({
+      status: 'done',
+      contentId: 'c1',
+      coverAdded: false,
+      coverError: 'Daily image limit reached',
+    });
+    expect(row().lastError).toContain('Daily image limit reached');
   });
 
-  it('never draws a picture for a row that did not ask for one', async () => {
-    const { service, images } = make();
+  it('does not publish an article whose picture is missing: it waits for a person', async () => {
+    const { service, images, approvals, row } = make();
+    images.generate.mockRejectedValue(new Error('provider down'));
+    await service.save(
+      'org1',
+      'u1',
+      { ...withCover, items: [{ ...withCover.items[0], autoApprove: true }] },
+      NOW,
+    );
+    await service.runDue(at('2026-12-10'));
+    expect(approvals.approve).not.toHaveBeenCalled();
+    expect(row().items[0]).toMatchObject({ approval: 'held', coverAdded: false });
+  });
+
+  it('draws a picture by default: a row saved before the setting existed still gets one', async () => {
+    const { service, images, row } = make();
     await service.save('org1', 'u1', withCover, NOW);
     await service.runDue(at('2026-12-10'));
     await service.runDue(at('2026-12-11'));
-    expect(images.generate).toHaveBeenCalledTimes(1);
+    expect(images.generate).toHaveBeenCalledTimes(2);
+    expect(row().items[1]).toMatchObject({ coverAdded: true });
+  });
+
+  it('never draws a picture for a row that turned it off', async () => {
+    const { service, images } = make();
+    await service.save(
+      'org1',
+      'u1',
+      { ...withCover, items: [{ ...withCover.items[0], cover: false }] },
+      NOW,
+    );
+    await service.runDue(at('2026-12-10'));
+    expect(images.generate).not.toHaveBeenCalled();
+  });
+
+  it('gives a waiting article its missing picture on the next run, and leaves it for a person to approve', async () => {
+    const { service, images, approvals, row } = make();
+    images.generate.mockRejectedValueOnce(new Error('x')).mockRejectedValueOnce(new Error('x'));
+    await service.save('org1', 'u1', withCover, NOW);
+    await service.runDue(at('2026-12-10'));
+    expect(row().items[0]).toMatchObject({ coverAdded: false });
+    await service.runDue(at('2026-12-11'));
+    expect(images.generate).toHaveBeenCalledWith('org1', 'c1', 'u1');
+    expect(row().items[0]).toMatchObject({ coverAdded: true });
+    expect(row().items[0].coverError).toBeUndefined();
+    expect(approvals.approve).not.toHaveBeenCalled();
   });
 
   it('draws the picture before the approval, so what is published has it', async () => {
