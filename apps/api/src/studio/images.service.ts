@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { FREE_ROUTER } from '../ai/openrouter.provider';
 import { PhotoWordsService } from '../stock/photo-words.service';
 import { StockImage, StockImagesService } from '../stock/stock-images.service';
+import { slugify } from './content-schemas';
 import { ApprovalsService } from './approvals.service';
 
 /** How many images each kind of content can carry (the networks' own limits, rounded down). */
@@ -87,9 +88,17 @@ export function tagsAlt(tags: string): string {
 }
 
 /** A free photo good for a cover: wide, big enough for a website, and needing no credit line. */
-export function chooseCover(found: StockImage[]): StockImage | null {
+/** The start of the file name a photo gets when it is imported, so a photo is never used twice. */
+export const photoToken = (p: Pick<StockImage, 'provider' | 'id'>) =>
+  slugify(`${p.provider}-${p.id}`) + '-';
+
+export function chooseCover(found: StockImage[], usedFiles: string[] = []): StockImage | null {
   const good = found.filter(
-    (p) => !p.creditRequired && (p.width ?? 0) >= 1000 && (p.width ?? 0) > (p.height ?? 0) * 1.2,
+    (p) =>
+      !usedFiles.some((name) => name.startsWith(photoToken(p))) &&
+      !p.creditRequired &&
+      (p.width ?? 0) >= 1000 &&
+      (p.width ?? 0) > (p.height ?? 0) * 1.2,
   );
   good.sort((a, b) => (b.width ?? 0) - (a.width ?? 0));
   return good[0] ?? null;
@@ -269,6 +278,16 @@ export class ImagesService {
     const { queries } = await this.photoWords.words(orgId, actorId, [brief], lang);
     const query = queries[0];
     if (!query) return false;
+    const usedFiles = (
+      await this.prisma.mediaAsset.findMany({
+        where: {
+          organizationId: orgId,
+          OR: ['pixabay-', 'pexels-', 'openverse-'].map((p) => ({ filename: { startsWith: p } })),
+        },
+        select: { filename: true },
+        take: 2000,
+      })
+    ).map((a: { filename: string }) => a.filename);
     const order = ['pixabay', 'pexels', 'openverse'] as const;
     const available = new Set(
       this.stock
@@ -279,11 +298,11 @@ export class ImagesService {
     for (const provider of order) {
       if (!available.has(provider)) continue;
       try {
-        const pick = chooseCover(await this.stock.search(provider, query));
+        const pick = chooseCover(await this.stock.search(provider, query), usedFiles);
         if (!pick) continue;
         const got = await this.stock.import(orgId, actorId, {
           imageUrl: pick.imageUrl,
-          title: query,
+          title: `${pick.provider}-${pick.id} ${query}`,
         });
         const alt = await this.describePhoto(orgId, actorId, got.asset.id, lang, pick);
         await this.attach(orgId, piece.id, got.asset.id, actorId, undefined, alt);

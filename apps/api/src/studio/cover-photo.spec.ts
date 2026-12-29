@@ -29,6 +29,14 @@ describe('choosing a free photo for a cover', () => {
     expect(chooseCover([])).toBeNull();
   });
 
+  it('skips photos already used on the site', () => {
+    const used = ['pixabay-p1-laptop-desk.webp'];
+    expect(chooseCover([photo()], used)).toBeNull();
+    expect(chooseCover([photo(), photo({ id: 'p2', width: 1500, height: 900 })], used)?.id).toBe(
+      'p2',
+    );
+  });
+
   it('prefers the largest of the good ones', () => {
     const best = chooseCover([photo({ id: 'a', width: 1400, height: 800 }), photo({ id: 'b' })]);
     expect(best?.id).toBe('b');
@@ -49,7 +57,10 @@ function make(over: { providers?: any[]; search?: any; words?: any } = {}) {
   const created: any[] = [];
   const prisma: any = {
     contentPiece: { findFirst: jest.fn().mockResolvedValue(piece) },
-    mediaAsset: { findFirst: jest.fn().mockResolvedValue({ id: 'asset1' }) },
+    mediaAsset: {
+      findFirst: jest.fn().mockResolvedValue({ id: 'asset1' }),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
     contentImage: {
       count: jest.fn().mockResolvedValue(0),
       findMany: jest.fn(async () => created),
@@ -108,7 +119,7 @@ describe('a cover from free photos, with the AI as the last resort', () => {
     expect(stock.search).toHaveBeenCalledWith('pixabay', 'entrepreneur laptop');
     expect(stock.import).toHaveBeenCalledWith('org1', 'u1', {
       imageUrl: 'https://x/p1.jpg',
-      title: 'entrepreneur laptop',
+      title: 'pixabay-p1 entrepreneur laptop',
     });
     expect(created[0].altText).toBe('Un homme assis devant un ordinateur portable.');
     expect(ai.generateJson).toHaveBeenCalledWith(
@@ -167,5 +178,24 @@ describe('a cover from free photos, with the AI as the last resort', () => {
     await svc.cover('org1', 'c1', 'u1');
     expect(created[0].altText).not.toMatch(/[<>\n]/);
     expect(created[0].altText.length).toBeLessThanOrEqual(125);
+  });
+
+  it('takes the next photo when the best one is already on another article', async () => {
+    const { svc, stock, prisma } = make({
+      search: jest
+        .fn()
+        .mockResolvedValue([
+          photo(),
+          photo({ id: 'p2', width: 1500, height: 900, imageUrl: 'https://x/p2.jpg' }),
+        ]),
+    });
+    prisma.mediaAsset.findMany.mockResolvedValue([
+      { filename: 'pixabay-p1-entrepreneur-laptop.webp' },
+    ]);
+    expect(await svc.cover('org1', 'c1', 'u1')).toBe('photo');
+    expect(stock.import).toHaveBeenCalledWith('org1', 'u1', {
+      imageUrl: 'https://x/p2.jpg',
+      title: 'pixabay-p2 entrepreneur laptop',
+    });
   });
 });
