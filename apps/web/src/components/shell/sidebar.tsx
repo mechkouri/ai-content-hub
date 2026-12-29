@@ -9,6 +9,7 @@ import {
   LucideIcon,
   Megaphone,
   Mail,
+  Telescope,
   Target,
   Palette,
   PenLine,
@@ -59,6 +60,7 @@ export const MORE_ITEMS: NavItem[] = [
   { href: '/campaigns', label: 'nav.campaigns', icon: Megaphone },
   { href: '/ads', label: 'nav.ads', icon: Target },
   { href: '/emails', label: 'nav.emails', icon: Mail },
+  { href: '/gaps', label: 'nav.gaps', icon: Telescope },
   { href: '/automation', label: 'nav.workflow', icon: Workflow },
   { href: '/ai', label: 'nav.aiProviders', icon: Sparkles },
 ];
