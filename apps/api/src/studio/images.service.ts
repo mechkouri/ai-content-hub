@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  Optional,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -9,6 +10,8 @@ import { randomUUID } from 'crypto';
 import { AiService } from '../ai/ai.service';
 import { MediaService } from '../brand/media.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { PhotoWordsService } from '../stock/photo-words.service';
+import { StockImage, StockImagesService } from '../stock/stock-images.service';
 import { ApprovalsService } from './approvals.service';
 
 /** How many images each kind of content can carry (the networks' own limits, rounded down). */
@@ -59,6 +62,15 @@ export function altTextOf(kind: ContentKind, content: any, index: number): strin
   return clean ? clean.slice(0, 500) : null;
 }
 
+/** A free photo good for a cover: wide, big enough for a website, and needing no credit line. */
+export function chooseCover(found: StockImage[]): StockImage | null {
+  const good = found.filter(
+    (p) => !p.creditRequired && (p.width ?? 0) >= 1000 && (p.width ?? 0) > (p.height ?? 0) * 1.2,
+  );
+  good.sort((a, b) => (b.width ?? 0) - (a.width ?? 0));
+  return good[0] ?? null;
+}
+
 /**
  * Pictures attached to a piece of content. Attaching, removing or generating one is an edit:
  * it voids any pending review or approval, because the post is no longer what was approved.
@@ -70,6 +82,8 @@ export class ImagesService {
     private readonly media: MediaService,
     private readonly ai: AiService,
     private readonly approvals: ApprovalsService,
+    @Optional() private readonly stock?: StockImagesService,
+    @Optional() private readonly photoWords?: PhotoWordsService,
   ) {}
 
   private async piece(orgId: string, id: string) {
@@ -94,6 +108,8 @@ export class ImagesService {
     actorId: string,
     /** Used as the description when the content has none of its own for this picture. */
     fallbackAlt?: string,
+    /** A description that fits this very picture; it wins over the writer's, which was for another one. */
+    ownAlt?: string,
   ) {
     const piece = await this.piece(orgId, contentId);
     const asset = await this.prisma.mediaAsset.findFirst({
@@ -123,6 +139,7 @@ export class ImagesService {
         assetId: asset.id,
         position: current.length ? current[current.length - 1].position + 1 : 0,
         altText:
+          (ownAlt?.trim().slice(0, 500) || null) ??
           altTextOf(piece.kind, piece.content, current.length) ??
           (fallbackAlt?.trim().slice(0, 500) || null),
       },
@@ -201,5 +218,55 @@ export class ImagesService {
     });
     // A description the person wrote is a fair starting point for the picture's description.
     return this.attach(orgId, piece.id, asset.id, actorId, prompt);
+  }
+
+  /**
+   * A cover for an article: a free photo from the internet first (Pixabay, Pexels, Openverse), because a real photo
+   * suits a business site better; the AI draws one only when no free photo fits. Returns where it came from.
+   */
+  async cover(orgId: string, contentId: string, actorId: string): Promise<'photo' | 'ai'> {
+    try {
+      if (await this.fromFreePhotos(orgId, contentId, actorId)) return 'photo';
+    } catch {
+      // the AI below is the safety net
+    }
+    await this.generate(orgId, contentId, actorId);
+    return 'ai';
+  }
+
+  private async fromFreePhotos(orgId: string, contentId: string, actorId: string) {
+    if (!this.stock || !this.photoWords) return false;
+    const piece = await this.piece(orgId, contentId);
+    const brief = imageBriefOf(piece.kind, piece.content);
+    if (!brief) return false;
+    const count = await this.prisma.contentImage.count({ where: { contentId: piece.id } });
+    if (count >= MAX_IMAGES[piece.kind]) return false;
+    const lang = (['en', 'fr', 'ar'] as const).find((l) => l === piece.language) ?? 'en';
+    const { queries, alts } = await this.photoWords.words(orgId, actorId, [brief], lang);
+    const query = queries[0];
+    if (!query) return false;
+    const order = ['pixabay', 'pexels', 'openverse'] as const;
+    const available = new Set(
+      this.stock
+        .providers()
+        .filter((p) => p.available)
+        .map((p) => p.id),
+    );
+    for (const provider of order) {
+      if (!available.has(provider)) continue;
+      try {
+        const pick = chooseCover(await this.stock.search(provider, query));
+        if (!pick) continue;
+        const got = await this.stock.import(orgId, actorId, {
+          imageUrl: pick.imageUrl,
+          title: query,
+        });
+        await this.attach(orgId, piece.id, got.asset.id, actorId, undefined, alts[0] || pick.alt);
+        return true;
+      } catch {
+        // the next source, then the AI
+      }
+    }
+    return false;
   }
 }

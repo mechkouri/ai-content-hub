@@ -317,7 +317,7 @@ export class ArticlePlanService {
     let error = '';
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        await this.images.generate(plan.organizationId, contentId, plan.createdById);
+        await this.images.cover(plan.organizationId, contentId, plan.createdById);
         return { ok: true };
       } catch (e) {
         error = (e instanceof Error ? e.message : String(e)).slice(0, 200);

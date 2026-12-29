@@ -45,7 +45,7 @@ function make() {
     submit: jest.fn().mockResolvedValue({}),
     approve: jest.fn().mockResolvedValue({}),
   };
-  const images = { generate: jest.fn().mockResolvedValue({ assetId: 'a1' }) };
+  const images = { cover: jest.fn().mockResolvedValue('photo') };
   const service = new ArticlePlanService(
     prisma as any,
     studio as any,
@@ -375,16 +375,16 @@ describe('a cover picture for each written article', () => {
     const { service, images, row } = make();
     await service.save('org1', 'u1', withCover, NOW);
     await service.runDue(at('2026-12-10'));
-    expect(images.generate).toHaveBeenCalledWith('org1', 'c1', 'u1');
+    expect(images.cover).toHaveBeenCalledWith('org1', 'c1', 'u1');
     expect(row().items[0]).toMatchObject({ status: 'done', cover: true, coverAdded: true });
   });
 
   it('keeps the article when the picture fails, tries twice, and says why', async () => {
     const { service, images, row } = make();
-    images.generate.mockRejectedValue(new Error('Daily image limit reached'));
+    images.cover.mockRejectedValue(new Error('Daily image limit reached'));
     await service.save('org1', 'u1', withCover, NOW);
     await service.runDue(at('2026-12-10'));
-    expect(images.generate).toHaveBeenCalledTimes(2);
+    expect(images.cover).toHaveBeenCalledTimes(2);
     expect(row().items[0]).toMatchObject({
       status: 'done',
       contentId: 'c1',
@@ -396,7 +396,7 @@ describe('a cover picture for each written article', () => {
 
   it('does not publish an article whose picture is missing: it waits for a person', async () => {
     const { service, images, approvals, row } = make();
-    images.generate.mockRejectedValue(new Error('provider down'));
+    images.cover.mockRejectedValue(new Error('provider down'));
     await service.save(
       'org1',
       'u1',
@@ -413,7 +413,7 @@ describe('a cover picture for each written article', () => {
     await service.save('org1', 'u1', withCover, NOW);
     await service.runDue(at('2026-12-10'));
     await service.runDue(at('2026-12-11'));
-    expect(images.generate).toHaveBeenCalledTimes(2);
+    expect(images.cover).toHaveBeenCalledTimes(2);
     expect(row().items[1]).toMatchObject({ coverAdded: true });
   });
 
@@ -426,17 +426,17 @@ describe('a cover picture for each written article', () => {
       NOW,
     );
     await service.runDue(at('2026-12-10'));
-    expect(images.generate).not.toHaveBeenCalled();
+    expect(images.cover).not.toHaveBeenCalled();
   });
 
   it('gives a waiting article its missing picture on the next run, and leaves it for a person to approve', async () => {
     const { service, images, approvals, row } = make();
-    images.generate.mockRejectedValueOnce(new Error('x')).mockRejectedValueOnce(new Error('x'));
+    images.cover.mockRejectedValueOnce(new Error('x')).mockRejectedValueOnce(new Error('x'));
     await service.save('org1', 'u1', withCover, NOW);
     await service.runDue(at('2026-12-10'));
     expect(row().items[0]).toMatchObject({ coverAdded: false });
     await service.runDue(at('2026-12-11'));
-    expect(images.generate).toHaveBeenCalledWith('org1', 'c1', 'u1');
+    expect(images.cover).toHaveBeenCalledWith('org1', 'c1', 'u1');
     expect(row().items[0]).toMatchObject({ coverAdded: true });
     expect(row().items[0].coverError).toBeUndefined();
     expect(approvals.approve).not.toHaveBeenCalled();
@@ -445,7 +445,7 @@ describe('a cover picture for each written article', () => {
   it('draws the picture before the approval, so what is published has it', async () => {
     const { service, images, approvals } = make();
     const order: string[] = [];
-    images.generate.mockImplementation(async () => (order.push('image'), {}));
+    images.cover.mockImplementation(async () => (order.push('image'), {}));
     approvals.approve.mockImplementation(async () => (order.push('approve'), {}));
     await service.save(
       'org1',

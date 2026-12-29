@@ -11,5 +11,6 @@ import { StockImagesService } from './stock-images.service';
   imports: [OrganizationsModule, BrandModule, AiModule],
   controllers: [StockImagesController],
   providers: [StockImagesService, PhotoWordsService, PhotoPickService],
+  exports: [StockImagesService, PhotoWordsService],
 })
 export class StockModule {}
