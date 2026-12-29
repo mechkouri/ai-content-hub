@@ -56,9 +56,17 @@ function make(over: { providers?: any[]; search?: any; words?: any } = {}) {
       create: jest.fn(async ({ data }: any) => created.push(data)),
     },
   };
-  const media = { upload: jest.fn().mockResolvedValue({ id: 'asset-ai' }) };
+  const media = {
+    upload: jest.fn().mockResolvedValue({ id: 'asset-ai' }),
+    content: jest
+      .fn()
+      .mockResolvedValue({ asset: { mimeType: 'image/webp' }, data: Buffer.from('img') }),
+  };
   const ai = {
     generateImage: jest.fn().mockResolvedValue({ data: Buffer.from('x'), mimeType: 'image/png' }),
+    generateJson: jest
+      .fn()
+      .mockResolvedValue({ data: { alt: 'Un homme assis devant un ordinateur portable.' } }),
   };
   const approvals = { invalidateAfterEdit: jest.fn() };
   const stock = {
@@ -89,11 +97,11 @@ function make(over: { providers?: any[]; search?: any; words?: any } = {}) {
     stock as any,
     words as any,
   );
-  return { svc, stock, words, ai, created, prisma };
+  return { svc, stock, words, ai, media, created, prisma };
 }
 
 describe('a cover from free photos, with the AI as the last resort', () => {
-  it('searches Pixabay first and attaches the photo with the description of the searched scene', async () => {
+  it('searches Pixabay first and attaches the photo, described from what the photo really shows', async () => {
     const { svc, stock, ai, created } = make();
     const res = await svc.cover('org1', 'c1', 'u1');
     expect(res).toBe('photo');
@@ -102,7 +110,11 @@ describe('a cover from free photos, with the AI as the last resort', () => {
       imageUrl: 'https://x/p1.jpg',
       title: 'entrepreneur laptop',
     });
-    expect(created[0].altText).toBe('Un entrepreneur devant un ordinateur');
+    expect(created[0].altText).toBe('Un homme assis devant un ordinateur portable.');
+    expect(ai.generateJson).toHaveBeenCalledWith(
+      { orgId: 'org1', userId: 'u1' },
+      expect.objectContaining({ image: expect.stringContaining('data:image/webp;base64,') }),
+    );
     expect(ai.generateImage).not.toHaveBeenCalled();
   });
 
@@ -134,5 +146,26 @@ describe('a cover from free photos, with the AI as the last resort', () => {
     (svc as any).stock = undefined;
     expect(await svc.cover('org1', 'c1', 'u1')).toBe('ai');
     expect(ai.generateImage).toHaveBeenCalledTimes(1);
+  });
+
+  it('describes the photo by its own tags when the AI cannot look at it, never by the searched scene', async () => {
+    const { svc, ai, created } = make({
+      search: jest
+        .fn()
+        .mockResolvedValue([photo({ title: 'laptop, coffee, notebook, pen, glasses, desk' })]),
+    });
+    ai.generateJson.mockRejectedValue(new Error('no model can see'));
+    expect(await svc.cover('org1', 'c1', 'u1')).toBe('photo');
+    expect(created[0].altText).toBe('Laptop, coffee, notebook, pen');
+  });
+
+  it('keeps a description from the AI to one plain line', async () => {
+    const { svc, ai, created } = make();
+    ai.generateJson.mockResolvedValue({
+      data: { alt: '  <b>Image of</b> a  desk \n with a lamp ' + 'x'.repeat(300) },
+    });
+    await svc.cover('org1', 'c1', 'u1');
+    expect(created[0].altText).not.toMatch(/[<>\n]/);
+    expect(created[0].altText.length).toBeLessThanOrEqual(125);
   });
 });
