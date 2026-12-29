@@ -4,6 +4,8 @@ import { BrandModule } from '../brand/brand.module';
 import { ChannelsModule } from '../channels/channels.module';
 import { OrganizationsModule } from '../organizations/organizations.module';
 import { StockModule } from '../stock/stock.module';
+import { AdsController } from './ads.controller';
+import { AdsService } from './ad-copy';
 import { ArticlePlanController } from './article-plan.controller';
 import { ArticlePlanService } from './article-plan.service';
 import { ArticlePlanWorker } from './article-plan.worker';
@@ -19,9 +21,16 @@ import { StudioService } from './studio.service';
 
 @Module({
   imports: [OrganizationsModule, AiModule, ChannelsModule, BrandModule, StockModule],
-  controllers: [StudioController, AutomationController, SharedController, ArticlePlanController],
+  controllers: [
+    StudioController,
+    AutomationController,
+    SharedController,
+    ArticlePlanController,
+    AdsController,
+  ],
   providers: [
     StudioService,
+    AdsService,
     ArticlePlanService,
     ArticlePlanWorker,
     ApprovalsService,

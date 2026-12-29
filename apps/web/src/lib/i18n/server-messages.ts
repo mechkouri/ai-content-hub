@@ -901,6 +901,11 @@ const ENTRIES: readonly Entry[] = [
   ],
   ['No article is waiting.', 'Aucun article en attente.', 'لا يوجد مقال في الانتظار.'],
   [
+    'The ads could not be written within the platforms’ limits. Try again.',
+    'Les annonces n’ont pas pu être écrites dans les limites des plateformes. Réessayez.',
+    'تعذرت كتابة الإعلانات ضمن حدود المنصات. حاول مرة أخرى.',
+  ],
+  [
     'This article is not waiting for an answer.',
     'Cet article n’attend pas de réponse.',
     'هذا المقال لا ينتظر ردًا.',
