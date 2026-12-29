@@ -901,6 +901,16 @@ const ENTRIES: readonly Entry[] = [
   ],
   ['No article is waiting.', 'Aucun article en attente.', 'لا يوجد مقال في الانتظار.'],
   [
+    'This article is not waiting for an answer.',
+    'Cet article n’attend pas de réponse.',
+    'هذا المقال لا ينتظر ردًا.',
+  ],
+  [
+    'Answers are not available right now.',
+    'Les réponses ne sont pas disponibles pour le moment.',
+    'الردود غير متاحة حاليًا.',
+  ],
+  [
     'An article is already being written.',
     'Un article est déjà en cours d’écriture.',
     'يجري كتابة مقال بالفعل.',
