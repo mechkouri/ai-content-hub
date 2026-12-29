@@ -53,6 +53,19 @@ describe('image briefs and limits', () => {
     expect(altTextOf('INSTAGRAM', { altText: 'x'.repeat(900) }, 0)).toHaveLength(500);
   });
 
+  it('keeps the picture instructions out of the description people and search engines read', () => {
+    const alt = (text: string) => altTextOf('ARTICLE', { imageAltText: text }, 0);
+    expect(alt('Écran montrant un site web moderne et épuré, sans texte visible.')).toBe(
+      'Écran montrant un site web moderne et épuré.',
+    );
+    expect(alt('A laptop on a desk, no text in the image')).toBe('A laptop on a desk');
+    expect(alt('A laptop on a desk (without any text)')).toBe('A laptop on a desk');
+    expect(alt('جهاز محمول على مكتب، بدون نص')).toBe('جهاز محمول على مكتب');
+    // a sentence that is only about text is left alone rather than emptied
+    expect(alt('Une page de texte')).toBe('Une page de texte');
+    expect(alt('Sans texte visible')).toBeNull();
+  });
+
   it('knows how many images each kind can carry', () => {
     expect(MAX_IMAGES).toEqual({ ARTICLE: 1, INSTAGRAM: 10, FACEBOOK: 10, LINKEDIN: 9 });
   });

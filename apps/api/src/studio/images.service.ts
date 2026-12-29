@@ -30,6 +30,23 @@ export function imageBriefOf(kind: ContentKind, content: any): string | null {
   return typeof pick === 'string' && pick.trim() ? pick.trim() : null;
 }
 
+/**
+ * Writers sometimes copy the drawing instruction ("no text in the image") into the description. It means nothing to
+ * a reader and looks odd in search results, so that clause is removed; a description that is only that becomes none.
+ */
+const NO_TEXT =
+  /\s*[,،;(–-]?\s*\(?(?:\b(?:sans(?: aucun)? texte|no (?:visible )?text|without (?:any )?text|text-free|sin texto)\b|بدون نص)[^,،;.)()]*\)?\s*\.?\s*$/iu;
+
+export function cleanAlt(text: string): string {
+  const whole = text.trim();
+  const cut = whole
+    .replace(NO_TEXT, '')
+    .replace(/[,،;:–-]+$/u, '')
+    .trim();
+  if (cut === whole || !cut) return cut;
+  return /\.$/u.test(whole) ? `${cut}.` : cut;
+}
+
 /** The description the writer produced for the picture at this position, used until a person edits it. */
 export function altTextOf(kind: ContentKind, content: any, index: number): string | null {
   const pick =
@@ -38,7 +55,8 @@ export function altTextOf(kind: ContentKind, content: any, index: number): strin
       : kind === ContentKind.INSTAGRAM
         ? content?.altText
         : content?.images?.[index]?.altText;
-  return typeof pick === 'string' && pick.trim() ? pick.trim().slice(0, 500) : null;
+  const clean = typeof pick === 'string' ? cleanAlt(pick) : '';
+  return clean ? clean.slice(0, 500) : null;
 }
 
 /**
