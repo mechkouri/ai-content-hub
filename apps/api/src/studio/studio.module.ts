@@ -6,6 +6,8 @@ import { OrganizationsModule } from '../organizations/organizations.module';
 import { StockModule } from '../stock/stock.module';
 import { AdsController } from './ads.controller';
 import { AdsService } from './ad-copy';
+import { ContentGapsController } from './content-gaps.controller';
+import { ContentGapsService } from './content-gaps';
 import { EmailsController } from './emails.controller';
 import { EmailsService } from './email-copy';
 import { ArticlePlanController } from './article-plan.controller';
@@ -30,11 +32,13 @@ import { StudioService } from './studio.service';
     ArticlePlanController,
     AdsController,
     EmailsController,
+    ContentGapsController,
   ],
   providers: [
     StudioService,
     AdsService,
     EmailsService,
+    ContentGapsService,
     ArticlePlanService,
     ArticlePlanWorker,
     ApprovalsService,

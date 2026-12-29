@@ -901,6 +901,21 @@ const ENTRIES: readonly Entry[] = [
   ],
   ['No article is waiting.', 'Aucun article en attente.', 'لا يوجد مقال في الانتظار.'],
   [
+    'Give between 1 and 3 competitor websites.',
+    'Indiquez entre 1 et 3 sites de concurrents.',
+    'أدخل من 1 إلى 3 مواقع منافسين.',
+  ],
+  [
+    'That is your own website. Give your competitors’ websites.',
+    'C’est votre propre site. Indiquez les sites de vos concurrents.',
+    'هذا موقعك أنت. أدخل مواقع منافسيك.',
+  ],
+  [
+    'The pages of these websites could not be read. Check the addresses.',
+    'Les pages de ces sites n’ont pas pu être lues. Vérifiez les adresses.',
+    'تعذرت قراءة صفحات هذه المواقع. تحقق من العناوين.',
+  ],
+  [
     'The emails could not be written within the limits. Try again.',
     'Les e-mails n’ont pas pu être écrits dans les limites. Réessayez.',
     'تعذرت كتابة الرسائل ضمن الحدود. حاول مرة أخرى.',
