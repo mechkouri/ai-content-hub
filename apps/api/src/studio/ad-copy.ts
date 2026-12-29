@@ -132,6 +132,46 @@ export function adCopyPrompt(ctx: {
 }
 const GOAL_HEADLINES = GOOGLE.maxHeadlines;
 
+/**
+ * What every writer of marketing text starts from: the document, its confirmed details (never anything else), the
+ * brand, and the language. A document that is not read yet, or has no confirmed detail, cannot be written from.
+ */
+export async function loadBrief(
+  prisma: PrismaService,
+  orgId: string,
+  sourceId: string,
+  wanted?: Language,
+) {
+  const source = await prisma.source.findFirst({ where: { id: sourceId, organizationId: orgId } });
+  if (!source) throw new NotFoundException('Document not found');
+  if (source.status !== 'EXTRACTED') {
+    throw new UnprocessableEntityException({
+      code: 'SOURCE_NOT_READY',
+      message: 'Read and check this document before creating content.',
+    });
+  }
+  const [org, brand, all] = await Promise.all([
+    prisma.organization.findUnique({ where: { id: orgId } }),
+    prisma.brandKit.findFirst({ where: { organizationId: orgId, isActive: true } }),
+    prisma.sourceFact.findMany({ where: { sourceId: source.id }, orderBy: { createdAt: 'asc' } }),
+  ]);
+  const facts = all.filter((f) => f.verified).map((f) => f.value);
+  if (!facts.length) {
+    throw new UnprocessableEntityException({
+      code: 'NO_VERIFIED_FACTS',
+      message: 'This document has no confirmed details yet. Check and confirm its details first.',
+    });
+  }
+  const language: Language =
+    wanted ??
+    (isLanguage(brand?.defaultLanguage)
+      ? brand?.defaultLanguage
+      : isLanguage(source.language)
+        ? source.language
+        : 'en');
+  return { org, brand, facts, language };
+}
+
 @Injectable()
 export class AdsService {
   constructor(
@@ -145,38 +185,12 @@ export class AdsService {
     userId: string,
     input: { sourceId: string; goal: AdGoal; language?: Language },
   ) {
-    const source = await this.prisma.source.findFirst({
-      where: { id: input.sourceId, organizationId: orgId },
-    });
-    if (!source) throw new NotFoundException('Document not found');
-    if (source.status !== 'EXTRACTED') {
-      throw new UnprocessableEntityException({
-        code: 'SOURCE_NOT_READY',
-        message: 'Read and check this document before creating content.',
-      });
-    }
-    const [org, brand, all] = await Promise.all([
-      this.prisma.organization.findUnique({ where: { id: orgId } }),
-      this.prisma.brandKit.findFirst({ where: { organizationId: orgId, isActive: true } }),
-      this.prisma.sourceFact.findMany({
-        where: { sourceId: source.id },
-        orderBy: { createdAt: 'asc' },
-      }),
-    ]);
-    const facts = all.filter((f) => f.verified).map((f) => f.value);
-    if (!facts.length) {
-      throw new UnprocessableEntityException({
-        code: 'NO_VERIFIED_FACTS',
-        message: 'This document has no confirmed details yet. Check and confirm its details first.',
-      });
-    }
-    const language: Language =
-      input.language ??
-      (isLanguage(brand?.defaultLanguage)
-        ? brand?.defaultLanguage
-        : isLanguage(source.language)
-          ? source.language
-          : 'en');
+    const { org, brand, facts, language } = await loadBrief(
+      this.prisma,
+      orgId,
+      input.sourceId,
+      input.language,
+    );
     const { system, prompt, maxTokens } = adCopyPrompt({
       orgName: org?.name ?? 'The company',
       brandVoice: brand?.description,

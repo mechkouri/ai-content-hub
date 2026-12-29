@@ -8,6 +8,7 @@ import {
   LineChart,
   LucideIcon,
   Megaphone,
+  Mail,
   Target,
   Palette,
   PenLine,
@@ -57,6 +58,7 @@ export const MORE_ITEMS: NavItem[] = [
   { href: '/media', label: 'nav.media', icon: ImageIcon },
   { href: '/campaigns', label: 'nav.campaigns', icon: Megaphone },
   { href: '/ads', label: 'nav.ads', icon: Target },
+  { href: '/emails', label: 'nav.emails', icon: Mail },
   { href: '/automation', label: 'nav.workflow', icon: Workflow },
   { href: '/ai', label: 'nav.aiProviders', icon: Sparkles },
 ];
