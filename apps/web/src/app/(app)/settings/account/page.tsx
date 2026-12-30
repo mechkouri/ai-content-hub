@@ -11,7 +11,7 @@ import { describeError } from '@/lib/errors';
 import { useApp } from '@/lib/app-context';
 import { useT } from '@/lib/i18n';
 import { cleanEmail, emailProblem } from '@/lib/email-change';
-import { codeProblem, PASSWORD_MIN, passwordProblem } from '@/lib/password-reset';
+import { codeProblem, emailLimitHit, PASSWORD_MIN, passwordProblem } from '@/lib/password-reset';
 import { supabase } from '@/lib/supabase';
 
 export default function AccountPage() {
@@ -51,7 +51,7 @@ export default function AccountPage() {
   function sendCode() {
     void run(async () => {
       const { error } = await supabase().auth.reauthenticate();
-      if (error) throw error;
+      if (error) throw emailLimitHit(error) ? new Error(t('set.emailLimit')) : error;
       setCodeAsked(true);
     }, t('set.codeSent'));
   }
