@@ -26,6 +26,10 @@ describe('web app protections', () => {
     expect(headers['Content-Security-Policy']).toContain("base-uri 'self'");
   });
 
+  it('is only ever opened over HTTPS', () => {
+    expect(headers['Strict-Transport-Security']).toMatch(/^max-age=\d{7,}; includeSubDomains/);
+  });
+
   it('does not leak addresses or guess file types', () => {
     expect(headers['Referrer-Policy']).toBe('strict-origin-when-cross-origin');
     expect(headers['X-Content-Type-Options']).toBe('nosniff');
