@@ -81,7 +81,8 @@ describe('speech settings', () => {
     expect(lib.speechProblem('service-not-allowed')).toBe('blocked');
     expect(lib.speechProblem('audio-capture')).toBe('noMic');
     expect(lib.speechProblem('no-speech')).toBe('silent');
-    expect(lib.speechProblem('network')).toBe('failed');
+    expect(lib.speechProblem('network')).toBe('network');
+    expect(lib.speechProblem('something-new')).toBe('failed');
     // stopping on purpose is not a problem
     expect(lib.speechProblem('aborted')).toBeNull();
   });

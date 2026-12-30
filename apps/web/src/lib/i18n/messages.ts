@@ -522,6 +522,8 @@ export const en = {
   'voice.noMic': 'No microphone was found.',
   'voice.silent': 'We did not hear anything. Try again.',
   'voice.failed': 'Voice typing did not work. Check your connection and try again.',
+  'voice.network':
+    'The browser’s speech service could not be reached. Voice typing works in Chrome, Edge or Safari with an internet connection; Brave and in-app browsers do not support it.',
   'voice.close': 'Close',
   'form.checking': 'Checking…',
   'form.adding': 'Adding…',
@@ -2682,6 +2684,8 @@ export const fr: Messages = {
   'voice.noMic': 'Aucun micro trouvé.',
   'voice.silent': 'Nous n’avons rien entendu. Réessayez.',
   'voice.failed': 'La dictée n’a pas fonctionné. Vérifiez votre connexion et réessayez.',
+  'voice.network':
+    'Le service vocal du navigateur est inaccessible. La dictée fonctionne dans Chrome, Edge ou Safari avec une connexion internet ; Brave et les navigateurs intégrés à une application ne la prennent pas en charge.',
   'voice.close': 'Fermer',
   'form.checking': 'Vérification…',
   'form.adding': 'Ajout…',
@@ -4868,6 +4872,8 @@ export const ar: Messages = {
   'voice.noMic': 'لم يتم العثور على ميكروفون.',
   'voice.silent': 'لم نسمع شيئًا. أعد المحاولة.',
   'voice.failed': 'لم تعمل الكتابة بالصوت. تحقق من الاتصال وأعد المحاولة.',
+  'voice.network':
+    'تعذر الوصول إلى خدمة الصوت في المتصفح. تعمل الكتابة بالصوت في Chrome أو Edge أو Safari مع اتصال بالإنترنت؛ ولا يدعمها Brave ولا المتصفحات المدمجة في التطبيقات.',
   'voice.close': 'إغلاق',
   'form.checking': 'جارٍ التحقق…',
   'form.adding': 'جارٍ الإضافة…',
