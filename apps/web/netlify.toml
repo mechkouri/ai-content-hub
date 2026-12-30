@@ -6,5 +6,3 @@
 
 [build.environment]
   NODE_VERSION = "22"
-  # Maintenance mode: shows a back-soon page. Delete this line and redeploy to bring the app back.
-  NEXT_PUBLIC_MAINTENANCE = "1"
