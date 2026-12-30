@@ -11,7 +11,7 @@ import { describeError } from '@/lib/errors';
 import { useApp } from '@/lib/app-context';
 import { useT } from '@/lib/i18n';
 import { cleanEmail, emailProblem } from '@/lib/email-change';
-import { PASSWORD_MIN, passwordProblem } from '@/lib/password-reset';
+import { codeProblem, PASSWORD_MIN, passwordProblem } from '@/lib/password-reset';
 import { supabase } from '@/lib/supabase';
 
 export default function AccountPage() {
@@ -23,6 +23,8 @@ export default function AccountPage() {
   const [current, setCurrent] = useState('');
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
+  const [code, setCode] = useState('');
+  const [codeAsked, setCodeAsked] = useState(false);
   const [newEmail, setNewEmail] = useState('');
   const [emailAsked, setEmailAsked] = useState('');
   const [goodbye, setGoodbye] = useState('');
@@ -45,6 +47,15 @@ export default function AccountPage() {
     }, t('set.saved'));
   }
 
+  /** Emails a one-time code to the account's address: a stolen open screen cannot read the inbox. */
+  function sendCode() {
+    void run(async () => {
+      const { error } = await supabase().auth.reauthenticate();
+      if (error) throw error;
+      setCodeAsked(true);
+    }, t('set.codeSent'));
+  }
+
   function changePassword(e: FormEvent) {
     e.preventDefault();
     void run(async () => {
@@ -52,17 +63,20 @@ export default function AccountPage() {
       if (problem) {
         throw new Error(t(problem === 'short' ? 'auth.passwordMin' : 'auth.reset.different'));
       }
+      if (codeProblem(code)) throw new Error(t('set.codeInvalid'));
       // Ask for the current one, so an open screen is not enough to take the account.
       const check = await supabase().auth.signInWithPassword({
         email: user?.email ?? '',
         password: current,
       });
       if (check.error) throw new Error(t('set.wrongPassword'));
-      const { error } = await supabase().auth.updateUser({ password });
+      const { error } = await supabase().auth.updateUser({ password, nonce: code.trim() });
       if (error) throw error;
       setCurrent('');
       setPassword('');
       setAgain('');
+      setCode('');
+      setCodeAsked(false);
     }, t('set.passwordSaved'));
   }
 
@@ -171,7 +185,27 @@ export default function AccountPage() {
           {secret(current, setCurrent, t('set.currentPassword'), 'current-password')}
           {secret(password, setPassword, t('auth.reset.new'), 'new-password')}
           {secret(again, setAgain, t('auth.reset.again'), 'new-password')}
-          <button className="btn-primary" disabled={busy || !current || !password || !again}>
+          <div className="flex flex-wrap gap-2">
+            <input
+              className="input min-w-0 flex-1"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={8}
+              dir="ltr"
+              aria-label={t('set.codeLabel')}
+              placeholder={t('set.codeLabel')}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+            />
+            <button type="button" className="btn-ghost" disabled={busy} onClick={sendCode}>
+              {codeAsked ? t('set.sendCodeAgain') : t('set.sendCode')}
+            </button>
+          </div>
+          <p className="text-xs text-muted">{t('set.codeHint')}</p>
+          <button
+            className="btn-primary"
+            disabled={busy || !current || !password || !again || !code}
+          >
             {t('set.password')}
           </button>
         </form>

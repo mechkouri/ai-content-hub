@@ -11,6 +11,10 @@ export function linkFailed(hash: string, search: string): boolean {
   });
 }
 
+/** The code Supabase emails to confirm a password change: 6 to 8 digits. */
+export const codeProblem = (code: string): 'invalid' | null =>
+  /^[0-9]{6,8}$/.test(code.trim()) ? null : 'invalid';
+
 /** What is wrong with a new password, or null when it can be saved. */
 export function passwordProblem(password: string, again: string): 'short' | 'different' | null {
   if (password.length < PASSWORD_MIN) return 'short';

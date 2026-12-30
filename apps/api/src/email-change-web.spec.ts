@@ -24,3 +24,21 @@ describe('changing the sign-in email', () => {
     expect(emailProblem('OLD@example.com ', 'old@example.com')).toBe('same');
   });
 });
+
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const reset = require('../../web/src/lib/password-reset') as {
+  codeProblem: (code: string) => 'invalid' | null;
+};
+
+describe('the code emailed before a password change', () => {
+  it('takes 6 to 8 digits, with spaces around them ignored', () => {
+    expect(reset.codeProblem('123456')).toBeNull();
+    expect(reset.codeProblem(' 123456 ')).toBeNull();
+    expect(reset.codeProblem('12345678')).toBeNull();
+  });
+  it('refuses anything else', () => {
+    for (const bad of ['', '12345', '123456789', 'abcdef', '12 3456', '١٢٣٤٥٦']) {
+      expect(reset.codeProblem(bad)).toBe('invalid');
+    }
+  });
+});
