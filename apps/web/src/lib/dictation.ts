@@ -49,11 +49,15 @@ export function insertSpoken(
 }
 
 /** What to tell the person when the browser reports an error, or null when nothing went wrong. */
-export function speechProblem(code: string): 'blocked' | 'noMic' | 'silent' | 'failed' | null {
+export function speechProblem(
+  code: string,
+): 'blocked' | 'noMic' | 'silent' | 'network' | 'failed' | null {
   if (code === 'aborted') return null;
   if (code === 'not-allowed' || code === 'service-not-allowed') return 'blocked';
   if (code === 'audio-capture') return 'noMic';
   if (code === 'no-speech') return 'silent';
+  // The browser could not reach its speech service: no internet, or a browser that has none (Brave, in-app browsers).
+  if (code === 'network') return 'network';
   return 'failed';
 }
 
