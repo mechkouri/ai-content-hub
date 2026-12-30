@@ -906,6 +906,11 @@ const ENTRIES: readonly Entry[] = [
     'أدخل من 1 إلى 3 مواقع منافسين.',
   ],
   [
+    'No blog articles were found on these websites.',
+    'Aucun article de blog n’a été trouvé sur ces sites.',
+    'لم يُعثر على مقالات مدونة في هذه المواقع.',
+  ],
+  [
     'That is your own website. Give your competitors’ websites.',
     'C’est votre propre site. Indiquez les sites de vos concurrents.',
     'هذا موقعك أنت. أدخل مواقع منافسيك.',

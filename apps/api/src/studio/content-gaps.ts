@@ -63,6 +63,34 @@ export function tidyCompetitors(urls: string[]): CompetitorTopic[] {
   return out;
 }
 
+const BLOG_SECTION =
+  /\/(blogs?|articles?|news|actualites?|actus?|guides?|conseils?|ressources?|resources|learn|academy|magazine|insights|tips|tutoriels?|tutorials?|posts?)(\/|$)/i;
+const NOT_AN_ARTICLE = new Set(
+  'pricing tarifs tarif affiliate partner partners privacy terms policy legal cookie cookies login signin signup register inscription connexion account cart checkout careers jobs carrieres contact about demo download telecharger mentions confidentialite cgv cgu sitemap'.split(
+    ' ',
+  ),
+);
+
+/**
+ * Pages that are articles. If the site has a blog section, only its pages; otherwise every page except product,
+ * pricing, legal and account pages. A site with nothing that looks like an article gives nothing.
+ */
+export function keepArticles(topics: CompetitorTopic[]): CompetitorTopic[] {
+  const inBlog = topics.filter((t) => {
+    try {
+      return BLOG_SECTION.test(new URL(t.url).pathname);
+    } catch {
+      return false;
+    }
+  });
+  if (inBlog.length) return inBlog;
+  return topics.filter((t) => {
+    const words = plain(t.topic).split(' ');
+    if (words.some((w) => NOT_AN_ARTICLE.has(w))) return false;
+    return !(words.includes('free') && words.some((w) => w === 'tools' || w === 'outils'));
+  });
+}
+
 const tokens = (s: string) =>
   new Set(
     plain(s)
@@ -184,7 +212,11 @@ export class ContentGapsService {
     }
     const found: string[] = [];
     for (const u of urls) found.push(...(await sitePages(u, this.fetchText)));
-    const topics = tidyCompetitors(found);
+    const pages = tidyCompetitors(found);
+    const topics = keepArticles(pages);
+    if (pages.length && !topics.length) {
+      throw new UnprocessableEntityException('No blog articles were found on these websites.');
+    }
     if (!topics.length) {
       throw new UnprocessableEntityException(
         'The pages of these websites could not be read. Check the addresses.',
