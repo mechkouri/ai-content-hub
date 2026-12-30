@@ -63,6 +63,29 @@ export function tidyCompetitors(urls: string[]): CompetitorTopic[] {
   return out;
 }
 
+const LANGUAGE_CODES = new Set(
+  'en fr es de it pt nl ar ru tr ja zh ko pl sv da no fi cs el he hi id th vi uk ro hu'.split(' '),
+);
+
+/** The language code a page address starts with ("/de/…", "/fr-ma/…"), if it has one. */
+const pathLanguage = (url: string): string | null => {
+  try {
+    const first = new URL(url).pathname.split('/').filter(Boolean)[0]?.toLowerCase() ?? '';
+    const m = /^([a-z]{2})(?:[-_][a-z]{2,4})?$/.exec(first);
+    return m && LANGUAGE_CODES.has(m[1]) ? m[1] : null;
+  } catch {
+    return null;
+  }
+};
+
+/** Pages in the chosen language, or with no language in their address. Another language's pages are dropped. */
+export function keepLanguage(topics: CompetitorTopic[], language: Language): CompetitorTopic[] {
+  return topics.filter((t) => {
+    const code = pathLanguage(t.url);
+    return code === null || code === language;
+  });
+}
+
 const BLOG_SECTION =
   /\/(blogs?|articles?|news|actualites?|actus?|guides?|conseils?|ressources?|resources|learn|academy|magazine|insights|tips|tutoriels?|tutorials?|posts?)(\/|$)/i;
 const NOT_AN_ARTICLE = new Set(
@@ -212,7 +235,18 @@ export class ContentGapsService {
     }
     const found: string[] = [];
     for (const u of urls) found.push(...(await sitePages(u, this.fetchText)));
-    const pages = tidyCompetitors(found);
+    const language: Language =
+      input.language ??
+      (LANGUAGES.includes(brand?.defaultLanguage as Language)
+        ? (brand?.defaultLanguage as Language)
+        : 'en');
+    const all = tidyCompetitors(found);
+    const pages = keepLanguage(all, language);
+    if (all.length && !pages.length) {
+      throw new UnprocessableEntityException(
+        'No pages in the chosen language were found on these websites.',
+      );
+    }
     const topics = keepArticles(pages);
     if (pages.length && !topics.length) {
       throw new UnprocessableEntityException('No blog articles were found on these websites.');
@@ -229,11 +263,6 @@ export class ContentGapsService {
       0,
       MAX_TOPICS_TO_AI,
     );
-    const language: Language =
-      input.language ??
-      (LANGUAGES.includes(brand?.defaultLanguage as Language)
-        ? (brand?.defaultLanguage as Language)
-        : 'en');
     if (!open.length) return { gaps: [] as ContentGap[], checked: topics.length, language };
     const { system, prompt, maxTokens } = gapsPrompt({
       language,
