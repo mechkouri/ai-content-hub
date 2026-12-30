@@ -4,6 +4,7 @@ import {
   ContentGapsService,
   gapsPrompt,
   keepArticles,
+  keepLanguage,
   notYetCovered,
   topicFromUrl,
   tidyCompetitors,
@@ -239,5 +240,49 @@ describe('only pages that are articles', () => {
   it('gives nothing when no page looks like an article', () => {
     const only = [t('https://r.com/pricing-plans'), t('https://r.com/affiliate-program')];
     expect(keepArticles(only)).toEqual([]);
+  });
+});
+
+describe('only pages in the chosen language', () => {
+  const t = (url: string) => ({ url, topic: topicFromUrl(url) });
+  it('drops pages whose address starts with another language code, keeps the rest', () => {
+    const out = keepLanguage(
+      [
+        t('https://r.com/en/seo-for-beginners'),
+        t('https://r.com/de/seo-selbst-machen'),
+        t('https://r.com/es/quiz-seo'),
+        t('https://r.com/fr/seo-pour-debutants'),
+        t('https://r.com/fr-ma/seo-local-maroc'),
+        t('https://r.com/blog/seo-local-marrakech'),
+        t('https://r.com/ar/seo-local-arabic'),
+      ],
+      'fr',
+    );
+    expect(out.map((x) => x.url)).toEqual([
+      'https://r.com/fr/seo-pour-debutants',
+      'https://r.com/fr-ma/seo-local-maroc',
+      'https://r.com/blog/seo-local-marrakech',
+    ]);
+  });
+
+  it('does not take a short word for a language code', () => {
+    const out = keepLanguage(
+      [t('https://r.com/seo/local-marrakech'), t('https://r.com/de/')],
+      'en',
+    );
+    expect(out.map((x) => x.url)).toEqual(['https://r.com/seo/local-marrakech']);
+  });
+
+  it('tells the person when a website only has pages in other languages', async () => {
+    const { svc, ai } = make({
+      pages: {
+        'https://rival.ma/sitemap.xml':
+          '<urlset><loc>https://rival.ma/de/seo-selbst-machen</loc><loc>https://rival.ma/es/quiz-seo-gratis</loc></urlset>',
+      },
+    });
+    await expect(
+      svc.find('org1', 'u1', { competitors: ['https://rival.ma'], language: 'fr' }),
+    ).rejects.toThrow('No pages in the chosen language');
+    expect(ai.generateJson).not.toHaveBeenCalled();
   });
 });
