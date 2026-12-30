@@ -3,6 +3,7 @@ import {
   cleanGaps,
   ContentGapsService,
   gapsPrompt,
+  keepArticles,
   notYetCovered,
   topicFromUrl,
   tidyCompetitors,
@@ -161,6 +162,19 @@ describe('the gap finder', () => {
     expect(ai.generateJson).not.toHaveBeenCalled();
   });
 
+  it('says so when the website has pages but no articles', async () => {
+    const { svc, ai } = make({
+      pages: {
+        'https://rival.ma/sitemap.xml':
+          '<urlset><loc>https://rival.ma/pricing-plans</loc><loc>https://rival.ma/affiliate-program</loc></urlset>',
+      },
+    });
+    await expect(svc.find('org1', 'u1', { competitors: ['https://rival.ma'] })).rejects.toThrow(
+      'No blog articles were found',
+    );
+    expect(ai.generateJson).not.toHaveBeenCalled();
+  });
+
   it('says so when the site already covers everything the competitor shows', async () => {
     const { svc, ai } = make({ own: ['SEO local à Marrakech', 'Prix site web'] });
     const out = await svc.find('org1', 'u1', { competitors: ['https://rival.ma'] });
@@ -178,5 +192,41 @@ describe('the gap finder', () => {
     await expect(
       svc.find('org1', 'u1', { competitors: ['https://www.mine.ma'] }),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+describe('only pages that are articles', () => {
+  const t = (url: string) => ({ url, topic: topicFromUrl(url) });
+  it('keeps the blog section when the site has one', () => {
+    const out = keepArticles([
+      t('https://r.com/blog/seo-local-marrakech'),
+      t('https://r.com/articles/hebergement-web-prix'),
+      t('https://r.com/en/free-seo-tools'),
+      t('https://r.com/affiliate-program'),
+    ]);
+    expect(out.map((x) => x.url)).toEqual([
+      'https://r.com/blog/seo-local-marrakech',
+      'https://r.com/articles/hebergement-web-prix',
+    ]);
+  });
+
+  it('without a blog section, drops product, pricing, legal and account pages', () => {
+    const out = keepArticles([
+      t('https://r.com/seo-pour-les-debutants'),
+      t('https://r.com/pricing-plans'),
+      t('https://r.com/affiliate-program'),
+      t('https://r.com/privacy-policy'),
+      t('https://r.com/free-seo-tools'),
+      t('https://r.com/guide-hebergement-web'),
+    ]);
+    expect(out.map((x) => x.url)).toEqual([
+      'https://r.com/seo-pour-les-debutants',
+      'https://r.com/guide-hebergement-web',
+    ]);
+  });
+
+  it('gives nothing when no page looks like an article', () => {
+    const only = [t('https://r.com/pricing-plans'), t('https://r.com/affiliate-program')];
+    expect(keepArticles(only)).toEqual([]);
   });
 });
