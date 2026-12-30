@@ -66,7 +66,7 @@ export function tidyCompetitors(urls: string[]): CompetitorTopic[] {
 const BLOG_SECTION =
   /\/(blogs?|articles?|news|actualites?|actus?|guides?|conseils?|ressources?|resources|learn|academy|magazine|insights|tips|tutoriels?|tutorials?|posts?)(\/|$)/i;
 const NOT_AN_ARTICLE = new Set(
-  'pricing tarifs tarif affiliate partner partners privacy terms policy legal cookie cookies login signin signup register inscription connexion account cart checkout careers jobs carrieres contact about demo download telecharger mentions confidentialite cgv cgu sitemap'.split(
+  'pricing tarifs tarif affiliate partner partners privacy terms policy legal cookie cookies login signin signup register inscription connexion account cart checkout careers jobs carrieres contact about demo download telecharger mentions confidentialite cgv cgu sitemap software tool tools logiciel outil outils quiz monitoring uptime'.split(
     ' ',
   ),
 );
@@ -87,7 +87,7 @@ export function keepArticles(topics: CompetitorTopic[]): CompetitorTopic[] {
   return topics.filter((t) => {
     const words = plain(t.topic).split(' ');
     if (words.some((w) => NOT_AN_ARTICLE.has(w))) return false;
-    return !(words.includes('free') && words.some((w) => w === 'tools' || w === 'outils'));
+    return true;
   });
 }
 

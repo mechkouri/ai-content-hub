@@ -225,6 +225,17 @@ describe('only pages that are articles', () => {
     ]);
   });
 
+  it('drops product pages about software, tools and quizzes when there is no blog section', () => {
+    const out = keepArticles([
+      t('https://r.com/en/seo-software-for-small-businesses/'),
+      t('https://r.com/en/seo-tool-for-beginners/'),
+      t('https://r.com/es/quiz-seo/'),
+      t('https://r.com/en/uptime-monitoring/'),
+      t('https://r.com/seo-local-pour-un-restaurant'),
+    ]);
+    expect(out.map((x) => x.url)).toEqual(['https://r.com/seo-local-pour-un-restaurant']);
+  });
+
   it('gives nothing when no page looks like an article', () => {
     const only = [t('https://r.com/pricing-plans'), t('https://r.com/affiliate-program')];
     expect(keepArticles(only)).toEqual([]);
