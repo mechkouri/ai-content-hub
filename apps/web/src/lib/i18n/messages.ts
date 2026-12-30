@@ -1532,6 +1532,8 @@ export const en = {
   'set.currentPassword': 'Current password',
   'set.wrongPassword': 'The current password is not right.',
   'set.passwordSaved': 'Password changed.',
+  'set.emailLimit':
+    'Too many emails were sent recently, so no code could be sent. Wait about an hour and try again.',
   'set.codeLabel': 'Code from your email',
   'set.sendCode': 'Email me a code',
   'set.sendCodeAgain': 'Send a new code',
@@ -3733,6 +3735,8 @@ export const fr: Messages = {
   'set.currentPassword': 'Mot de passe actuel',
   'set.wrongPassword': 'Le mot de passe actuel est incorrect.',
   'set.passwordSaved': 'Mot de passe modifié.',
+  'set.emailLimit':
+    'Trop d’e-mails ont été envoyés récemment, donc aucun code n’a pu être envoyé. Attendez environ une heure et réessayez.',
   'set.codeLabel': 'Code reçu par e-mail',
   'set.sendCode': 'M’envoyer un code',
   'set.sendCodeAgain': 'Renvoyer un code',
@@ -5871,6 +5875,8 @@ export const ar: Messages = {
   'set.currentPassword': 'كلمة المرور الحالية',
   'set.wrongPassword': 'كلمة المرور الحالية غير صحيحة.',
   'set.passwordSaved': 'تم تغيير كلمة المرور.',
+  'set.emailLimit':
+    'أُرسلت رسائل كثيرة مؤخرًا، لذلك تعذر إرسال الرمز. انتظر نحو ساعة ثم حاول مرة أخرى.',
   'set.codeLabel': 'الرمز المرسل إلى بريدك',
   'set.sendCode': 'أرسل لي رمزًا',
   'set.sendCodeAgain': 'إرسال رمز جديد',

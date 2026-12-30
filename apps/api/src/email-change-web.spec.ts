@@ -42,3 +42,23 @@ describe('the code emailed before a password change', () => {
     }
   });
 });
+
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const limit = require('../../web/src/lib/password-reset') as {
+  emailLimitHit: (error: unknown) => boolean;
+};
+
+describe('the email sending limit', () => {
+  it('is recognised from the error code or the message', () => {
+    expect(limit.emailLimitHit({ code: 'over_email_send_rate_limit' })).toBe(true);
+    expect(limit.emailLimitHit({ message: '429: email rate limit exceeded' })).toBe(true);
+    expect(limit.emailLimitHit({ message: 'Email rate limit exceeded' })).toBe(true);
+  });
+  it('is not mistaken for other errors', () => {
+    expect(limit.emailLimitHit({ code: 'invalid_credentials', message: 'Invalid login' })).toBe(
+      false,
+    );
+    expect(limit.emailLimitHit(null)).toBe(false);
+    expect(limit.emailLimitHit('boom')).toBe(false);
+  });
+});

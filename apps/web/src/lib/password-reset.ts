@@ -11,6 +11,16 @@ export function linkFailed(hash: string, search: string): boolean {
   });
 }
 
+/** Supabase refuses to send another email for a while (too many sent recently). */
+export function emailLimitHit(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const e = error as { code?: unknown; message?: unknown };
+  return (
+    e.code === 'over_email_send_rate_limit' ||
+    (typeof e.message === 'string' && /email rate limit/i.test(e.message))
+  );
+}
+
 /** The code Supabase emails to confirm a password change: 6 to 8 digits. */
 export const codeProblem = (code: string): 'invalid' | null =>
   /^[0-9]{6,8}$/.test(code.trim()) ? null : 'invalid';
