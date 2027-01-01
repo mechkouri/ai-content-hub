@@ -8,6 +8,7 @@ import { AdsController } from './ads.controller';
 import { AdsService } from './ad-copy';
 import { ContentGapsController } from './content-gaps.controller';
 import { ContentGapsService } from './content-gaps';
+import { OriginalityService } from './originality';
 import { EmailsController } from './emails.controller';
 import { EmailsService } from './email-copy';
 import { ArticlePlanController } from './article-plan.controller';
@@ -39,6 +40,7 @@ import { StudioService } from './studio.service';
     AdsService,
     EmailsService,
     ContentGapsService,
+    OriginalityService,
     ArticlePlanService,
     ArticlePlanWorker,
     ApprovalsService,

@@ -22,6 +22,7 @@ import { ImagesService } from './images.service';
 import { SEO_FIELDS } from './seo-assist';
 import { ScheduleService } from './schedule.service';
 import { ShareService } from './share.service';
+import { OriginalityService } from './originality';
 import { StudioService } from './studio.service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -62,6 +63,7 @@ const rewriteSectionSchema = z.object({
   section: z.number().int().min(0).max(30),
   instruction: z.string().trim().max(200).optional(),
 });
+const originalityBody = z.object({ content: z.record(z.unknown()).optional() });
 const altSchema = z.object({ altText: z.string().max(500) });
 const attachSchema = z.object({ assetId: z.string().uuid() });
 const drawSchema = z.object({ prompt: z.string().trim().min(3).max(500).optional() });
@@ -77,7 +79,15 @@ export class StudioController {
     private readonly schedule: ScheduleService,
     private readonly images: ImagesService,
     private readonly shares: ShareService,
+    private readonly originalityCheck: OriginalityService,
   ) {}
+
+  /** How much of the text already appears in the organization's other pieces or its source. Saves nothing. */
+  @Post(':id/originality')
+  @RequirePermission('content:read')
+  originality(@Param('orgId') orgId: string, @Param('id') id: string, @Body() body: unknown) {
+    return this.originalityCheck.check(orgId, uuid(id), parseBody(originalityBody, body).content);
+  }
 
   @Post(':id/site-links')
   @RequirePermission('content:write')
