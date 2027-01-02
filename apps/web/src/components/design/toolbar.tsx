@@ -10,6 +10,8 @@ import {
   ChevronsDown,
   ChevronsUp,
   Copy,
+  FlipHorizontal2,
+  FlipVertical2,
   Italic,
   Lock,
   Redo2,
@@ -19,6 +21,7 @@ import {
 } from 'lucide-react';
 import { ReactNode } from 'react';
 import { Brand, Doc, El, Fill, FONT_CHOICES } from '@/lib/design/doc';
+import { IMAGE_FILTERS } from '@/lib/design/filters';
 import { useT } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
 import { ColorField } from './color-field';
@@ -266,6 +269,40 @@ export function Toolbar({
               className="w-24"
             />
           </label>
+          <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+            {t('dx.filter')}
+            <select
+              disabled={off}
+              value={el.filter ?? 'none'}
+              onChange={(e) => update({ filter: e.target.value as (typeof IMAGE_FILTERS)[number] })}
+              className="input h-9 py-0 text-xs"
+            >
+              {IMAGE_FILTERS.map((f) => (
+                <option key={f} value={f}>
+                  {t(`dx.filter.${f}` as MessageKey)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      )}
+
+      {(el?.type === 'image' || el?.type === 'shape') && (
+        <>
+          <IconButton
+            label={t('dx.flipH')}
+            disabled={off}
+            onClick={() => update({ flipX: !el.flipX })}
+          >
+            <FlipHorizontal2 size={16} />
+          </IconButton>
+          <IconButton
+            label={t('dx.flipV')}
+            disabled={off}
+            onClick={() => update({ flipY: !el.flipY })}
+          >
+            <FlipVertical2 size={16} />
+          </IconButton>
         </>
       )}
 

@@ -1,5 +1,6 @@
 // Draws a design document on a canvas in the browser. The browser itself shapes and orders Arabic text,
 // and the app's own fonts are already loaded, so French, Arabic and English all render correctly.
+import { flipScale, imageFilterCss } from './filters';
 import { heartPath, polygonPoints } from './shapes';
 import { Brand, Doc, El, FORMATS, ImageEl, isRtl, resolveFill, ShapeEl, TextEl } from './doc';
 
@@ -117,6 +118,7 @@ function drawImage(
   h: number,
   fit: 'cover' | 'contain',
   radius: number,
+  filter?: string,
 ) {
   ctx.save();
   // A picture that covers its box is bigger than it on one side, so it is cut off at the edges.
@@ -130,6 +132,7 @@ function drawImage(
       : Math.min(w / img.naturalWidth, h / img.naturalHeight);
   const iw = img.naturalWidth * scale;
   const ih = img.naturalHeight * scale;
+  ctx.filter = imageFilterCss(filter);
   ctx.drawImage(img, (w - iw) / 2, (h - ih) / 2, iw, ih);
   ctx.restore();
 }
@@ -149,12 +152,16 @@ function drawElement(ctx: CanvasRenderingContext2D, e: El, brand: Brand, o: Rend
   ctx.globalAlpha = Math.max(0, Math.min(1, e.opacity));
   ctx.translate(e.x + e.w / 2, e.y + e.h / 2);
   ctx.rotate((e.rotation * Math.PI) / 180);
+  if (e.type === 'shape' || e.type === 'image') {
+    const [sx, sy] = flipScale(e.flipX, e.flipY);
+    ctx.scale(sx, sy);
+  }
   ctx.translate(-e.w / 2, -e.h / 2);
 
   if (e.type === 'shape') drawShape(ctx, e, brand);
   else if (e.type === 'image') {
     const img = o.images.get(e.assetId);
-    if (img) drawImage(ctx, img, e.w, e.h, e.fit, e.radius);
+    if (img) drawImage(ctx, img, e.w, e.h, e.fit, e.radius, e.filter);
     else {
       ctx.fillStyle = '#e2e8f0';
       roundRect(ctx, 0, 0, e.w, e.h, e.radius);

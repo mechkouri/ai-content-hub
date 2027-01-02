@@ -2,6 +2,8 @@
 // elements (text, shapes, pictures). It is plain JSON, so it can be undone, saved as a template and
 // sent to the API. Colours may be brand tokens, so a template follows a rebrand.
 
+import type { ImageFilter } from './filters';
+
 export type DesignFormat = 'square' | 'portrait' | 'landscape' | 'story';
 
 export const FORMATS: Record<DesignFormat, { w: number; h: number }> = {
@@ -29,6 +31,9 @@ export const FONT_CHOICES = [
 ] as const;
 
 interface Base {
+  /** Mirror the element (pictures and shapes). */
+  flipX?: boolean;
+  flipY?: boolean;
   id: string;
   x: number;
   y: number;
@@ -76,6 +81,8 @@ export interface ImageEl extends Base {
   assetId: string;
   fit: 'cover' | 'contain';
   radius: number;
+  /** A ready-made look, see filters.ts. */
+  filter?: ImageFilter;
 }
 
 /** The brand kit's logo. */

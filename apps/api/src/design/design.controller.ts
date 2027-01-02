@@ -46,6 +46,8 @@ const base = {
   rotation: num(-360, 360),
   opacity: num(0, 1),
   locked: z.boolean().optional(),
+  flipX: z.boolean().optional(),
+  flipY: z.boolean().optional(),
 };
 
 const textEl = z
@@ -86,6 +88,9 @@ const imageEl = z
     assetId: z.string().uuid(),
     fit: z.enum(['cover', 'contain']),
     radius: num(0, 5000),
+    filter: z
+      .enum(['none', 'grayscale', 'sepia', 'warm', 'cool', 'vivid', 'fade', 'dark'])
+      .optional(),
   })
   .strict();
 const logoEl = z.object({ ...base, type: z.literal('logo') }).strict();
