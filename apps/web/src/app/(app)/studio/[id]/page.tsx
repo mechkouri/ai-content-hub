@@ -22,6 +22,7 @@ import { SeoSidebar } from '@/components/studio/seo-sidebar';
 import { goBack, remember } from '@/lib/draft-history';
 import { ArticleImprover } from '@/components/studio/article-improver';
 import { LinkChecker } from '@/components/studio/link-checker';
+import { ReadabilityPanel } from '@/components/studio/readability-panel';
 import { OriginalityChecker } from '@/components/studio/originality-checker';
 import { PipelineSteps } from '@/components/studio/pipeline-steps';
 import { StatusBadge } from '@/components/studio/status-badge';
@@ -579,6 +580,9 @@ function ContentEditor() {
                 )}
               </div>
             )}
+            <div className="mt-4">
+              <ReadabilityPanel article={draft} />
+            </div>
             <div className="mt-4">
               <OriginalityChecker
                 orgId={currentOrgId ?? ''}
