@@ -29,6 +29,15 @@ export const en = {
   'nav.calendar': 'Calendar',
   'nav.campaigns': 'Campaigns',
   'nav.gaps': 'Content gaps',
+  'nav.refresh': 'Refresh articles',
+  'refresh.title': 'Articles to refresh',
+  'refresh.subtitle':
+    'Approved articles not changed for 90 days or more. Fresh content ranks better.',
+  'refresh.none': 'Nothing to refresh yet. All your articles are recent.',
+  'refresh.age': 'Not changed for {n} days',
+  'refresh.open': 'Open',
+  'refresh.note':
+    'Red means over a year. Check the facts, dates and prices, then save the article again.',
   'gaps.title': 'Content gaps',
   'gaps.subtitle':
     'Topics your competitors cover and your site does not. Read from their public sitemaps; nothing is claimed about their content beyond the page address.',
@@ -2207,6 +2216,15 @@ export const fr: Messages = {
   'nav.calendar': 'Calendrier',
   'nav.campaigns': 'Campagnes',
   'nav.gaps': 'Sujets manquants',
+  'nav.refresh': 'Articles à actualiser',
+  'refresh.title': 'Articles à actualiser',
+  'refresh.subtitle':
+    'Articles approuvés inchangés depuis 90 jours ou plus. Un contenu récent se classe mieux.',
+  'refresh.none': 'Rien à actualiser pour le moment. Tous vos articles sont récents.',
+  'refresh.age': 'Inchangé depuis {n} jours',
+  'refresh.open': 'Ouvrir',
+  'refresh.note':
+    'Rouge : plus d’un an. Vérifiez les faits, dates et prix, puis enregistrez à nouveau l’article.',
   'gaps.title': 'Sujets manquants',
   'gaps.subtitle':
     'Les sujets que vos concurrents traitent et pas votre site. Lus dans leurs sitemaps publics ; rien n’est affirmé sur leur contenu au-delà de l’adresse de la page.',
@@ -4440,6 +4458,15 @@ export const ar: Messages = {
   'nav.calendar': 'التقويم',
   'nav.campaigns': 'الحملات',
   'nav.gaps': 'مواضيع ناقصة',
+  'nav.refresh': 'مقالات للتحديث',
+  'refresh.title': 'مقالات تحتاج إلى تحديث',
+  'refresh.subtitle':
+    'مقالات معتمدة لم تتغير منذ 90 يوما أو أكثر. المحتوى الحديث يتصدر النتائج أفضل.',
+  'refresh.none': 'لا شيء للتحديث الآن. كل مقالاتك حديثة.',
+  'refresh.age': 'لم يتغير منذ {n} يوما',
+  'refresh.open': 'فتح',
+  'refresh.note':
+    'الأحمر يعني أكثر من سنة. راجع الحقائق والتواريخ والأسعار ثم احفظ المقال من جديد.',
   'gaps.title': 'مواضيع ناقصة',
   'gaps.subtitle':
     'مواضيع يغطيها منافسوك ولا يغطيها موقعك. تُقرأ من خرائط مواقعهم العامة؛ لا يُدّعى شيء عن محتواهم غير عنوان الصفحة.',
