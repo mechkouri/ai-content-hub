@@ -10,8 +10,17 @@
     --font-ar-display: 'Cairo';
     --font-ar-body: 'Tajawal';
   }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
   body {
-    @apply bg-surface font-sans text-ink antialiased;
+    @apply overflow-x-clip bg-surface font-sans text-ink antialiased;
+  }
+  /* Tapping should feel instant and not flash a grey box on phones. */
+  a,
+  button {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
   }
   h1,
   h2,
@@ -35,7 +44,7 @@
 @layer components {
   /* ---- buttons ---- */
   .btn {
-    @apply inline-flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition duration-150 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition duration-150 disabled:cursor-not-allowed disabled:opacity-50 sm:h-10;
   }
   .btn-primary {
     @apply btn bg-brand text-white shadow-[inset_0_1px_0_rgba(255,255,255,.2)] hover:bg-brand-dark hover:shadow-glow;
@@ -51,12 +60,12 @@
     @apply btn border border-transparent bg-danger-soft text-danger-ink hover:bg-red-100;
   }
   .btn-sm {
-    @apply !h-8 !px-3 text-xs;
+    @apply !h-9 !px-3 text-xs sm:!h-8;
   }
 
   /* ---- form fields ---- */
   .input {
-    @apply min-h-10 w-full rounded-lg border border-line-strong bg-white px-3 py-2 text-sm text-ink outline-none transition placeholder:text-slate-400 focus:border-brand focus:ring-[3px] focus:ring-brand/15 disabled:bg-surface-sub disabled:text-slate-500;
+    @apply min-h-11 w-full rounded-lg border border-line-strong bg-white px-3 py-2 text-base text-ink sm:min-h-10 sm:text-sm outline-none transition placeholder:text-slate-400 focus:border-brand focus:ring-[3px] focus:ring-brand/15 disabled:bg-surface-sub disabled:text-slate-500;
   }
 
   /* ---- surfaces ---- */

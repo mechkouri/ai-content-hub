@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { ReactNode, useEffect, useState } from 'react';
+import { MobileNav } from '@/components/shell/mobile-nav';
 import { Sidebar } from '@/components/shell/sidebar';
 import { GuestTopbar, Topbar } from '@/components/shell/topbar';
 import { WakingNote } from '@/components/shell/waking-note';
@@ -79,7 +80,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
       <div className="lg:ps-rail print:ps-0">
         <div className="print:hidden">
           {guest ? (
-            <GuestTopbar onMenu={() => setMenuOpen(true)} />
+            <GuestTopbar />
           ) : (
             <Topbar
               orgs={memberships.map((m) => ({ id: m.organizationId, name: m.organization.name }))}
@@ -90,12 +91,14 @@ export default function AppShell({ children }: { children: ReactNode }) {
                 await signOut();
                 router.replace('/dashboard');
               }}
-              onMenu={() => setMenuOpen(true)}
             />
           )}
         </div>
-        <main className="mx-auto w-full max-w-[1280px] px-4 py-6 lg:px-10 lg:py-8">{children}</main>
+        <main className="mx-auto w-full max-w-[1280px] px-4 pb-28 pt-5 sm:px-6 lg:px-10 lg:pb-8 lg:pt-8">
+          {children}
+        </main>
       </div>
+      <MobileNav pathname={pathname} onMenu={() => setMenuOpen(true)} />
     </div>
   );
 }

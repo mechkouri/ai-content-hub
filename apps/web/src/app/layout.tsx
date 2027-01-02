@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { MaintenanceScreen } from '@/components/maintenance-screen';
 import { VoiceTyping } from '@/components/voice-typing';
@@ -26,6 +26,13 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'AI Content Hub',
   description: 'One input, a complete digital campaign.',
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: '#2563EB',
 };
 
 // Read when the app is built: switching it needs the setting changed and a new deploy (see lib/maintenance.ts).

@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronsUpDown, LogOut, Menu, Plus, PlusCircle } from 'lucide-react';
+import { ChevronsUpDown, LogOut, Plus, PlusCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { LanguageSwitcher } from '@/components/language-switcher';
@@ -12,7 +12,6 @@ export interface TopbarProps {
   onOrgChange: (id: string) => void;
   userEmail: string;
   onSignOut: () => void;
-  onMenu: () => void;
 }
 
 const initials = (name: string) =>
@@ -23,14 +22,7 @@ const initials = (name: string) =>
     .map((w) => w[0]?.toUpperCase())
     .join('') || '?';
 
-export function Topbar({
-  orgs,
-  currentOrgId,
-  onOrgChange,
-  userEmail,
-  onSignOut,
-  onMenu,
-}: TopbarProps) {
+export function Topbar({ orgs, currentOrgId, onOrgChange, userEmail, onSignOut }: TopbarProps) {
   const t = useT();
   const [menuOpen, setMenuOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -52,16 +44,8 @@ export function Topbar({
 
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line bg-white/85 px-4 backdrop-blur-md lg:px-10">
-      <button
-        className="rounded-lg p-2 text-slate-600 hover:bg-surface lg:hidden"
-        onClick={onMenu}
-        aria-label={t('nav.openMenu')}
-      >
-        <Menu size={20} />
-      </button>
-
       {/* Organization switcher */}
-      <label className="relative flex h-10 min-w-0 max-w-[280px] items-center gap-2.5 rounded-lg border border-line bg-white ps-2 pe-8 hover:border-line-strong">
+      <label className="relative flex h-10 min-w-0 max-w-[280px] flex-1 items-center sm:flex-none gap-2.5 rounded-lg border border-line bg-white ps-2 pe-8 hover:border-line-strong">
         <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-brand-soft font-label text-[11px] font-bold text-brand-dark">
           {initials(current?.name ?? '')}
         </span>
@@ -92,9 +76,6 @@ export function Topbar({
       <Link href="/studio" className="btn-primary hidden sm:inline-flex">
         <Plus size={16} aria-hidden />
         {t('topbar.create')}
-      </Link>
-      <Link href="/studio" className="btn-primary !px-3 sm:hidden" aria-label={t('topbar.create')}>
-        <Plus size={18} aria-hidden />
       </Link>
 
       {/* User menu */}
@@ -145,17 +126,10 @@ export function Topbar({
 }
 
 /** Topbar shown to visitors who are not signed in: browsing is free, the account is needed to create. */
-export function GuestTopbar({ onMenu }: { onMenu: () => void }) {
+export function GuestTopbar() {
   const t = useT();
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line bg-white/85 px-4 backdrop-blur-md lg:px-10">
-      <button
-        className="rounded-lg p-2 text-slate-600 hover:bg-surface lg:hidden"
-        onClick={onMenu}
-        aria-label={t('nav.openMenu')}
-      >
-        <Menu size={20} />
-      </button>
       <div className="flex-1" />
       <LanguageSwitcher />
       <Link href="/login" className="btn-ghost">
