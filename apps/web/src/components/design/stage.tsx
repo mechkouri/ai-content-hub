@@ -49,6 +49,8 @@ export interface StageProps {
   onEnd: () => void;
   canEdit: boolean;
   canvasRef: RefObject<HTMLCanvasElement | null>;
+  /** 1 fits the page to the screen; more makes it bigger and the area scrolls. */
+  zoom?: number;
 }
 
 /** The page, with everything on it, and the frames and handles to move, resize and rotate. */
@@ -82,7 +84,8 @@ export function Stage(props: StageProps) {
     };
   }, []);
 
-  const scale = Math.min(avail.w / DW, avail.h / DH, 1);
+  const zoom = props.zoom ?? 1;
+  const scale = Math.min(avail.w / DW, avail.h / DH, 1) * zoom;
   const scaleRef = useRef(scale);
   scaleRef.current = scale;
 
@@ -332,10 +335,13 @@ export function Stage(props: StageProps) {
   }, [editingId, editing]);
 
   return (
-    <div ref={wrapRef} className="flex w-full justify-center">
+    <div
+      ref={wrapRef}
+      className={`flex w-full ${zoom > 1 ? 'max-h-[75vh] overflow-auto p-10' : 'justify-center'}`}
+    >
       <div
         ref={stageRef}
-        className="relative select-none overflow-visible shadow-md"
+        className="relative m-auto shrink-0 select-none overflow-visible shadow-md"
         style={{ width: DW * scale, height: DH * scale, touchAction: 'none' }}
         onPointerDown={onPointerDown}
         onDoubleClick={onDoubleClick}

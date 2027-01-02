@@ -4,6 +4,8 @@ import {
   ArrowLeft,
   Image as ImageIcon,
   Layers,
+  Minus,
+  Plus,
   LayoutTemplate,
   Lock,
   Shapes,
@@ -17,6 +19,7 @@ import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 're
 import { AuthImage } from '@/components/auth-image';
 import { Stage, withTextHeight } from '@/components/design/stage';
 import { alignElements, AlignMode } from '@/lib/design/align';
+import { zoomIn, zoomLabel, zoomOut } from '@/lib/design/zoom';
 import { PostFromDesign } from '@/components/design/post-from-design';
 import { Toolbar } from '@/components/design/toolbar';
 import { useHistory } from '@/components/design/use-history';
@@ -177,6 +180,7 @@ export default function DesignStudioPage() {
   const history = useHistory<Doc>(emptyDoc('square'));
   const doc = history.value;
   const [selected, setSelected] = useState<string[]>([]);
+  const [zoom, setZoom] = useState(1);
   const [editingId, setEditing] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('templates');
   const [filter, setFilter] = useState<TemplateCategory | 'all' | 'mine'>('all');
@@ -1366,7 +1370,34 @@ export default function DesignStudioPage() {
             }}
           />
           <div className="relative rounded-xl bg-surface-sub p-4">
+            <div className="absolute end-6 top-6 z-10 flex items-center gap-1 rounded-lg border border-line bg-white p-1 shadow-sm">
+              <button
+                type="button"
+                className="btn-ghost btn-sm"
+                aria-label={t('dx.zoomOut')}
+                onClick={() => setZoom(zoomOut)}
+              >
+                <Minus size={14} aria-hidden />
+              </button>
+              <button
+                type="button"
+                className="btn-ghost btn-sm min-w-12 tabular-nums"
+                aria-label={t('dx.zoomFit')}
+                onClick={() => setZoom(1)}
+              >
+                {zoomLabel(zoom)}
+              </button>
+              <button
+                type="button"
+                className="btn-ghost btn-sm"
+                aria-label={t('dx.zoomIn')}
+                onClick={() => setZoom(zoomIn)}
+              >
+                <Plus size={14} aria-hidden />
+              </button>
+            </div>
             <Stage
+              zoom={zoom}
               doc={doc}
               brand={brand}
               images={images}
