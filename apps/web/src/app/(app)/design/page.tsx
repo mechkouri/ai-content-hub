@@ -16,6 +16,7 @@ import { useRouter } from 'next/navigation';
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AuthImage } from '@/components/auth-image';
 import { Stage, withTextHeight } from '@/components/design/stage';
+import { alignElements, AlignMode } from '@/lib/design/align';
 import { PostFromDesign } from '@/components/design/post-from-design';
 import { Toolbar } from '@/components/design/toolbar';
 import { useHistory } from '@/components/design/use-history';
@@ -596,6 +597,19 @@ export default function DesignStudioPage() {
     });
   }
 
+  function alignSelected(mode: AlignMode) {
+    const moves = alignElements(
+      selectedEls.map((e) => ({ id: e.id, x: e.x, y: e.y, w: e.w, h: e.h, locked: e.locked })),
+      mode,
+      FORMATS[history.ref.current.format],
+    );
+    if (Object.keys(moves).length === 0) return;
+    apply((d) => ({
+      ...d,
+      elements: d.elements.map((e) => (moves[e.id] ? { ...e, ...moves[e.id] } : e)),
+    }));
+  }
+
   function toggleLock() {
     apply((d) => ({
       ...d,
@@ -793,6 +807,9 @@ export default function DesignStudioPage() {
       } else if (mod && e.key.toLowerCase() === 'y') {
         e.preventDefault();
         history.redo();
+      } else if (mod && e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        setSelected(history.ref.current.elements.filter((x) => !x.locked).map((x) => x.id));
       } else if (mod && e.key.toLowerCase() === 'd' && selected.length) {
         e.preventDefault();
         duplicateSelected();
@@ -1345,6 +1362,7 @@ export default function DesignStudioPage() {
               backward: () => reorder('backward'),
               toBack: () => reorder('back'),
               toggleLock,
+              align: alignSelected,
             }}
           />
           <div className="relative rounded-xl bg-surface-sub p-4">

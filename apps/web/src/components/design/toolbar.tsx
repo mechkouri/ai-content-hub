@@ -2,8 +2,16 @@
 
 import {
   AlignCenter,
+  AlignEndHorizontal,
+  AlignEndVertical,
+  AlignHorizontalDistributeCenter,
+  AlignHorizontalJustifyCenter,
   AlignLeft,
   AlignRight,
+  AlignStartHorizontal,
+  AlignStartVertical,
+  AlignVerticalDistributeCenter,
+  AlignVerticalJustifyCenter,
   ArrowDown,
   ArrowUp,
   Bold,
@@ -21,6 +29,7 @@ import {
 } from 'lucide-react';
 import { ReactNode } from 'react';
 import { Brand, Doc, El, Fill, FONT_CHOICES } from '@/lib/design/doc';
+import type { AlignMode } from '@/lib/design/align';
 import { IMAGE_FILTERS } from '@/lib/design/filters';
 import { useT } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/i18n/messages';
@@ -38,7 +47,17 @@ export interface ToolbarActions {
   backward: () => void;
   toBack: () => void;
   toggleLock: () => void;
+  align: (mode: AlignMode) => void;
 }
+
+const ALIGN_ICONS: [AlignMode, typeof AlignLeft][] = [
+  ['left', AlignStartVertical],
+  ['centerH', AlignVerticalJustifyCenter],
+  ['right', AlignEndVertical],
+  ['top', AlignStartHorizontal],
+  ['centerV', AlignHorizontalJustifyCenter],
+  ['bottom', AlignEndHorizontal],
+];
 
 function IconButton({
   label,
@@ -345,6 +364,36 @@ export function Toolbar({
       )}
       {count > 0 && (
         <>
+          <Sep />
+          {ALIGN_ICONS.map(([mode, Icon]) => (
+            <IconButton
+              key={mode}
+              label={t(`dx.align.${mode}` as MessageKey)}
+              disabled={off}
+              onClick={() => actions.align(mode)}
+            >
+              <Icon size={16} />
+            </IconButton>
+          ))}
+          {count > 2 && (
+            <>
+              <IconButton
+                label={t('dx.align.spreadH')}
+                disabled={off}
+                onClick={() => actions.align('spreadH')}
+              >
+                <AlignHorizontalDistributeCenter size={16} />
+              </IconButton>
+              <IconButton
+                label={t('dx.align.spreadV')}
+                disabled={off}
+                onClick={() => actions.align('spreadV')}
+              >
+                <AlignVerticalDistributeCenter size={16} />
+              </IconButton>
+            </>
+          )}
+          <Sep />
           <IconButton label={t('dx.duplicate')} disabled={off} onClick={actions.duplicate}>
             <Copy size={16} />
           </IconButton>
