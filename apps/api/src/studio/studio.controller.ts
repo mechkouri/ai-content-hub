@@ -18,6 +18,7 @@ import { parseBody } from '../common/parse';
 import { OrgAccessGuard, RequirePermission } from '../organizations/org-access.guard';
 import { ApprovalsService } from './approvals.service';
 import { KINDS, LANGUAGES, optionsSchema } from './content-schemas';
+import { SOCIAL_KINDS } from './manual-post';
 import { ImagesService } from './images.service';
 import { SEO_FIELDS } from './seo-assist';
 import { ScheduleService } from './schedule.service';
@@ -65,6 +66,14 @@ const rewriteSectionSchema = z.object({
 });
 const originalityBody = z.object({ content: z.record(z.unknown()).optional() });
 const altSchema = z.object({ altText: z.string().max(500) });
+const fromDesignSchema = z.object({
+  sourceId: z.string().uuid(),
+  kind: z.enum(SOCIAL_KINDS),
+  language: z.enum(LANGUAGES),
+  text: z.string().trim().min(1).max(3000),
+  assetId: z.string().uuid(),
+  alt: z.string().trim().max(200).optional(),
+});
 const attachSchema = z.object({ assetId: z.string().uuid() });
 const drawSchema = z.object({ prompt: z.string().trim().min(3).max(500).optional() });
 const textPictureSchema = z.object({ prompt: z.string().trim().min(3).max(500) });
@@ -160,6 +169,20 @@ export class StudioController {
   @RequirePermission('content:write')
   unshare(@Param('orgId') orgId: string, @Param('id') id: string) {
     return this.shares.disable(orgId, uuid(id));
+  }
+
+  /** A post written by hand next to a design picture from the media library: saved as a draft with the picture. */
+  @Post('from-design')
+  @RequirePermission('content:write')
+  async fromDesign(
+    @Param('orgId') orgId: string,
+    @Req() req: AuthenticatedRequest,
+    @Body() body: unknown,
+  ) {
+    const b = parseBody(fromDesignSchema, body);
+    const post = await this.studio.createManualPost(orgId, req.user.id, b);
+    await this.images.attach(orgId, post.piece.id, b.assetId, req.user.id, undefined, b.alt);
+    return post;
   }
 
   @Post('generate')

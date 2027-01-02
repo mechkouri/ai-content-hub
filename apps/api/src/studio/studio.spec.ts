@@ -402,6 +402,14 @@ prismaMock.contentImage = {
     attached.filter((i) => i.contentId === where.contentId),
   ),
   createMany: jest.fn(async ({ data }: any) => void attached.push(...data)),
+  create: jest.fn(async ({ data }: any) => void attached.push(data)),
+};
+prismaMock.mediaAsset = {
+  findFirst: jest.fn(async ({ where }: any) =>
+    where.organizationId === '11111111-1111-4111-8111-111111111111'
+      ? { id: where.id, organizationId: where.organizationId }
+      : null,
+  ),
 };
 
 // Publishing is tested on its own; here it only has to be reachable from approvals and scheduling.
@@ -1679,6 +1687,36 @@ describe('content studio API', () => {
         expect.objectContaining({ assetId: 'asset-1', position: 0, altText: 'Campus' }),
       ]);
       expect(pieces).toHaveLength(2);
+      attached = [];
+    });
+
+    it('creates a draft post from a design with its picture, checked like any other text', async () => {
+      const ASSET = '77777777-7777-4777-8777-777777777777';
+      const go = (body: object, user = U_EDITOR) =>
+        request(app.getHttpServer())
+          .post(`${base}/from-design`)
+          .set('Authorization', as(user))
+          .send(body);
+      const good = {
+        sourceId: SRC,
+        kind: 'LINKEDIN',
+        language: 'en',
+        text: 'Open day\nCome!',
+        assetId: ASSET,
+      };
+      await go(good, U_VIEWER).expect(403);
+      await go({ ...good, kind: 'ARTICLE' }).expect(400);
+      await go({ ...good, sourceId: SRC_OTHER_ORG }).expect(404);
+      expect(pieces).toHaveLength(0);
+
+      const post = (await go({ ...good, alt: 'Open day poster' }).expect(201)).body.piece;
+      expect(post.kind).toBe('LINKEDIN');
+      expect(post.title).toBe('Open day');
+      expect(post.content.postText).toBe('Open day\nCome!');
+      expect(post.approvalStatus).toBe('DRAFT');
+      expect(attached).toEqual([
+        expect.objectContaining({ contentId: post.id, assetId: ASSET, altText: 'Open day poster' }),
+      ]);
       attached = [];
     });
 

@@ -16,6 +16,7 @@ import { useRouter } from 'next/navigation';
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AuthImage } from '@/components/auth-image';
 import { Stage, withTextHeight } from '@/components/design/stage';
+import { PostFromDesign } from '@/components/design/post-from-design';
 import { Toolbar } from '@/components/design/toolbar';
 import { useHistory } from '@/components/design/use-history';
 import {
@@ -1067,6 +1068,15 @@ export default function DesignStudioPage() {
           >
             {t('dz.download')}
           </button>
+          {canSave && !slide && currentOrgId && (
+            <PostFromDesign
+              orgId={currentOrgId}
+              doc={doc}
+              exportBlob={exportBlob}
+              fileName={fileName}
+              disabled={busy || empty}
+            />
+          )}
           {canSave && contentId && (
             <button
               className="btn-primary"
