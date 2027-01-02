@@ -63,6 +63,7 @@ import {
 } from '@/lib/design/templates';
 import { PostWords, templateTexts, wordsFor } from '@/lib/design/start';
 import { brandOf, designOfPicture, loadImage, replacePicture } from '@/lib/design/slide-actions';
+import { heartPath, polygonPoints } from '@/lib/design/shapes';
 import { slidePost } from '@/lib/design/slides';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
@@ -98,6 +99,35 @@ function fromContent(kind: string, c: AnyContent) {
 }
 
 /** A small picture of a design. */
+function ShapeIcon({ kind }: { kind: string }) {
+  const pts = polygonPoints(kind, 32, 32);
+  if (pts || kind === 'heart')
+    return (
+      <svg width="32" height="32" viewBox="0 0 32 32" className="fill-slate-400" aria-hidden>
+        {pts ? (
+          <polygon points={pts.map((p) => p.join(',')).join(' ')} />
+        ) : (
+          <path
+            d={heartPath(32, 32)
+              .map((c, i) => (i === 0 ? `M${c[0]} ${c[1]}` : `C${c.join(' ')}`))
+              .join(' ')}
+          />
+        )}
+      </svg>
+    );
+  return (
+    <span
+      className="block bg-slate-400"
+      style={{
+        width: kind === 'line' ? 40 : 32,
+        height: kind === 'line' ? 4 : 32,
+        borderRadius: kind === 'circle' ? 999 : kind === 'rounded' ? 8 : 0,
+        background: kind === 'fade' ? 'linear-gradient(#cbd5e1, #0f172a)' : undefined,
+      }}
+    />
+  );
+}
+
 function Thumb({
   doc,
   brand,
@@ -415,7 +445,19 @@ export default function DesignStudioPage() {
     addElement(sized, true);
   }
 
-  function addShape(kind: 'rect' | 'rounded' | 'circle' | 'line' | 'fade') {
+  function addShape(
+    kind:
+      | 'rect'
+      | 'rounded'
+      | 'circle'
+      | 'line'
+      | 'fade'
+      | 'triangle'
+      | 'diamond'
+      | 'star'
+      | 'arrow'
+      | 'heart',
+  ) {
     const { w: W, h: H } = FORMATS[history.ref.current.format];
     const s = Math.round(Math.min(W, H) * 0.4);
     const el =
@@ -438,7 +480,16 @@ export default function DesignStudioPage() {
               opacity: 0.8,
             })
           : makeShape({
-              shape: kind === 'circle' ? 'ellipse' : 'rect',
+              shape:
+                kind === 'circle'
+                  ? 'ellipse'
+                  : kind === 'triangle' ||
+                      kind === 'diamond' ||
+                      kind === 'star' ||
+                      kind === 'arrow' ||
+                      kind === 'heart'
+                    ? kind
+                    : 'rect',
               radius: kind === 'rounded' ? Math.round(s * 0.15) : 0,
               w: s,
               h: s,
@@ -1087,23 +1138,27 @@ export default function DesignStudioPage() {
                     <Shapes size={15} aria-hidden /> {t('dx.shapes')}
                   </h2>
                   <div className="grid grid-cols-3 gap-2">
-                    {(['rect', 'rounded', 'circle', 'line', 'fade'] as const).map((k) => (
+                    {(
+                      [
+                        'rect',
+                        'rounded',
+                        'circle',
+                        'triangle',
+                        'diamond',
+                        'star',
+                        'arrow',
+                        'heart',
+                        'line',
+                        'fade',
+                      ] as const
+                    ).map((k) => (
                       <button
                         key={k}
                         type="button"
                         className="flex flex-col items-center gap-1.5 rounded-xl border border-line p-2 text-[11px] font-semibold hover:border-brand"
                         onClick={() => addShape(k)}
                       >
-                        <span
-                          className="block bg-slate-400"
-                          style={{
-                            width: k === 'line' ? 40 : 32,
-                            height: k === 'line' ? 4 : 32,
-                            borderRadius: k === 'circle' ? 999 : k === 'rounded' ? 8 : 0,
-                            background:
-                              k === 'fade' ? 'linear-gradient(#cbd5e1, #0f172a)' : undefined,
-                          }}
-                        />
+                        <ShapeIcon kind={k} />
                         {t(`dx.shape.${k}` as MessageKey)}
                       </button>
                     ))}

@@ -161,6 +161,16 @@ export function Toolbar({
             <Italic size={16} />
           </IconButton>
           <IconButton
+            label={t('dx.shadow')}
+            active={!!el.shadow}
+            disabled={off}
+            onClick={() => update({ shadow: !el.shadow })}
+          >
+            <span className="text-xs font-bold" style={{ textShadow: '1px 2px 2px #64748b' }}>
+              S
+            </span>
+          </IconButton>
+          <IconButton
             label={t('dx.upper')}
             active={el.uppercase}
             disabled={off}

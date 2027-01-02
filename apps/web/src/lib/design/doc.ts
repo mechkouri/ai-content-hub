@@ -57,11 +57,13 @@ export interface TextEl extends Base {
   boxRadius: number;
   /** Space between the text and the edge of its box. */
   padding: number;
+  /** A soft dark shadow behind the letters, for text on a busy picture. */
+  shadow?: boolean;
 }
 
 export interface ShapeEl extends Base {
   type: 'shape';
-  shape: 'rect' | 'ellipse' | 'gradient';
+  shape: 'rect' | 'ellipse' | 'gradient' | 'triangle' | 'diamond' | 'star' | 'arrow' | 'heart';
   fill: Fill;
   radius: number;
   stroke: Fill | null;

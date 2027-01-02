@@ -1,5 +1,6 @@
 // Draws a design document on a canvas in the browser. The browser itself shapes and orders Arabic text,
 // and the app's own fonts are already loaded, so French, Arabic and English all render correctly.
+import { heartPath, polygonPoints } from './shapes';
 import { Brand, Doc, El, FORMATS, ImageEl, isRtl, resolveFill, ShapeEl, TextEl } from './doc';
 
 const SHIPPED = ['Inter', 'Plus Jakarta Sans', 'Geist', 'Cairo', 'Tajawal'];
@@ -193,6 +194,17 @@ function drawShape(ctx: CanvasRenderingContext2D, e: ShapeEl, brand: Brand) {
       0,
       Math.PI * 2,
     );
+  } else if (e.shape === 'heart') {
+    const [start, ...curves] = heartPath(e.w, e.h);
+    ctx.beginPath();
+    ctx.moveTo(start[0], start[1]);
+    for (const c of curves) ctx.bezierCurveTo(c[0], c[1], c[2], c[3], c[4], c[5]);
+    ctx.closePath();
+  } else if (polygonPoints(e.shape, e.w, e.h)) {
+    const pts = polygonPoints(e.shape, e.w, e.h) ?? [];
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
   } else roundRect(ctx, 0, 0, e.w, e.h, e.radius);
   ctx.fill();
   if (e.stroke && e.strokeWidth > 0) {
@@ -210,6 +222,11 @@ function drawText(ctx: CanvasRenderingContext2D, e: TextEl, brand: Brand) {
     ctx.fill();
   }
   ctx.fillStyle = resolveFill(e.color, brand);
+  if (e.shadow) {
+    ctx.shadowColor = 'rgba(0,0,0,0.55)';
+    ctx.shadowBlur = Math.max(4, e.size * 0.15);
+    ctx.shadowOffsetY = Math.max(2, e.size * 0.05);
+  }
   ctx.direction = rtl ? 'rtl' : 'ltr';
   ctx.textBaseline = 'top';
   ctx.textAlign = e.align;

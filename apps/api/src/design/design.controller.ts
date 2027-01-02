@@ -65,13 +65,14 @@ const textEl = z
     box: colour.nullable(),
     boxRadius: num(0, 5000),
     padding: num(0, 1000),
+    shadow: z.boolean().optional(),
   })
   .strict();
 const shapeEl = z
   .object({
     ...base,
     type: z.literal('shape'),
-    shape: z.enum(['rect', 'ellipse', 'gradient']),
+    shape: z.enum(['rect', 'ellipse', 'gradient', 'triangle', 'diamond', 'star', 'arrow', 'heart']),
     fill: colour,
     radius: num(0, 5000),
     stroke: colour.nullable(),
