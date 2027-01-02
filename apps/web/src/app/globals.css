@@ -14,7 +14,7 @@
     -webkit-text-size-adjust: 100%;
   }
   body {
-    @apply overflow-x-clip bg-surface font-sans text-ink antialiased;
+    @apply overflow-x-clip bg-[radial-gradient(ellipse_at_top_right,#EEF2FF,transparent_45%)] bg-surface font-sans text-ink antialiased;
   }
   /* Tapping should feel instant and not flash a grey box on phones. */
   a,
@@ -47,7 +47,7 @@
     @apply inline-flex h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition duration-150 disabled:cursor-not-allowed disabled:opacity-50 sm:h-10;
   }
   .btn-primary {
-    @apply btn bg-brand text-white shadow-[inset_0_1px_0_rgba(255,255,255,.2)] hover:bg-brand-dark hover:shadow-glow;
+    @apply btn bg-gradient-to-b from-brand to-brand-dark text-white shadow-[inset_0_1px_0_rgba(255,255,255,.25)] hover:shadow-glow active:translate-y-px;
   }
   /* AI actions: soft indigo, as in the design's assistive buttons */
   .btn-ai {
@@ -70,7 +70,7 @@
 
   /* ---- surfaces ---- */
   .card {
-    @apply rounded-2xl border border-line bg-white shadow-card;
+    @apply rounded-2xl border border-line/80 bg-white shadow-card;
   }
   .card-hover {
     @apply transition duration-150 hover:-translate-y-px hover:border-line-strong hover:shadow-lift;

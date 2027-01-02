@@ -24,8 +24,9 @@ import '@fontsource/tajawal/arabic-700.css';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'AI Content Hub',
+  title: { default: 'Lumora', template: '%s · Lumora' },
   description: 'One input, a complete digital campaign.',
+  applicationName: 'Lumora',
 };
 
 export const viewport: Viewport = {
