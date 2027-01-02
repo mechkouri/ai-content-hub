@@ -8,14 +8,14 @@ export const isMaintenance = (value: string | undefined): boolean =>
 export const MAINTENANCE_TEXT = {
   en: {
     title: 'We’ll be back soon',
-    body: 'AI Content Hub is paused for a short while. Your work is safe. Please come back later.',
+    body: 'Lumora is paused for a short while. Your work is safe. Please come back later.',
   },
   fr: {
     title: 'Nous revenons bientôt',
-    body: 'AI Content Hub est en pause pour un court moment. Votre travail est en sécurité. Merci de revenir plus tard.',
+    body: 'Lumora est en pause pour un court moment. Votre travail est en sécurité. Merci de revenir plus tard.',
   },
   ar: {
     title: 'سنعود قريبًا',
-    body: 'منصة AI Content Hub متوقفة مؤقتًا لفترة قصيرة. عملك في أمان. يرجى العودة لاحقًا.',
+    body: 'منصة Lumora متوقفة مؤقتًا لفترة قصيرة. عملك في أمان. يرجى العودة لاحقًا.',
   },
 } as const;

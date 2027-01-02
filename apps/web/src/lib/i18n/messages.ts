@@ -126,7 +126,7 @@ export const en = {
   'auth.passwordMin': 'Password (min 8 characters)',
   'auth.namePlaceholder': 'Your name (optional)',
   'auth.login.title': 'Log in',
-  'auth.login.subtitle': 'Welcome back to AI Content Hub.',
+  'auth.login.subtitle': 'Welcome back to Lumora.',
   'auth.signingIn': 'Signing in…',
   'auth.newHere': 'New here?',
   'auth.createAccount': 'Create an account',
@@ -166,7 +166,7 @@ export const en = {
   'guest.welcome': 'Welcome',
   'guest.headline': 'One input, a complete digital campaign.',
   'guest.body':
-    'AI Content Hub turns a single document into verified, on-brand articles and social posts. Look around freely; log in when you want to create something.',
+    'Lumora turns a single document into verified, on-brand articles and social posts. Look around freely; log in when you want to create something.',
   'guest.cta': 'Create a free account',
 
   // Dashboard
@@ -476,7 +476,7 @@ export const en = {
   'form.wpHelp': 'How do I get an application password?',
   'form.wp1': 'Sign in to your WordPress dashboard.',
   'form.wp2': 'Open Users, then Profile, and scroll to “Application Passwords”.',
-  'form.wp3': 'Type a name such as “AI Content Hub” and press “Add New Application Password”.',
+  'form.wp3': 'Type a name such as “Lumora” and press “Add New Application Password”.',
   'form.wp4': 'Copy the password WordPress shows once and paste it here.',
   'form.wpNote':
     'The user needs the Editor or Administrator role to publish. The password is checked against your site, then stored encrypted and never shown again. You can revoke it in WordPress at any time.',
@@ -2318,7 +2318,7 @@ export const fr: Messages = {
   'auth.passwordMin': 'Mot de passe (8 caractères minimum)',
   'auth.namePlaceholder': 'Votre nom (facultatif)',
   'auth.login.title': 'Connexion',
-  'auth.login.subtitle': 'Bon retour sur AI Content Hub.',
+  'auth.login.subtitle': 'Bon retour sur Lumora.',
   'auth.signingIn': 'Connexion…',
   'auth.newHere': 'Nouveau ici ?',
   'auth.createAccount': 'Créer un compte',
@@ -2358,7 +2358,7 @@ export const fr: Messages = {
   'guest.welcome': 'Bienvenue',
   'guest.headline': 'Un seul document, une campagne numérique complète.',
   'guest.body':
-    'AI Content Hub transforme un document en articles et publications vérifiés, fidèles à votre marque. Explorez librement ; connectez-vous quand vous voulez créer quelque chose.',
+    'Lumora transforme un document en articles et publications vérifiés, fidèles à votre marque. Explorez librement ; connectez-vous quand vous voulez créer quelque chose.',
   'guest.cta': 'Créer un compte gratuit',
 
   'dash.morning': 'Bonjour',
@@ -2677,7 +2677,7 @@ export const fr: Messages = {
   'form.wp2':
     'Ouvrez Utilisateurs, puis Profil, et descendez jusqu’à « Mots de passe d’application ».',
   'form.wp3':
-    'Saisissez un nom comme « AI Content Hub » et cliquez sur « Ajouter un mot de passe d’application ».',
+    'Saisissez un nom comme « Lumora » et cliquez sur « Ajouter un mot de passe d’application ».',
   'form.wp4': 'Copiez le mot de passe affiché une seule fois par WordPress et collez-le ici.',
   'form.wpNote':
     'L’utilisateur doit avoir le rôle Éditeur ou Administrateur pour publier. Le mot de passe est vérifié auprès de votre site, puis stocké chiffré et plus jamais affiché. Vous pouvez le révoquer dans WordPress à tout moment.',
@@ -4564,7 +4564,7 @@ export const ar: Messages = {
   'auth.passwordMin': 'كلمة المرور (8 أحرف على الأقل)',
   'auth.namePlaceholder': 'اسمك (اختياري)',
   'auth.login.title': 'تسجيل الدخول',
-  'auth.login.subtitle': 'مرحبًا بعودتك إلى AI Content Hub.',
+  'auth.login.subtitle': 'مرحبًا بعودتك إلى Lumora.',
   'auth.signingIn': 'جارٍ تسجيل الدخول…',
   'auth.newHere': 'جديد هنا؟',
   'auth.createAccount': 'إنشاء حساب',
@@ -4603,7 +4603,7 @@ export const ar: Messages = {
   'guest.welcome': 'مرحبًا بك',
   'guest.headline': 'مُدخل واحد، حملة رقمية متكاملة.',
   'guest.body':
-    'يحوّل AI Content Hub مستندًا واحدًا إلى مقالات ومنشورات موثّقة تعكس هوية علامتك. تصفّح بحرية، وسجّل الدخول عندما تريد إنشاء شيء ما.',
+    'يحوّل Lumora مستندًا واحدًا إلى مقالات ومنشورات موثّقة تعكس هوية علامتك. تصفّح بحرية، وسجّل الدخول عندما تريد إنشاء شيء ما.',
   'guest.cta': 'أنشئ حسابًا مجانيًا',
 
   'dash.morning': 'صباح الخير',
@@ -4908,7 +4908,7 @@ export const ar: Messages = {
   'form.wpHelp': 'كيف أحصل على كلمة مرور التطبيق؟',
   'form.wp1': 'سجّل الدخول إلى لوحة تحكم ووردبريس.',
   'form.wp2': 'افتح «المستخدمون» ثم «الملف الشخصي» وانزل إلى «كلمات مرور التطبيقات».',
-  'form.wp3': 'اكتب اسمًا مثل «AI Content Hub» واضغط «إضافة كلمة مرور تطبيق جديدة».',
+  'form.wp3': 'اكتب اسمًا مثل «Lumora» واضغط «إضافة كلمة مرور تطبيق جديدة».',
   'form.wp4': 'انسخ كلمة المرور التي يعرضها ووردبريس مرة واحدة والصقها هنا.',
   'form.wpNote':
     'يحتاج المستخدم إلى دور محرر أو مدير ليتمكن من النشر. يُتحقق من كلمة المرور مع موقعك ثم تُخزَّن مشفرة ولا تُعرض مجددًا. يمكنك إلغاءها في ووردبريس في أي وقت.',
