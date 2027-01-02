@@ -133,7 +133,7 @@ export const instagramSchema = z.object({
   caption: str(2200),
   carousel: z.array(z.object({ headline: str(90), body: str(260) })).max(10),
   hashtags: z.array(hashtag).max(15),
-  cta: str(180),
+  cta: z.string().trim().max(180),
   imageBrief: str(500),
   altText: str(220),
 });
@@ -142,7 +142,7 @@ export type InstagramContent = z.infer<typeof instagramSchema>;
 // ---------- Facebook ----------
 export const facebookSchema = z.object({
   postText: str(2500),
-  cta: str(180),
+  cta: z.string().trim().max(180),
   /** An official link, copied from the verified facts (checked by the guard). */
   link: z.string().trim().max(500).nullable().optional(),
   images: z.array(imageIdea).max(10),
@@ -153,7 +153,7 @@ export type FacebookContent = z.infer<typeof facebookSchema>;
 // ---------- LinkedIn ----------
 export const linkedinSchema = z.object({
   postText: str(3000),
-  cta: str(180),
+  cta: z.string().trim().max(180),
   imageMode: z.enum(['text', 'image', 'multi_image']).catch('text'),
   images: z.array(imageIdea).max(9),
   hashtags: z.array(hashtag).max(5),

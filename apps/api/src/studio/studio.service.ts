@@ -62,6 +62,7 @@ import {
   titleOf,
 } from './content-schemas';
 import { postedAt } from './posted';
+import { manualPostContent, SocialKind } from './manual-post';
 
 /** A first draft under this share of its word target is asked for again, once. */
 const SHORT_ARTICLE_RATIO = 0.8;
@@ -998,6 +999,41 @@ export class StudioService {
   private async originalText(orgId: string, id: string): Promise<string[]> {
     const o = await this.prisma.contentPiece.findFirst({ where: { id, organizationId: orgId } });
     return o ? flattenStrings(o.content) : [];
+  }
+
+  /** A social post the person wrote next to a design. Its text is checked like any other edit. */
+  async createManualPost(
+    orgId: string,
+    userId: string,
+    input: { sourceId: string; kind: SocialKind; language: string; text: string; alt?: string },
+  ) {
+    const source = await this.prisma.source.findFirst({
+      where: { id: input.sourceId, organizationId: orgId },
+      select: { id: true },
+    });
+    if (!source) throw new NotFoundException('Document not found');
+    const { kind, content, warnings } = await this.evaluate(
+      orgId,
+      { kind: input.kind, sourceId: source.id, options: {} },
+      manualPostContent(input.kind, input.text, input.alt),
+    );
+    const piece = await this.prisma.contentPiece.create({
+      data: {
+        organizationId: orgId,
+        sourceId: source.id,
+        kind: input.kind as ContentKind,
+        status: warnings.length ? ContentStatus.NEEDS_REVIEW : ContentStatus.DRAFT,
+        language: input.language,
+        title: titleOf(kind, content),
+        content: content as Prisma.InputJsonValue,
+        options: {} as Prisma.InputJsonValue,
+        warnings: warnings as unknown as Prisma.InputJsonValue,
+        usedFactIds: [] as Prisma.InputJsonValue,
+        edited: true,
+        createdById: userId,
+      },
+    });
+    return this.present(piece);
   }
 
   /** A copy to rework or reuse: same text and options, back to a plain draft (no schedule, approval or public link). */
