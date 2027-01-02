@@ -97,7 +97,7 @@ function NavLink({
         href={href}
         onClick={onClose}
         aria-current={active ? 'page' : undefined}
-        className={`flex h-10 items-center gap-3 rounded-lg px-3 text-sm transition ${
+        className={`flex h-11 items-center gap-3 rounded-lg px-3 lg:h-10 text-sm transition ${
           active
             ? 'bg-brand-soft font-semibold text-brand-dark'
             : 'font-medium text-slate-600 hover:bg-surface hover:text-ink'
@@ -209,7 +209,7 @@ export function Sidebar({ pathname, brandName, credits, open, onClose }: Sidebar
           <Link
             href="/settings"
             onClick={onClose}
-            className={`flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium hover:bg-surface hover:text-ink ${
+            className={`flex h-11 items-center gap-3 rounded-lg px-3 lg:h-10 text-sm font-medium hover:bg-surface hover:text-ink ${
               isActive(pathname, '/settings') || isActive(pathname, '/members')
                 ? 'bg-brand-soft text-brand-dark'
                 : 'text-slate-600'
